@@ -82,6 +82,14 @@
         <label class="mode-option"><input type="radio" name="lobby-mode" value="coinRush"><span class="mode-copy"><strong data-i18n="mode_coin_rush"></strong><small data-i18n="mode_coin_rush_desc"></small></span></label>
       </fieldset>
 
+      <fieldset id="lobby-series-picker" class="mode-picker series-picker" aria-describedby="series-note">
+        <legend data-i18n="series_title"></legend>
+        <label class="mode-option"><input type="radio" name="lobby-series" value="1"><span class="mode-copy"><strong data-i18n="series_1"></strong><small data-i18n="series_1_desc"></small></span></label>
+        <label class="mode-option"><input type="radio" name="lobby-series" value="3"><span class="mode-copy"><strong data-i18n="series_3"></strong><small data-i18n="series_3_desc"></small></span></label>
+        <label class="mode-option"><input type="radio" name="lobby-series" value="5"><span class="mode-copy"><strong data-i18n="series_5"></strong><small data-i18n="series_5_desc"></small></span></label>
+      </fieldset>
+      <p id="series-note" class="note"></p>
+
       <fieldset class="skin-picker">
         <legend data-i18n="skin_title"></legend>
         <label for="lobby-shape" data-i18n="skin_shape_label"></label>
@@ -129,6 +137,7 @@
         <span class="sprint-bar" aria-hidden="true"><span id="sprint-fill"></span></span>
       </div>
       <div class="hint">
+        <p id="round-info" class="round-info"></p>
         <p id="hint" data-i18n="controls_hint"></p>
         <ul class="legend">
           <li><img data-icon="trap" alt=""><span data-i18n="gadget_trap"></span></li>
@@ -142,6 +151,10 @@
     <!-- Resultados -->
     <section id="screen-results" class="card" aria-labelledby="results-title" hidden>
       <h1 id="results-title" tabindex="-1"></h1>
+      <div id="series-box" hidden>
+        <h2 id="series-heading"></h2>
+        <ul id="series-scores" class="players"></ul>
+      </div>
       <h2 data-i18n="results_stats_title"></h2>
       <ul id="result-stats" class="players results-stats"></ul>
       <h2 data-i18n="awards_title"></h2>
@@ -150,7 +163,9 @@
       <ol id="ranking" class="players"></ol>
       <p><a id="api-link" target="_blank" rel="noopener" data-i18n="api_link"></a></p>
       <p id="results-status" class="status"></p>
+      <p id="results-error" class="error" role="alert"></p>
       <div class="row">
+        <button type="button" id="btn-next" class="primary" data-i18n="next_round" hidden></button>
         <button type="button" id="btn-again" class="primary" data-i18n="play_again"></button>
         <button type="button" id="btn-leave2" data-i18n="leave"></button>
       </div>
