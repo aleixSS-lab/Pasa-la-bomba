@@ -20,7 +20,7 @@ Esta norma la añadió Aleix en la sesión 27. **Antes de subir una rama a GitHu
 
   > ¿Fusiono `<rama>` en `main`? Incluye: `<lista de ramas o pull requests>`. Comprobaciones: npm test ✓ · navegador ✓ · documentación ✓ · sin conflictos ✓.
 
-- **Qué incluye:** si la rama sale de otras que aún no están en `main`, al fusionarla entran todas. Lista los commits con `git log --oneline origin/main..<rama>` y dile al usuario qué ramas y pull requests van dentro.
+- **Qué incluye:** las ramas salen siempre de `main` (`CLAUDE.md` 6.3), así que solo debería entrar lo de la rama. Si aun así hay más commits (una rama antigua que salía de otra), lista los commits con `git log --oneline origin/main..<rama>` y dile al usuario qué ramas y pull requests van dentro.
 
 ## 2. Comprobaciones antes de fusionar (todas obligatorias)
 
