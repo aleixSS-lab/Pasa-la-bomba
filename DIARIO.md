@@ -1359,3 +1359,5 @@ La IA eligió y explicó las tecnologías, pero el alumno tiene que poder defend
 
 **Siguiente paso:** seguir apuntando ajustes en esta conversación; Adriana empieza por la descripción según el modo.
 
+**Ampliación (rama `docs-todo-tamano-mapa`, sale de `docs-todo`):** «Para próximamente: hay que añadir un selector de tamaño de mapa, por ejemplo 5×5, 10×10, 20×20, etc. Según el mapa seleccionado habrá más o menos gadgets». Apuntado en `TODO.md`, en jugabilidad (`game-`), sin programar. La IA añadió tres cosas que hay que decidir antes: tamaños y mínimo según jugadores (5×5 no cabe con 8), cuántos gadgets por casilla, y cambiar la norma de `CLAUDE.md` que fija el mapa en 40×30.
+

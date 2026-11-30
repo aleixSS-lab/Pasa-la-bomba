@@ -31,6 +31,10 @@ Lista de lo que queda por hacer en **Pasa la bomba**. Se amplía desde una conve
 - [ ] Gadgets nuevos: escudo (no se puede recibir la bomba 3 s) e hielo (resbalas). Los portales ya los cubren los estanques. *(Sesión 12.)*
 - [ ] Mapa que se encoge en las últimas rondas. *(Sesión 12.)*
 - [ ] Dos bombas a la vez con 6 a 8 jugadores. *(Sesión 12.)*
+- [ ] **Selector de tamaño de mapa** en la sala (por ejemplo 5×5, 10×10, 20×20…), y que la cantidad de gadgets dependa del tamaño elegido: más mapa, más gadgets. *(Pedido el 30-11.)* Antes de programarlo, decidir con el alumno:
+  - Los tamaños concretos y un mínimo según los jugadores: en 5×5 casillas no caben 8 jugadores separados, ni tampoco los estanques y el punto central de los mapas actuales.
+  - Cuántos gadgets por casilla libre (un valor nuevo en `config.js` en vez de los fijos `GADGETS_PER_TYPE`, `LENS_GADGETS` y `MAGNET_GADGETS`), y si las monedas de Coin Rush también se reparten según el tamaño.
+  - Hoy el mapa de 40×30 es una constante «estructural» de `server/game.js` que `CLAUDE.md` (sección 5) dice que no se toca; hay que cambiar esa norma y el mensaje `game_start`, que ya envía `cols` y `rows`.
 
 ## Red y salas (`net-`, sin asignar)
 
