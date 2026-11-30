@@ -15,6 +15,7 @@ Registro de cómo se ha construido el juego con agentes de IA. Tiene dos partes:
 - **Publicado:** https://pasa-la-bomba-0db0.onrender.com (Render, gratis). Se actualiza solo con cada fusión en `main`.
 - **Funciona:** salas con código, selector de mapa y modo, cinco estanques teletransportadores de varias formas y tamaños por mapa, skins personalizables, Coin Rush, cuatro tipos de bomba, gadgets, esprint y resultados detallados. Todo el trabajo de `game-modos-bombas-estadisticas` está integrado en `main` (`ae024f8`); Render ya sirve esa versión.
 - **Nuevo, en la rama `game-mejor-de-3` (sin fusionar):** el máster elige en la sala de espera partida única, al mejor de 3 o al mejor de 5, tanto antes de empezar como al volver a la sala tras jugar; vale para los dos modos.
+- **Nuevo, en la rama `game-bots` (sin fusionar):** el máster añade y quita bots en la sala de espera; juegan solos con las mismas reglas, en los dos modos y en series, y cuentan como jugadores (basta una persona y un bot para jugar).
 - **Para los agentes (sesión 27):** `npm run agente -- estado | probar | start | rama | subir | fusionar | diario`, atajos con palabras («ejecutar subir» = `/subir`) y, en Claude Code, comandos `/` y permisos preaprobados en `.claude/`; el «sí» del usuario sigue siendo obligatorio.
 - **Nuevo, en las ramas de la sesión 28 (sin fusionar, encadenadas hasta `game-iman`):** la interfaz se aclara si un jugador pasa por debajo; quien lleva la bomba no ve el minimapa; lupa en Pasa la bomba (flechas hacia los jugadores y minimapa unos segundos) e imán en Coin Rush (recoge solas las monedas cercanas).
 - **Pendiente conocido:** al terminar una partida y volver a la sala de espera, puede no aparecer el selector de mapas (fallo observado en la sesión 21 de Aleix).
@@ -57,6 +58,8 @@ Registro de cómo se ha construido el juego con agentes de IA. Tiene dos partes:
 | 26 | 30-11 | Series al mejor de 3 y al mejor de 5 | Selector de formato en la sala (antes de jugar y al volver), rondas con marcador y ganador de la serie; reaplicado sobre el `main` nuevo con modos |
 | 27 | 30-11 | Comandos para que los agentes trabajen sin pedir permisos sueltos | `scripts/agente.js`, comandos `/` y permisos preaprobados con un seguro contra commits en `main` |
 | 28 | 30-11 | Interfaz transparente, minimapa oculto con bomba, lupa e imán | Cuatro ramas encadenadas; dudas del imán y la lupa resueltas con un test antes de programar |
+| 29 | 30-11 | Bots | El máster añade y quita bots en la sala; persiguen, huyen y recogen monedas con las mismas reglas que una persona; probados con partidas enteras de bots |
+
 
 ## 1. Herramientas de IA
 
@@ -104,6 +107,7 @@ Registro de cómo se ha construido el juego con agentes de IA. Tiene dos partes:
 | «No me gusta nada la estética del mapa; prefiero la anterior» | Se revierten los senderos y el aumento reciente de densidad y textura, conservando las mecánicas de juego |
 | «Está igual el mapa; cámbialo, hazlo mejor o devuélvelo al de antes» | La reversión anterior no había quitado el rediseño inicial; se restauran los dibujos y colores del mapa desde la rama base |
 | «Haz la función de al mejor de 3… en la sala, antes de empezar y después de acabar una partida, con la opción de al mejor de 3 y de 5» | Selector de formato en la sala de espera, rondas encadenadas y marcador de victorias |
+| «Verificado, vamos a hacer los bots» | Bots que el máster añade a la sala, con IA de persecución, huida y recogida de monedas |
 
 ## 4. Qué tuvo que investigar el alumno
 
@@ -124,6 +128,7 @@ La IA eligió y explicó las tecnologías, pero el alumno tiene que poder defend
 - Cómo el servidor detecta la entrada en una zona interactiva y transmite cambios de apariencia a todos los clientes.
 - Cómo crear fondos técnicos con gradientes lineales CSS y mantener el contraste de los campos de formulario.
 - Cómo el servidor guarda el estado de una serie (rondas ganadas por jugador) en la sala y no en la partida, para que sobreviva entre rondas, y por qué solo el máster puede cambiar el formato.
+- Cómo decide un bot adónde ir: búsqueda en anchura (BFS) sobre la cuadrícula del mapa para encontrar el camino más corto sin atravesar muros, y por qué el bot rellena el mismo `input` que una persona en vez de moverse por su cuenta (el servidor sigue siendo autoritativo).
 
 ## 5. Qué no funcionó a la primera
 
@@ -139,6 +144,7 @@ La IA eligió y explicó las tecnologías, pero el alumno tiene que poder defend
 - **Una conversación de la IA trabajaba con copias viejas** de los documentos mientras otras conversaciones avanzaban → la norma de leer el repositorio antes de empezar lo detectó (sesión 9) y no se pisó nada.
 - **Lo que las pruebas automáticas no dicen:** si el juego es divertido o está equilibrado. Hace falta jugar con personas.
 - **Los primeros mapas parecían bloques repetidos y el desierto estaba demasiado vacío** → se redibujaron los obstáculos según cada tema, se añadieron puntos de interés y se aumentó la densidad de cactus.
+- **Bots:** la primera ejecución de las pruebas falló sin tocar la IA: la API devolvía un campo nuevo (`bot`) y una comprobación antigua esperaba el objeto exacto, y en otra prueba se usó un jugador que ya estaba en la sala para comprobar un apodo repetido, y el servidor lo dejó pasar por ser él mismo. La IA de los bots pasó sus pruebas a la primera, pero eso solo demuestra que persiguen, huyen y recogen monedas, no que sean divertidos de jugar: falta jugar contra ellos.
 - **Series al mejor de 3 y 5:** el primer commit salió de un `main` viejo y, al ir a subirlo, `main` ya llevaba Coin Rush, estanques y skins, con conflictos en servidor, cliente y documentación → se descartó el parche y se reaplicó la función sobre el código nuevo, ahora compatible con los dos modos y con empates.
 
 ---
@@ -1175,7 +1181,7 @@ La IA eligió y explicó las tecnologías, pero el alumno tiene que poder defend
 
 **Siguiente paso:** subir esta rama (con «ejecutar subir», ya vale) y fusionar las dos ramas de comandos según `FUSION.md`.
 
----
+
 
 ## Sesión 28 — 2026-11-30 — Interfaz transparente, minimapa oculto al portador, lupa e imán
 
@@ -1259,4 +1265,40 @@ La IA eligió y explicó las tecnologías, pero el alumno tiene que poder defend
 **Pendiente de investigar por el alumno:** cómo se calcula el punto del borde de la pantalla hacia el que apunta cada flecha de la lupa (dirección desde el centro de la pantalla, `Math.atan2`); `getBoundingClientRect()` para saber si un jugador está debajo de un panel; por qué ocultar algo solo en el navegador se puede saltar y ocultarlo en el servidor no.
 
 **Siguiente paso:** fusionar en orden `docs-comandos-atajos` (sesión 27) y después `game-iman`, que contiene las cuatro ramas de esta sesión; jugar una partida real para ajustar cuántas lupas e imanes hay y cuánto duran.
+
+## Sesión 28 — 2026-11-30 — Bots
+
+**Autor:** Aleix.
+**Herramienta:** Claude Code (Anthropic), modelo `claude-sonnet-5-5`.
+
+**Qué se pidió:** «verificado, vamos a hacer los bots» (tarea de la lista de jugabilidad de la sesión 12, y plan propuesto por la IA al principio de la conversación: bots en `server/game.js`, botones del máster en la sala y valores en `config.js`).
+
+**Qué se hizo:**
+
+- Rama `game-bots`, que salió de `game-mejor-de-3` y no de `main`, porque la serie tocaba los mismos archivos (sala, cliente, pruebas y diario). La serie se fusionó en `main` antes de subir los bots, así que su pull request lleva solo el commit de los bots.
+- IA (`server/game.js`): cada 0,25 s un bot calcula el camino más corto por la cuadrícula (búsqueda en anchura) y rellena su `input` como una persona. Con la bomba persigue al jugador más cercano que pueda recibirla; sin ella huye del portador por el camino y no en línea recta; sin bomba en juego pasea hacia aceleradores; en Coin Rush va a la moneda más cercana. Esquiva estanques, trampas y chicles, y usa el esprint cuando toca.
+- Valores en `config.js`: `BOT_THINK_SECONDS`, `BOT_MISTAKE_CHANCE` (fallos de reflejos, para que se les pueda ganar) y `BOT_SPRINT_TILES`.
+- Servidor (`server/index.js`): eventos `add_bot` y `remove_bot`, solo del máster y solo en la sala de espera. Los bots son jugadores de la sala con `bot: true` y un nombre «Bot N» único; cuentan para el mínimo de 2 y el máximo de 8. Una sala sin personas se cierra aunque queden bots, y el máster nunca pasa a un bot. La API marca cada jugador con `bot`.
+- Cliente: botones «Añadir bot» y «Quitar bot» (solo el máster), nota explicativa y «(bot)» junto al nombre en la sala, el marcador y los resultados.
+- `test/smoke.js`: reglas de la IA (perseguir, huir, rodear un muro hasta una moneda, partidas enteras de cuatro bots en los tres mapas y de Coin Rush) y parte D con la sala (añadir y quitar, sala llena, apodo repetido, partida contra un bot y cierre de la sala).
+
+**Decisiones y por qué:**
+
+- Decidió la IA: la IA vive en `game.js`, sin archivo nuevo, para no cambiar la estructura que fijan las normas. Se descartó un `bots.js` aparte.
+- Decidió la IA: el bot solo escribe su `input` y pide el esprint como una persona, así que no puede hacer nada que un humano no pueda y el servidor sigue siendo autoritativo. Se descartó mover al bot directamente.
+- Decidió la IA: los bots fallan a propósito un 12 % de las decisiones, para que no sean imbatibles. El valor se puede subir o bajar en `config.js` jugando.
+- Decidió la IA: un bot cuenta como jugador (con un bot y una persona se puede probar el juego solo).
+- Partir de `game-mejor-de-3` y no de `main` lo decidió la IA siguiendo `CLAUDE.md` 6.3.
+
+**Qué falló y cómo se arregló:**
+
+- La primera ejecución completa falló dos veces, ninguna por la IA. Una comprobación antigua esperaba el objeto de jugador de la API sin el campo nuevo `bot`; se actualizó la prueba. La otra usaba a un jugador que ya estaba en la sala para probar un apodo repetido y el servidor le contestó «ok» antes de mirar el nombre; se usó un cliente nuevo.
+- Al subir `game-bots`, `main` ya había avanzado (la serie, que se fusionó mientras tanto, y las ramas de comandos para agentes) y chocaba `DIARIO.md`: mi sesión se llamaba 27 igual que la de los comandos. Con el «sí» del alumno se puso la rama al día con `git merge origin/main`, se conservaron las dos sesiones y la de los bots pasó a ser la 28.
+- Mi primer script de edición de la prueba tenía un error de sintaxis y no aplicó nada; se detectó porque la ejecución siguiente no mostraba las pruebas nuevas.
+- Antes de fusionar, `npm test` falló una de cada seis veces con «los bots deben pasarse la bomba» en el mapa desert. No era un fallo del juego: la prueba exigía al menos un pase en *cada* partida de bots y, al ser aleatorias, en torno al 3 % de las partidas acaban sin ninguno (medido con 120 partidas). Se cambió para contar los pases de los tres mapas juntos; con eso pasó 3 de 3 y una ejecución suelta casi nunca da cero. Si falla otra vez, tocaría revisar la IA, no la prueba.
+- No se pudo ejecutar `npm test` con las dependencias reales (aquí no están `express` ni `socket.io` y no se pueden instalar). Se ejecutó con módulos falsos en memoria y la interfaz con un `socket.io` simulado. Una simulación de 60 partidas de 2 a 8 bots en los tres mapas y los dos modos no dio errores ni bots atascados y costó unos 0,17 ms por tick de media. **Falta lanzar `npm test` de verdad y jugar contra los bots en el navegador.**
+
+**Pendiente de investigar por el alumno:** qué es una búsqueda en anchura y por qué da el camino más corto en una cuadrícula; por qué la IA solo toca el `input` del bot; qué cambia en el equilibrio del juego si se suben `BOT_MISTAKE_CHANCE` o `BOT_THINK_SECONDS`.
+
+**Siguiente paso:** el alumno juega contra los bots (una persona y uno o varios bots, en bomba y en Coin Rush) y ajusta los tres valores de `config.js` si son demasiado fáciles o difíciles; después se fusiona `game-bots` según `FUSION.md`.
 

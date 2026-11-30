@@ -152,6 +152,8 @@ body:not(.playing) .skin-picker { border-color: #326b72; border-radius: 3px; }
 .round-info { margin: 0 0 4px; font-weight: 700; }
 .round-info:empty { display: none; }
 #screen-results .row { flex-wrap: wrap; }
+.bot-row { margin-top: 10px; }
+.bot-row button { flex: 1; }
 .mode-picker { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 16px 0 4px; padding: 10px; border: 1px solid var(--line); border-radius: 4px; }
 .mode-picker legend { padding: 0 6px; font-weight: 700; }
 .mode-option { display: flex; align-items: center; gap: 7px; min-height: 42px; margin: 0; padding: 7px 9px; border: 1px solid var(--line); border-radius: 3px; cursor: pointer; }
