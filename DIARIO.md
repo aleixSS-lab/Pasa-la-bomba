@@ -8,12 +8,16 @@ Registro de cómo se ha construido el juego con agentes de IA. Tiene dos partes:
 
 # Resumen para la presentación
 
-*Última actualización: sesión 29, 30-11-2026.*
+*Última actualización: sesión 35, 30-11-2026.*
 
 ## Estado actual
 
 - **Publicado:** https://pasa-la-bomba-0db0.onrender.com (Render, gratis). Se actualiza solo con cada fusión en `main`.
 - **Funciona:** salas con código, selector de mapa y modo, cinco estanques teletransportadores de varias formas y tamaños por mapa, ocho figuras geométricas con color personalizable, podio en directo para Coin Rush, cuatro tipos de bomba, gadgets, esprint y resultados detallados. Los mapas tienen fondos, suelo y elementos decorativos temáticos. Todo el trabajo de `game-modos-bombas-estadisticas` está integrado en `main` (`ae024f8`); Render ya sirve esa versión.
+- **Nuevo, en la rama `game-mejor-de-3` (sin fusionar):** el máster elige en la sala de espera partida única, al mejor de 3 o al mejor de 5, tanto antes de empezar como al volver a la sala tras jugar; vale para los dos modos.
+- **Nuevo, en la rama `game-bots` (sin fusionar):** el máster añade y quita bots en la sala de espera; juegan solos con las mismas reglas, en los dos modos y en series, y cuentan como jugadores (basta una persona y un bot para jugar).
+- **Para los agentes (sesión 27):** `npm run agente -- estado | probar | start | rama | subir | fusionar | diario`, atajos con palabras («ejecutar subir» = `/subir`) y, en Claude Code, comandos `/` y permisos preaprobados en `.claude/`; el «sí» del usuario sigue siendo obligatorio.
+- **Nuevo, en las ramas de la sesión 28 (sin fusionar, encadenadas hasta `game-iman`):** la interfaz se aclara si un jugador pasa por debajo; quien lleva la bomba no ve el minimapa; lupa en Pasa la bomba (flechas hacia los jugadores y minimapa unos segundos) e imán en Coin Rush (recoge solas las monedas cercanas).
 - **Pendiente conocido:** al terminar una partida y volver a la sala de espera, puede no aparecer el selector de mapas (fallo observado en la sesión 21 de Aleix).
 - **No funciona todavía:** el enlace de invitación sigue diciendo `localhost` si el máster entra así (el arreglo de la sesión 3 no llegó a guardarse; ver sesión 5).
 - **Sin probar:** una partida real entre personas en PC distintos (ya basta con la web de Render). `start.bat` y el túnel quedan como plan B.
@@ -51,10 +55,16 @@ Registro de cómo se ha construido el juego con agentes de IA. Tiene dos partes:
 | 23 | 23-11 | Interfaz cian angular para la sala | Paneles grafito, líneas técnicas cian y entradas oscuras |
 | 24 | 23–24-11 | Coin Rush, tipos de bomba, resultados e integración | `npm test` y partida local de dos jugadores pasan; sesiones de ambos autores preservadas |
 | 25 | 24-11 | Verificación de GitHub y Render | `main` en `ae024f8`; sala publicada comprobada con modos, mapas y skins |
-| 26 | 30-11 | Podio de Coin Rush, instrucciones por modo y miniskins | Rama `game-podios-miniskins`; podio dinámico, ocho atuendos y ambientación temática mejorada |
-| 27 | 30-11 | Fondos de bosque lluvioso y ruinas fantásticas | Ilustraciones SVG de referencia; el bosque fue el preferido por Adriana |
-| 28 | 30-11 | Fondo de bosque pixelado en todos los mapas | El mismo paisaje y césped de bosque queda en los tres mapas; se conservan sus obstáculos temáticos |
-| 29 | 30-11 | Volver a figuras geométricas y colores | Ocho figuras y selector de color restaurados para cada jugador |
+| 26 | 30-11 | Series al mejor de 3 y al mejor de 5 | Selector de formato en la sala (antes de jugar y al volver), rondas con marcador y ganador de la serie; reaplicado sobre el `main` nuevo con modos |
+| 27 | 30-11 | Comandos para que los agentes trabajen sin pedir permisos sueltos | `scripts/agente.js`, comandos `/` y permisos preaprobados con un seguro contra commits en `main` |
+| 28 | 30-11 | Interfaz transparente, minimapa oculto con bomba, lupa e imán | Cuatro ramas encadenadas; dudas del imán y la lupa resueltas con un test antes de programar |
+| 29 | 30-11 | Bots | El máster añade y quita bots en la sala; persiguen, huyen y recogen monedas con las mismas reglas que una persona; probados con partidas enteras de bots |
+| 30 | 30-11 | Revisión del README tras un conflicto | Sin restos de conflicto; corregidas cinco cosas desfasadas. Al ir a subir, `main` había avanzado y la rama chocaba en el diario: se rehízo encima |
+| 31 | 30-11 | Verificación de las fusiones | Se anotan las comprobaciones posteriores a fusionar las series y los bots en `main` (GitHub y Render). Numerada 29 en su rama; renumerada al resolver el conflicto |
+| 32 | 30-11 | Podio de Coin Rush, instrucciones por modo y miniskins | Rama `game-podios-miniskins`; podio dinámico, ocho atuendos y ambientación temática mejorada |
+| 33 | 30-11 | Fondos de bosque lluvioso y ruinas fantásticas | Ilustraciones SVG de referencia; el bosque fue el preferido por Adriana |
+| 34 | 30-11 | Fondo de bosque pixelado en todos los mapas | El mismo paisaje y césped de bosque queda en los tres mapas; se conservan sus obstáculos temáticos |
+| 35 | 30-11 | Volver a figuras geométricas y colores | Ocho figuras y selector de color restaurados para cada jugador |
 
 ## 1. Herramientas de IA
 
@@ -83,9 +93,12 @@ Registro de cómo se ha construido el juego con agentes de IA. Tiene dos partes:
 | «Que los emoticonos sean tal cual lo que son» | Dibujos en canvas en vez de emojis |
 | «Que los agentes suban todo sin tener que darle clic a un .bat» | El agente pregunta y, con el sí, deja una marca que una tarea de Windows convierte en `git push`; GitHub Actions abre el pull request |
 | «Haz un nuevo documento que haga el rol de normas… verificar un número x de cosas que podemos establecer tú y yo mediante un test» | `FUSION.md`: qué comprobar antes y después de fusionar en `main`, decidido con preguntas tipo test |
+| «Mejorar el informe para los agentes, creando comandos para que hagan cosas sin permisos» | La IA lo concretó con un test (comandos `/` + permisos preaprobados) y puso `--si` en subir y fusionar para no saltarse el «sí» |
+| «Haz que probar, subir y start sean comandos: `/subir` o «ejecutar subir» hacen lo mismo» | La IA añadió `probar` y `start` al script, `/start`, y una regla escrita para que cualquier agente entienda las frases; decir «ejecutar subir» cuenta como el «sí» |
 | «Vamos a hacer de mi parte jugabilidad el esprint con tiempo de recarga» | Primera tarea del reparto; los valores los propuso la IA y quedan en `config.js` para ajustarlos jugando |
 | «Mira a ver si nos vendría bien Vercel y Supabase» | La IA leyó su documentación y los descartó; propuso Render, que no obliga a cambiar el código |
 | «Las demás ramas tienen commits behind, arréglalo y si es mejor crear otra función para arreglarse automáticamente hazlo» | La IA vio que «behind» en una rama ya fusionada no es un fallo y preguntó; se automatizó solo lo útil: poner al día las ramas sin fusionar |
+| «Si el jugador tiene la bomba no podrá ver el minimapa… una lupa… un imán…» | Antes de programar, la IA preguntó lo ambiguo (¿el imán dura o es instantáneo?, ¿la lupa es para todos?); cuatro ramas encadenadas, una por función |
 | «Vamos a hacer una lluvia de ideas para añadir funciones y mejoras» | Lista de mejoras por temas con esfuerzo y rama; el alumno la convirtió en el plan de trabajo de las dos últimas semanas |
 | «Antes de hacer nada, que lean el repositorio» y «si hay una rama que puedan aprovechar, que salgan de ella» | Varias conversaciones y dos agentes a la vez sin pisarse: cada uno lee lo nuevo y construye encima |
 | «Clóname este repositorio… quiero dos o tres mapas de este estilo y que se pueda elegir la sala» | Selector de mapas pixelados temáticos compartidos por la sala |
@@ -98,6 +111,8 @@ Registro de cómo se ha construido el juego con agentes de IA. Tiene dos partes:
 | «En modo coin no funciona y los mapas son muy feos, no se parecen a la foto» | Se descubre que el servidor local era anterior al modo nuevo; se aclaran las monedas y se ensaya una estética nueva del bosque, luego revertida a petición de Adriana |
 | «No me gusta nada la estética del mapa; prefiero la anterior» | Se revierten los senderos y el aumento reciente de densidad y textura, conservando las mecánicas de juego |
 | «Está igual el mapa; cámbialo, hazlo mejor o devuélvelo al de antes» | La reversión anterior no había quitado el rediseño inicial; se restauran los dibujos y colores del mapa desde la rama base |
+| «Haz la función de al mejor de 3… en la sala, antes de empezar y después de acabar una partida, con la opción de al mejor de 3 y de 5» | Selector de formato en la sala de espera, rondas encadenadas y marcador de victorias |
+| «Verificado, vamos a hacer los bots» | Bots que el máster añade a la sala, con IA de persecución, huida y recogida de monedas |
 
 ## 4. Qué tuvo que investigar el alumno
 
@@ -117,6 +132,8 @@ La IA eligió y explicó las tecnologías, pero el alumno tiene que poder defend
 - Cómo reservar zonas decorativas en un mapa aleatorio y ajustar la densidad de obstáculos sin cerrar rutas.
 - Cómo el servidor detecta la entrada en una zona interactiva y transmite cambios de apariencia a todos los clientes.
 - Cómo crear fondos técnicos con gradientes lineales CSS y mantener el contraste de los campos de formulario.
+- Cómo el servidor guarda el estado de una serie (rondas ganadas por jugador) en la sala y no en la partida, para que sobreviva entre rondas, y por qué solo el máster puede cambiar el formato.
+- Cómo decide un bot adónde ir: búsqueda en anchura (BFS) sobre la cuadrícula del mapa para encontrar el camino más corto sin atravesar muros, y por qué el bot rellena el mismo `input` que una persona en vez de moverse por su cuenta (el servidor sigue siendo autoritativo).
 
 ## 5. Qué no funcionó a la primera
 
@@ -132,6 +149,8 @@ La IA eligió y explicó las tecnologías, pero el alumno tiene que poder defend
 - **Una conversación de la IA trabajaba con copias viejas** de los documentos mientras otras conversaciones avanzaban → la norma de leer el repositorio antes de empezar lo detectó (sesión 9) y no se pisó nada.
 - **Lo que las pruebas automáticas no dicen:** si el juego es divertido o está equilibrado. Hace falta jugar con personas.
 - **Los primeros mapas parecían bloques repetidos y el desierto estaba demasiado vacío** → se redibujaron los obstáculos según cada tema, se añadieron puntos de interés y se aumentó la densidad de cactus.
+- **Bots:** la primera ejecución de las pruebas falló sin tocar la IA: la API devolvía un campo nuevo (`bot`) y una comprobación antigua esperaba el objeto exacto, y en otra prueba se usó un jugador que ya estaba en la sala para comprobar un apodo repetido, y el servidor lo dejó pasar por ser él mismo. La IA de los bots pasó sus pruebas a la primera, pero eso solo demuestra que persiguen, huyen y recogen monedas, no que sean divertidos de jugar: falta jugar contra ellos.
+- **Series al mejor de 3 y 5:** el primer commit salió de un `main` viejo y, al ir a subirlo, `main` ya llevaba Coin Rush, estanques y skins, con conflictos en servidor, cliente y documentación → se descartó el parche y se reaplicó la función sobre el código nuevo, ahora compatible con los dos modos y con empates.
 
 ---
 
@@ -1082,7 +1101,280 @@ La IA eligió y explicó las tecnologías, pero el alumno tiene que poder defend
 
 **Siguiente paso:** avisar a Aleix de que haga `git pull` antes de continuar.
 
-## Sesión 26 — 2026-11-30 — Podio de Coin Rush y miniskins
+---
+
+## Sesión 26 — 2026-11-30 — Series al mejor de 3 y al mejor de 5
+
+**Autor:** Aleix.
+**Herramienta:** Claude Code (Anthropic), modelo `claude-sonnet-5-5`.
+
+**Qué se pidió:** «haz la función de al mejor de 3, te la tiene que dar el juego en la sala tanto antes de empezar una partida y después de acabar una partida y querer volver a la sala, ahí te tiene que dar la opción de seleccionar al mejor de 3 y también al mejor de 5». Después, a la pregunta de la IA sobre subir los cambios, dio permiso de subida.
+
+**Qué se hizo:**
+
+- Rama `game-mejor-de-3`, sobre el `main` actual (`0453f5b`).
+- Servidor (`server/index.js`): la sala guarda el formato (`series`: 1, 3 o 5), la ronda y las victorias de serie de cada jugador, separadas de las victorias acumuladas de la sala. Eventos nuevos `set_series` y `next_round`, solo del máster. `game_start` lleva `series` y `round`; `room_update` lleva `series`; la API y `game_over` llevan un objeto `series` (`best`, `round`, `needed`, `over`, `winner`, `winners`, `scores`).
+- Cada ronda ganada suma una victoria a su ganador (o a todos si empatan, como en Coin Rush); la serie acaba cuando alguien llega a 2 (al mejor de 3) o a 3 (al mejor de 5). Vale en los dos modos.
+- Cliente: selector de formato en la sala de espera con el mismo estilo que el de modo; es la misma pantalla antes de la primera partida y al volver tras jugar. Los invitados lo ven desactivado. En los resultados: título «Ronda N: …» o «¡Has ganado la serie!», marcador de rondas, «Siguiente ronda» (solo máster) y «Volver a la sala». En la partida: «Ronda N · formato». Anuncios para lector de pantalla.
+- `test/smoke.js`: nueva parte C con una serie completa al mejor de 3 y el cambio a al mejor de 5.
+
+**Decisiones y por qué:**
+
+- Decidió el alumno: el selector está en la sala de espera y también al volver de una partida. Decidió la IA: volver a la sala cierra la serie y borra las victorias, aunque se conserve el formato; así nadie queda atrapado en una serie a medias. Se descartó una votación entre jugadores para no complicar la sala.
+- Decidió la IA: partida única sigue siendo la opción por defecto, para no cambiar cómo se juega hasta ahora.
+- Decidió la IA: el contador de la serie es nuevo y no reutiliza `wins`, que ya cuenta las victorias de toda la sala y se muestra en las estadísticas.
+- Con permiso del alumno, la IA pidió acceso de escritura al repositorio y subió la rama.
+
+**Qué falló y cómo se arregló:**
+
+- El primer commit salió de un `main` antiguo. Al ir a subirlo, `main` había avanzado (estanques, skins, sala neón, Coin Rush y bombas especiales) y chocaban servidor, cliente, textos y documentación. En vez de resolver los conflictos a ciegas, se anuló la fusión, se leyó el código nuevo y se reaplicó la función encima, teniendo en cuenta los modos y los empates.
+- Primera captura del selector: quedaba en dos columnas porque la regla de la serie iba antes que la del selector de modo y perdía; se movió después. En los resultados, «Salir» se salía de la tarjeta con tres botones; se dejó que pasen a otra línea.
+- No se pudo ejecutar `npm test` con las dependencias reales (este entorno no tiene `express` ni `socket.io` y no puede instalarlas). Se ejecutó la prueba completa (A, B y C) con módulos falsos en memoria hechos solo para eso, y la interfaz con un navegador y un `socket.io` simulado. **Falta lanzar `npm test` de verdad y jugar una serie con dos pestañas.**
+
+**Pendiente de investigar por el alumno:** cómo guarda el servidor el estado de la serie (`seriesWins`, `round`, `seriesOver`) en la sala en vez de en la partida; por qué `next_round` y `set_series` comprueban que quien los envía es el máster; qué es un módulo falso (*stub*) y qué no demuestra.
+
+**Siguiente paso:** el alumno lanza `probar.bat` y prueba con dos pestañas una serie al mejor de 3 y otra al mejor de 5, en bomba y en Coin Rush; si va bien, se fusiona según `FUSION.md`.
+
+---
+
+## Sesión 27 — 2026-11-30 — Comandos para que los agentes trabajen sin pedir permisos sueltos
+
+**Autor:** Aleix.
+**Herramienta:** Claude (Cowork), modelo Sonnet 5.5.
+
+**Qué se pidió:** «Vamos a mejorar el informe para los agentes, creando comandos para que los agentes hagan cosas sin permisos». Antes, Aleix pidió el esprint (ya hecho en la sesión 15, así que no se repitió). Preguntado el tipo de comandos, eligió «comandos `/` y permisos preaprobados». No contestó qué acciones deben poder hacerse solas: la IA supuso probar, crear rama y commit, y escribir el diario sin preguntar; subir y fusionar siguen pidiendo «sí».
+
+**Qué se hizo** (rama `docs-comandos-agentes`, desde `main`, que ya contiene todo):
+
+- `scripts/agente.js`: un solo script con `estado`, `rama`, `subir`, `fusionar` y `diario`, que empaqueta las normas de `CLAUDE.md` 0 y 6.3 y de `FUSION.md`. Disponible como `npm run agente -- …`.
+- `.claude/commands/`: `/empezar`, `/rama`, `/probar`, `/diario`, `/subir`, `/fusionar`.
+- `.claude/settings.json`: permisos preaprobados (`npm test`, `npm run agente`, git sin acciones destructivas) y prohibidos (`push --force`, `reset --hard`, `rebase`, borrar ramas).
+- `scripts/no-commit-en-main.js`: seguro que bloquea `git commit` en `main` y los `git push` hacia `main` o forzados.
+- `CLAUDE.md` (sección 9 bis y lista de comandos), `AGENTS.md` y `README.md` actualizados.
+
+**Decisiones y por qué:**
+
+- **Un script en vez de muchos permisos:** pedir permiso para cada `git …` suelto es lo que frena a los agentes; un comando conocido con las comprobaciones dentro se puede preaprobar sin perder control.
+- **`--si` obligatorio** para subir y fusionar, y `--navegador-ok --docs-ok` para fusionar: el script no puede probar el navegador ni leer la documentación, así que lo declara el agente tras hacerlo. Quitar permisos técnicos no sustituye el «sí» del usuario.
+- **Los permisos de `.claude/settings.json` solo valen para Claude Code.** Codex tiene su propio sistema; para él los mismos comandos `npm run agente` y las normas escritas.
+
+**Qué falló y cómo se arregló:** `git fetch` no funciona desde el entorno de Claude (sin red a GitHub); `estado` lo avisa y pide un `git pull` al alumno en vez de suponer que está al día. Probado: nombre de rama inválido, rama existente, cambios sin commit y el seguro con cinco comandos. No se ha probado `subir`/`fusionar` hasta el final con la tarea de Windows ni los comandos `/` dentro de Claude Code.
+
+**Pendiente de investigar por el alumno:** cómo gestiona Codex los permisos (`~/.codex`, reglas de aprobación) para dar a Adriana lo equivalente; qué es un *hook* de Claude Code.
+
+**Siguiente paso:** pedir permiso para subir la rama; después, probar `/subir` en una tarea real y decidir si se fusiona según `FUSION.md`.
+
+**Integración con `main`:** al subir la rama, `main` había avanzado (sesiones 22 a 25 del otro autor: Coin Rush, bombas, skins, estanques). Se hizo `git merge origin/main` en la rama; el único conflicto fue `DIARIO.md` y se conservaron las dos series de sesiones, renumerando esta como 26; después Adriana fusionó las series al mejor de 3 (también sesión 26) y esta pasó a ser la 27.
+
+### Ampliación de la sesión 27 — atajos `probar`, `subir` y `start`
+
+**Qué se pidió:** «Haz que probar, subir y start sean comandos: si hago /subir ejecute subir o si digo "ejecutar subir" haga lo mismo; hazlo con los tres».
+
+**Qué se hizo** (rama `docs-comandos-atajos`, sale de `docs-comandos-agentes`, que aún no está en `main`: fusionar después de ella):
+
+- `scripts/agente.js` gana `probar` (`npm test`) y `start` (arranca el servidor en segundo plano en `localhost:3000`, con `--parar` para pararlo; deja `servidor.log` y `.servidor.pid`, ignorados por git).
+- `/start` nuevo y `/probar` y `/subir` reescritos en `.claude/commands/`.
+- `CLAUDE.md` (9 bis) y `AGENTS.md`: regla de que «ejecutar probar/subir/start» y `/probar`, `/subir`, `/start` son lo mismo, en cualquier agente.
+
+**Decisiones y por qué:**
+
+- **Las frases las entiende el agente por la regla escrita**, no el sistema: solo las `/` son comandos reales de Claude Code. Por eso la regla está en `CLAUDE.md` y `AGENTS.md`, que leen todos.
+- **«Ejecutar subir» cuenta como el «sí»** a «¿Subo los cambios a GitHub?», porque es una orden directa del usuario. Fusionar en `main` no tiene atajo: sigue necesitando `FUSION.md`.
+- **`start` solo arranca en local.** Para jugar con otros hay Render o `start.bat` (túnel), que el agente no puede ejecutar desde Windows.
+
+**Qué falló y cómo se arregló:** nada. Probado: arrancar, repetir (detecta que ya está), responder 200, parar, y `probar` («Todo correcto»).
+
+**Siguiente paso:** subir esta rama (con «ejecutar subir», ya vale) y fusionar las dos ramas de comandos según `FUSION.md`.
+
+
+
+## Sesión 28 — 2026-11-30 — Interfaz transparente, minimapa oculto al portador, lupa e imán
+
+**Autor:** Aleix.
+**Herramienta:** Claude en la aplicación de escritorio, modelo `claude-opus-5-5`, con Chrome sin ventana (Playwright) en el entorno de la IA para las pruebas en navegador.
+
+**Qué se pidió:** «Dos funciones: si el jugador tiene la bomba no podrá ver el minimapa; la interfaz entera, si un jugador pasa por encima, se pone más transparente. También podemos hacer más objetos: en Coin Rush, un imán que absorba todas las monedas a 1,75 casillas alrededor del jugador; en Pasa la bomba, un poder que sea una lupa, la cual te da durante 3 segundos la ubicación de los jugadores mediante el minimapa y flechas que te indican en el mapa».
+
+**Preguntas de la IA antes de programar** (tipo test):
+
+- *Imán:* ¿dura unos segundos o es instantáneo? → **dura unos segundos** (5 s, ajustable en `config.js`). Instantáneo solo habría cogido 1 o 2 monedas.
+- *Lupa:* ¿para todos o solo para quien lleva la bomba? → **para todos**: al portador le devuelve el minimapa 3 s y a todos les pone flechas hacia los demás jugadores.
+
+**Cómo se organizó:** cuatro ramas, una por función, encadenadas porque tocan los mismos archivos: `view-interfaz-transparente` → `game-minimapa-bomba` → `game-lupa` → `game-iman`. La primera sale de `docs-comandos-atajos` (sesión 27, sin fusionar todavía), así que hay que fusionar esa antes. La IA trabajó en una copia aparte de la carpeta (*git worktree*) porque otra conversación estaba usando la rama abierta en el portátil.
+
+### Rama `view-interfaz-transparente`
+
+**Qué se hizo:** si un jugador vivo pasa por debajo del marcador, el cartel de la bomba, el aviso, el esprint, la leyenda o el minimapa, ese panel baja al 30 % de opacidad mientras siga debajo. La transición dura 0,2 s y se quita si el sistema pide menos animaciones (`prefers-reduced-motion`).
+
+**Decisiones y por qué:**
+
+- **Vale para cualquier jugador, no solo para ti** (decisión de la IA): el problema era que un panel tapara a alguien, sea quien sea.
+- **El margen incluye el apodo y los efectos**, no solo el cuerpo del jugador, que se dibujan por encima y por debajo.
+- **Accesibilidad:** mientras el panel está aclarado su texto tiene menos contraste. Se acepta porque solo dura lo que tarda el jugador en salir de debajo, y el lector de pantalla no depende de los paneles.
+
+**Prueba:** `npm test` correcto. En el navegador, con dos jugadores, se movió a Ana hacia las esquinas: el cartel se aclaró al pasar por arriba, y la leyenda y el esprint al pasar por abajo; vuelven a la normalidad al salir.
+
+
+### Rama `game-minimapa-bomba`
+
+**Qué se hizo:** quien lleva la bomba deja de ver el minimapa. En su lugar aparece un recuadro con la bomba y el texto «Minimapa oculto · Llevas la bomba», para que se entienda que no es un fallo. El aviso del lector de pantalla al recibir la bomba lo dice también.
+
+**Decisiones y por qué:**
+
+- **Se oculta en el navegador del portador, no en el servidor** (decisión de la IA): el servidor sigue enviando las posiciones de todos porque hacen falta para dibujar el mapa. Alguien que supiera programar podría saltárselo desde las herramientas del navegador; en un juego de clase se acepta.
+- **Recuadro en vez de hueco vacío**: si el minimapa desaparece sin más, parece que se ha roto.
+
+**Prueba:** en el navegador, el portador ve el recuadro y el otro jugador sigue viendo el minimapa con todos (captura revisada). `npm test` correcto.
+
+### Rama `game-lupa`
+
+**Qué se hizo:**
+
+- Gadget nuevo, la **lupa**, solo en Pasa la bomba: 4 en el mapa (`LENS_GADGETS`) y 3 s de efecto (`LENS_SECONDS`), en `config.js`.
+- Mientras dura: el minimapa vuelve aunque lleves la bomba, con el borde amarillo y más grueso; y en el borde de la pantalla aparece una **flecha hacia cada jugador que no se ve**, de su color, con su apodo al lado y la bomba dibujada si la lleva.
+- Icono dibujado de la lupa (aro, cristal azulado y mango), en el mapa, debajo del jugador mientras dura, en la leyenda (solo cuando se juega a Pasa la bomba) y en las instrucciones.
+- Aviso en pantalla y para el lector de pantalla al cogerla.
+- Prueba automática nueva: solo hay lupas en Pasa la bomba, da el efecto y se acaba a su tiempo.
+
+**Decisiones y por qué:**
+
+- **La lupa la puede coger cualquiera** (decisión del alumno en el test): al portador le devuelve el minimapa y a los demás les sirve para ver venir la bomba.
+- **Flechas solo hacia los jugadores fuera de la pantalla** (decisión de la IA): a los que ya se ven no hace falta señalarlos y la pantalla se llenaría de flechas.
+- **Apodo junto a cada flecha**, para no depender solo del color (sección 6.4).
+- **El texto del aviso no dice «3 segundos»**: los números se ajustan en `config.js` y un texto con el número escrito se quedaría desfasado.
+
+**Qué falló y cómo se arregló:** la primera prueba automática fallaba por redondeo: tras 3 s exactos la lupa seguía activa por una centésima. Se espera 0,1 s más en la prueba.
+
+**Prueba:** `npm test` correcto. En el navegador (en la copia de prueba de la IA se llenó el mapa de lupas para cogerla seguro): el portador con la lupa ve el minimapa con borde amarillo y una flecha hacia el otro jugador con su apodo; el otro, sin lupa, no ve flechas.
+
+### Rama `game-iman`
+
+**Qué se hizo:**
+
+- Gadget nuevo, el **imán**, solo en Coin Rush: 4 en el mapa (`MAGNET_GADGETS`), 5 s de efecto (`MAGNET_SECONDS`) y 1,75 casillas de alcance (`MAGNET_RADIUS`), en `config.js`.
+- Mientras dura, el servidor recoge **todas** las monedas que haya a esa distancia en cada actualización (sin imán se sigue cogiendo una al tocarla).
+- En pantalla: círculo discontinuo rojo con el alcance alrededor del jugador, y las monedas atraídas vuelan hacia él antes de desaparecer.
+- Icono dibujado de imán de herradura (rojo con puntas plateadas), en el mapa, la leyenda (solo en Coin Rush) y las instrucciones; aviso al cogerlo.
+- Prueba automática: solo hay imanes en Coin Rush; con imán se recogen a la vez tres monedas dentro del alcance y no la que está fuera; el efecto se acaba a su tiempo.
+
+**Decisiones y por qué:**
+
+- **Dura 5 s en vez de ser instantáneo** (decisión del alumno en el test): instantáneo solo cogía las 1 o 2 monedas que hubiera en ese momento.
+- **Se dibuja el alcance**: sin el círculo, el jugador no sabe hasta dónde llega el imán.
+- **La animación de las monedas es solo visual**: la moneda ya se ha sumado en el servidor (servidor autoritativo).
+
+**Qué falló y cómo se arregló:** en la primera prueba en el navegador no se veía el círculo del alcance. La IA había añadido el dato `magnetRadius` en el resultado de la API (`GET /api/games/:id`) en vez de en el mensaje `game_start`, porque buscó un texto que aparecía en los dos sitios y el primero era el de la API. Se movió al sitio correcto y en la segunda prueba se vio bien.
+
+**Prueba:** `npm test` correcto. En el navegador, en Coin Rush, el jugador con imán recoge las monedas de alrededor (16 en dos segundos, con el mapa lleno de monedas en la copia de prueba), la leyenda muestra el imán y no la lupa.
+
+**Pendiente de investigar por el alumno:** cómo se calcula el punto del borde de la pantalla hacia el que apunta cada flecha de la lupa (dirección desde el centro de la pantalla, `Math.atan2`); `getBoundingClientRect()` para saber si un jugador está debajo de un panel; por qué ocultar algo solo en el navegador se puede saltar y ocultarlo en el servidor no.
+
+**Siguiente paso:** fusionar en orden `docs-comandos-atajos` (sesión 27) y después `game-iman`, que contiene las cuatro ramas de esta sesión; jugar una partida real para ajustar cuántas lupas e imanes hay y cuánto duran.
+
+## Sesión 28 — 2026-11-30 — Bots
+
+**Autor:** Aleix.
+**Herramienta:** Claude Code (Anthropic), modelo `claude-sonnet-5-5`.
+
+**Qué se pidió:** «verificado, vamos a hacer los bots» (tarea de la lista de jugabilidad de la sesión 12, y plan propuesto por la IA al principio de la conversación: bots en `server/game.js`, botones del máster en la sala y valores en `config.js`).
+
+**Qué se hizo:**
+
+- Rama `game-bots`, que salió de `game-mejor-de-3` y no de `main`, porque la serie tocaba los mismos archivos (sala, cliente, pruebas y diario). La serie se fusionó en `main` antes de subir los bots, así que su pull request lleva solo el commit de los bots.
+- IA (`server/game.js`): cada 0,25 s un bot calcula el camino más corto por la cuadrícula (búsqueda en anchura) y rellena su `input` como una persona. Con la bomba persigue al jugador más cercano que pueda recibirla; sin ella huye del portador por el camino y no en línea recta; sin bomba en juego pasea hacia aceleradores; en Coin Rush va a la moneda más cercana. Esquiva estanques, trampas y chicles, y usa el esprint cuando toca.
+- Valores en `config.js`: `BOT_THINK_SECONDS`, `BOT_MISTAKE_CHANCE` (fallos de reflejos, para que se les pueda ganar) y `BOT_SPRINT_TILES`.
+- Servidor (`server/index.js`): eventos `add_bot` y `remove_bot`, solo del máster y solo en la sala de espera. Los bots son jugadores de la sala con `bot: true` y un nombre «Bot N» único; cuentan para el mínimo de 2 y el máximo de 8. Una sala sin personas se cierra aunque queden bots, y el máster nunca pasa a un bot. La API marca cada jugador con `bot`.
+- Cliente: botones «Añadir bot» y «Quitar bot» (solo el máster), nota explicativa y «(bot)» junto al nombre en la sala, el marcador y los resultados.
+- `test/smoke.js`: reglas de la IA (perseguir, huir, rodear un muro hasta una moneda, partidas enteras de cuatro bots en los tres mapas y de Coin Rush) y parte D con la sala (añadir y quitar, sala llena, apodo repetido, partida contra un bot y cierre de la sala).
+
+**Decisiones y por qué:**
+
+- Decidió la IA: la IA vive en `game.js`, sin archivo nuevo, para no cambiar la estructura que fijan las normas. Se descartó un `bots.js` aparte.
+- Decidió la IA: el bot solo escribe su `input` y pide el esprint como una persona, así que no puede hacer nada que un humano no pueda y el servidor sigue siendo autoritativo. Se descartó mover al bot directamente.
+- Decidió la IA: los bots fallan a propósito un 12 % de las decisiones, para que no sean imbatibles. El valor se puede subir o bajar en `config.js` jugando.
+- Decidió la IA: un bot cuenta como jugador (con un bot y una persona se puede probar el juego solo).
+- Partir de `game-mejor-de-3` y no de `main` lo decidió la IA siguiendo `CLAUDE.md` 6.3.
+
+**Qué falló y cómo se arregló:**
+
+- La primera ejecución completa falló dos veces, ninguna por la IA. Una comprobación antigua esperaba el objeto de jugador de la API sin el campo nuevo `bot`; se actualizó la prueba. La otra usaba a un jugador que ya estaba en la sala para probar un apodo repetido y el servidor le contestó «ok» antes de mirar el nombre; se usó un cliente nuevo.
+- Al subir `game-bots`, `main` ya había avanzado (la serie, que se fusionó mientras tanto, y las ramas de comandos para agentes) y chocaba `DIARIO.md`: mi sesión se llamaba 27 igual que la de los comandos. Con el «sí» del alumno se puso la rama al día con `git merge origin/main`, se conservaron las dos sesiones y la de los bots pasó a ser la 28.
+- Mi primer script de edición de la prueba tenía un error de sintaxis y no aplicó nada; se detectó porque la ejecución siguiente no mostraba las pruebas nuevas.
+- Antes de fusionar, `npm test` falló una de cada seis veces con «los bots deben pasarse la bomba» en el mapa desert. No era un fallo del juego: la prueba exigía al menos un pase en *cada* partida de bots y, al ser aleatorias, en torno al 3 % de las partidas acaban sin ninguno (medido con 120 partidas). Se cambió para contar los pases de los tres mapas juntos; con eso pasó 3 de 3 y una ejecución suelta casi nunca da cero. Si falla otra vez, tocaría revisar la IA, no la prueba.
+- No se pudo ejecutar `npm test` con las dependencias reales (aquí no están `express` ni `socket.io` y no se pueden instalar). Se ejecutó con módulos falsos en memoria y la interfaz con un `socket.io` simulado. Una simulación de 60 partidas de 2 a 8 bots en los tres mapas y los dos modos no dio errores ni bots atascados y costó unos 0,17 ms por tick de media. **Falta lanzar `npm test` de verdad y jugar contra los bots en el navegador.**
+
+**Pendiente de investigar por el alumno:** qué es una búsqueda en anchura y por qué da el camino más corto en una cuadrícula; por qué la IA solo toca el `input` del bot; qué cambia en el equilibrio del juego si se suben `BOT_MISTAKE_CHANCE` o `BOT_THINK_SECONDS`.
+
+**Siguiente paso:** el alumno juega contra los bots (una persona y uno o varios bots, en bomba y en Coin Rush) y ajusta los tres valores de `config.js` si son demasiado fáciles o difíciles; después se fusiona `game-bots` según `FUSION.md`.
+
+---
+
+## Sesión 30 — 2026-11-30 — Revisión del README tras un conflicto
+
+**Autor:** Aleix.
+**Herramienta:** Claude en la aplicación de escritorio, modelo `claude-opus-5-5`. Misma conversación que las sesiones 5, 9 y 13.
+
+**Qué se pidió:**
+
+1. «Sí» (subir la rama de la sesión 13) y «también después verifica que el README.md esté bien, ya que ha habido un conflicto».
+2. «Antes, verifica que no haya conflictos» (antes de subir la revisión).
+
+**Qué se hizo:**
+
+- **Subida de la sesión 13:** `docs-equipo-adriana` ya estaba subida y fusionada en `main` desde otra conversación; no hizo falta nada.
+- **Revisión del `README.md`:** sin marcas de conflicto (`<<<<<<<`, `=======`, `>>>>>>>`) en `main` ni en ninguna rama, y la fusión `36963bd` conservó las dos partes (series y comandos para agentes). Comparado con el código de `main`, se corrigieron cinco cosas desfasadas:
+  - Decía que el proyecto se hizo solo con Claude; también con Codex/ChatGPT.
+  - Decía que «el otro coautor revisa y fusiona»; desde la sesión 11 basta el «sí» de quien trabaja con el agente y las comprobaciones de `FUSION.md`.
+  - A los comandos para agentes les faltaban `probar` y `start` (añadidos hoy en `66615ca`), y no se nombraban los comandos `/`.
+  - Al ejemplo de la API le faltaba el campo `theme` (el mapa), que el servidor sí devuelve.
+  - El imán repetía su radio («a 1,75 casillas»), que es un valor de `config.js`; la norma del `README` es no copiarlos para que no se desfasen.
+- Lo nuevo de los bots, la lupa, el imán, el minimapa oculto y la interfaz transparente se comprobó contra el código y está bien.
+- Rama `docs-readme-revision`, desde `main` (en `7352e04`).
+
+**Decisiones y por qué:**
+
+- **Los commits se hicieron sin cambiar de rama en el portátil** (decisión de la IA): otra conversación estaba usando la carpeta, así que la rama se construyó sobre `main` sin tocar los archivos de trabajo, y `npm test` se pasó en una copia aparte.
+- Solo se corrigió lo que no cuadraba con el código o con las normas.
+
+**Qué falló y cómo se arregló:**
+
+- **La primera versión de la rama chocaba con `main`.** Mientras se revisaba, se fusionaron en GitHub los pull requests #21 (`game-bots`) y #22 (`game-iman`, con la lupa, el minimapa y la interfaz transparente). Al simular la fusión antes de subir (lo pidió el alumno), salió un conflicto en `DIARIO.md`: las dos ramas habían escrito una «sesión 29» y tocaban la tabla del resumen. El `README` se fusionaba bien. Como la rama aún no se había subido, se rehízo encima del `main` nuevo y la entrada pasó a ser la sesión 30.
+- **Incoherencia en el diario de `main`** (no se toca, las entradas no se reescriben): la entrada de los bots se titula «Sesión 28», igual que la de la interfaz, aunque la tabla la cuenta como la 29; y el resumen seguía diciendo «última actualización: sesión 28». El resumen ya está corregido; la entrada de los bots debe leerse como la sesión 29.
+- Sigue sin existir `GET /api/lan` en el servidor (sesión 5); el `README` no lo menciona.
+
+**Pendiente de investigar por el alumno:** cómo se resuelve un conflicto de git; qué es `git merge-tree` (simular una fusión sin tocar los archivos).
+
+**Siguiente paso:** subir `docs-readme-revision` y fusionarla en `main` con las comprobaciones de `FUSION.md`.
+
+---
+
+## Sesión 31 — 2026-11-30 — Verificación de las fusiones de series y bots
+
+*(En su rama se numeró 29; se renumeró a 31 al resolver el conflicto con `main`, donde la 29 ya es la de los bots, y con la sesión 30.)*
+
+**Autor:** Aleix.
+**Herramienta:** Claude Code (Claude Sonnet 5.5).
+**Qué se pidió:** «Sí, fusiona en main» (series), «probado, sube» y «Sí, fusiona en main» (bots).
+**Qué se hizo:** se registran las comprobaciones posteriores a fusionar que pide `FUSION.md`, sección 4.
+
+- **Series (`game-mejor-de-3`):** fusionadas en `main`; en la web de Render el `i18n.js` servido ya traía las claves de la serie. Quedó sin anotar hasta ahora.
+- **Bots (`game-bots`):** fusionados el 30-11 con el pull request #21 (`3d3a552`), 4 commits: los bots, la puesta al día con `main`, el arreglo de una prueba intermitente y su nota. GitHub: `main` contiene la rama. Render: el `i18n.js` publicado contiene `add_bot`, `remove_bot` y `bot_note` («Añadir bot»).
+
+**Decisiones y por qué:** la fusión de los bots la hizo el alumno desde GitHub, porque la petición `.fusionar-main` que dejó la IA estaba en el entorno de la IA y no en el portátil, donde la lee la tarea de Windows. La IA no tocó `main`.
+**Qué falló y cómo se arregló:**
+
+- Quien probó los bots en Render no veía los botones: Render solo publica `main` y los bots aún no estaban fusionados. No era un fallo de código.
+- Antes de fusionar, la IA no puso `--navegador-ok` hasta que el alumno probó la rama a mano, porque no podía arrancar el servidor real desde su entorno.
+- Aún no se ha comprobado en la web real que, al crear una sala, aparezcan los botones de bots: se comprobó solo el archivo de textos publicado.
+
+**Pendiente de investigar por el alumno:** diferencia entre fusionar con avance rápido y con un commit de fusión (el pull request #21 creó un commit de fusión, `FUSION.md` pide avance rápido); por qué el entorno de la IA no puede dejar archivos en el portátil.
+**Siguiente paso:** crear una sala en Render y probar un par de bots; avisar a Adriana de que haga `git pull`.
+
+---
+
+## Sesión 32 — 2026-11-30 — Podio de Coin Rush y miniskins
+
+*(En su rama se numeró 26; se renumeró a 32 al resolver el conflicto con `main`, donde las sesiones 26 a 31 ya existen.)*
 
 **Autor:** Adriana.
 **Herramienta:** Codex (OpenAI), agente GPT-6.
@@ -1102,7 +1394,9 @@ La IA eligió y explicó las tecnologías, pero el alumno tiene que poder defend
 
 **Siguiente paso:** revisar visualmente las miniskins y los mapas, y decidir si subir la rama a GitHub.
 
-## Sesión 27 — 2026-11-30 — Fondos de bosque lluvioso y ruinas fantásticas
+## Sesión 33 — 2026-11-30 — Fondos de bosque lluvioso y ruinas fantásticas
+
+*(En su rama se numeró 27; se renumeró a 33 al resolver el conflicto con `main`, donde las sesiones 26 a 31 ya existen.)*
 
 **Autor:** Adriana.
 **Herramienta:** Codex (OpenAI), agente GPT-6.
@@ -1119,7 +1413,9 @@ La IA eligió y explicó las tecnologías, pero el alumno tiene que poder defend
 
 **Siguiente paso:** revisar los fondos en el navegador y decidir si subir la rama.
 
-## Sesión 28 — 2026-11-30 — Fondo de bosque pixelado en todos los mapas
+## Sesión 34 — 2026-11-30 — Fondo de bosque pixelado en todos los mapas
+
+*(En su rama se numeró 28; se renumeró a 34 al resolver el conflicto con `main`, donde las sesiones 26 a 31 ya existen.)*
 
 **Autor:** Adriana.
 **Herramienta:** Codex (OpenAI), agente GPT-6.
@@ -1136,7 +1432,9 @@ La IA eligió y explicó las tecnologías, pero el alumno tiene que poder defend
 
 **Siguiente paso:** revisar el mismo fondo cambiando entre los tres mapas y decidir si subir la rama.
 
-## Sesión 29 — 2026-11-30 — Volver a figuras geométricas y colores
+## Sesión 35 — 2026-11-30 — Volver a figuras geométricas y colores
+
+*(En su rama se numeró 29; se renumeró a 35 al resolver el conflicto con `main`, donde las sesiones 26 a 31 ya existen.)*
 
 **Autor:** Adriana.
 **Herramienta:** Codex (OpenAI), agente GPT-6.
@@ -1153,3 +1451,29 @@ La IA eligió y explicó las tecnologías, pero el alumno tiene que poder defend
 **Comprobaciones:** `npm test` terminó correctamente, con las pruebas de reglas y partida por red; `git diff --check` tampoco mostró errores.
 
 **Siguiente paso:** revisar el pull request que se abrirá al subir `game-podios-miniskins`.
+
+---
+
+### Ampliación de la sesión 30 — Conflictos de las ramas pendientes
+
+**Qué se pidió:** «Antes de nada, arregla los conflictos».
+
+**Qué se hizo:**
+
+- Simulación de todas las fusiones pendientes (contra `main` y entre ellas) con `git merge-tree`, sin tocar la carpeta del portátil, que estaba en uso por otra conversación.
+- **`docs-verificacion-fusiones`** (otra conversación de Claude): chocaba con `main` en el diario. Se le fusionó `main` (a través de `docs-readme-revision`) y su sesión pasó de 29 a 31.
+- **`game-podios-miniskins`** (Adriana): chocaba con `main` en `README.md`, `CLAUDE.md`, `public/js/i18n.js` y el diario. Se le fusionó `main` (a través de `docs-verificacion-fusiones`) conservando las dos partes: series, bots y mensajes nuevos de `main`, con la «figura geométrica» de Adriana. Sus sesiones 26 a 29 pasan a 32 a 35, con una nota en cada una.
+- Las tres ramas quedan **encadenadas** (`docs-readme-revision` → `docs-verificacion-fusiones` → `game-podios-miniskins`): fusionándolas en ese orden, ninguna choca. Resultado final: 0 conflictos contra `main` y entre todas las ramas pendientes, incluida `docs-norma-conflictos`.
+- `npm test` correcto en la rama de Adriana después de la fusión, y todos los archivos JavaScript compilan.
+
+**Decisiones y por qué:**
+
+- **No se tocó `docs-norma-conflictos`**, porque otra conversación estaba trabajando en ella. Para que no chocara con la de Adriana, en el resumen del diario solo se tomó la línea «Funciona» de Adriana y se dejó el resto como en `main`.
+- **Renumerar las sesiones** fue la única forma de que el diario no tuviera dos sesiones 26 a 29; el contenido de las entradas no cambia.
+
+**Qué falló y cómo se arregló:**
+
+- La primera resolución del diario de Adriana reescribía varias líneas del resumen y chocaba con `docs-norma-conflictos`. Se rehízo tocando solo la línea necesaria.
+- **Falta la prueba en el navegador de la rama de Adriana:** git combinó solo los cambios de `public/js/game.js` y `main.js` (los de Adriana y los de bots, lupa y minimapa), y `npm test` no prueba el dibujo. Es obligatoria antes de fusionarla (`FUSION.md`).
+
+**Siguiente paso:** subir `docs-verificacion-fusiones` y `game-podios-miniskins`; avisar a Adriana de que haga `git pull` antes de seguir con su rama.

@@ -8,7 +8,7 @@ const Game = (() => {
   const SHAPES = ['circle', 'square', 'triangle', 'diamond', 'star', 'hexagon', 'cross', 'pentagon'];
   const SYMBOLS = ['●', '■', '▲', '◆', '★', '⬢', '✚', '⬟'];
   // Efectos activos que envía el servidor para cada jugador: t = trampa, g = chicle, b = acelerador.
-  const EFFECTS = { t: 'trap', g: 'gum', b: 'boost' };
+  const EFFECTS = { t: 'trap', g: 'gum', b: 'boost', l: 'lens', m: 'magnet' };
   const THEMES = {
     forest: { floor: '#75cf7a', detail: '#a4e584', shade: '#55ad6c', obstacle: '#207353' },
     desert: { floor: '#75cf7a', detail: '#a4e584', shade: '#55ad6c', obstacle: '#8c573a' },
@@ -28,6 +28,8 @@ const Game = (() => {
   let running = false;
   let lastTime = 0;
   let blasts = [];                  // explosiones que se están dibujando
+  let pulled = [];                  // monedas que el imán está atrayendo (solo animación)
+  let overlays = [];                // paneles de la interfaz que flotan sobre el mapa
   const spectator = { x: 0, y: 0 }; // cámara libre cuando estás eliminado
   const input = { up: false, down: false, left: false, right: false };
 
@@ -40,10 +42,12 @@ const Game = (() => {
     holderId = null;
     bombType = 'standard';
     blasts = [];
+    pulled = [];
     gadgets = new Map(data.gadgets.map((g) => [g.id, g]));
     coins = new Map((data.coins || []).map((coin) => [coin.id, coin]));
     players = new Map(data.players.map((p) => [p.id, { ...p, drawX: p.x, drawY: p.y }]));
     minimapWalls = buildMinimap();
+    overlays = [...document.querySelectorAll(OVERLAYS)];
     Object.keys(input).forEach((k) => { input[k] = false; });
     if (!running) {
       running = true;
@@ -88,6 +92,7 @@ const Game = (() => {
       if (event.id === myId) Object.assign(spectator, { x: event.x, y: event.y });
     } else if (event.type === 'coin') {
       coins.delete(event.id);
+      if (event.magnet) pulled.push({ x: event.x, y: event.y, by: event.by, start: performance.now() });
     } else if (event.type === 'coin_spawn') {
       coins.set(event.coin.id, event.coin);
     }
@@ -189,6 +194,13 @@ const Game = (() => {
     drawPonds(ctx, map.ponds || [], map.theme);
 
     for (const coin of coins.values()) drawCoin(ctx, coin.x, coin.y, map.tile * 0.22);
+    // Monedas atraídas por un imán: vuelan hacia el jugador y se encogen en un cuarto de segundo.
+    pulled = pulled.filter((c) => now - c.start < 250 && players.has(c.by));
+    for (const c of pulled) {
+      const k = (now - c.start) / 250;
+      const p = players.get(c.by);
+      drawCoin(ctx, c.x + (p.drawX - c.x) * k, c.y + (p.drawY - c.y) * k, map.tile * 0.22 * (1 - k * 0.6));
+    }
 
     // Gadgets: cada uno dibujado como lo que es, sobre una sombra para que destaque del suelo.
     ctx.textAlign = 'center';
@@ -212,6 +224,19 @@ const Game = (() => {
         ctx.lineWidth = 2.5;
         ctx.beginPath();
         ctx.arc(p.drawX, p.drawY, map.radius + (hasBomb ? 14 : 8), 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+      if (p.fx.includes('m') && map.magnetRadius) {   // imán: círculo discontinuo con su alcance
+        ctx.save();
+        ctx.setLineDash([8, 6]);
+        ctx.lineDashOffset = now / 60;
+        ctx.fillStyle = 'rgba(255, 135, 135, 0.12)';
+        ctx.strokeStyle = '#ff8787';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(p.drawX, p.drawY, map.magnetRadius, 0, Math.PI * 2);
+        ctx.fill();
         ctx.stroke();
         ctx.restore();
       }
@@ -253,7 +278,35 @@ const Game = (() => {
     }
     ctx.restore();
 
-    drawMinimap(w, h);
+    if (lensActive()) drawLensArrows(w, h, camX, camY);
+
+    // Dónde cae cada jugador vivo en la pantalla, para aclarar los paneles que lo tapan.
+    const onScreen = [...players.values()].filter((p) => p.alive)
+      .map((p) => ({ x: p.drawX - camX, y: p.drawY - camY }));
+    drawMinimap(w, h, onScreen);
+    fadeOverlays(onScreen);
+  }
+
+  // ---------- Interfaz transparente ----------
+  // Si un jugador pasa por debajo de un panel (marcador, cartel, esprint, leyenda, avisos o
+  // minimapa), el panel se vuelve casi transparente para que se vea quién hay debajo.
+
+  const OVERLAYS = '#screen-game .banner, #screen-game .hud, #screen-game .toast, #screen-game .sprint, #screen-game .hint';
+
+  // ¿Algún jugador toca el rectángulo (en coordenadas del canvas)? El margen cubre el apodo y los efectos.
+  function playerUnder(points, left, top, right, bottom) {
+    const m = map.radius + 18;
+    return points.some((pt) => pt.x + m > left && pt.x - m < right && pt.y + m > top && pt.y - m < bottom);
+  }
+
+  function fadeOverlays(points) {
+    const base = canvas.getBoundingClientRect();
+    for (const el of overlays) {
+      if (el.hidden) { el.classList.remove('see-through'); continue; }
+      const r = el.getBoundingClientRect();
+      el.classList.toggle('see-through',
+        playerUnder(points, r.left - base.left, r.top - base.top, r.right - base.left, r.bottom - base.top));
+    }
   }
 
   function noise(x, y, salt = 0) {
@@ -649,6 +702,66 @@ const Game = (() => {
     c.stroke();
   }
 
+  // Lupa: aro metálico con cristal azulado, brillo y mango de madera.
+  function drawLens(c, x, y, s) {
+    const gx = x - s * 0.18;
+    const gy = y - s * 0.18;
+    c.lineCap = 'round';
+    c.strokeStyle = DARK;                         // mango con contorno
+    c.lineWidth = s * 0.42;
+    c.beginPath();
+    c.moveTo(gx + s * 0.45, gy + s * 0.45);
+    c.lineTo(x + s * 0.9, y + s * 0.9);
+    c.stroke();
+    c.strokeStyle = '#a5682a';
+    c.lineWidth = s * 0.26;
+    c.stroke();
+    c.lineCap = 'butt';
+    circle(c, gx, gy, s * 0.62);                  // cristal
+    c.fillStyle = '#a5d8ff';
+    c.fill();
+    c.strokeStyle = DARK;                         // aro
+    c.lineWidth = s * 0.3;
+    c.stroke();
+    c.strokeStyle = '#ced4da';
+    c.lineWidth = s * 0.17;
+    c.stroke();
+    c.fillStyle = 'rgba(255, 255, 255, 0.7)';     // brillo
+    c.beginPath();
+    c.ellipse(gx - s * 0.2, gy - s * 0.22, s * 0.2, s * 0.11, -0.7, 0, Math.PI * 2);
+    c.fill();
+  }
+
+  // Imán de herradura: rojo con las puntas plateadas, abierto hacia arriba.
+  function drawMagnet(c, x, y, s) {
+    const r = s * 0.5;
+    const top = y - s * 0.62;
+    const cy = y + s * 0.08;
+    const path = () => {
+      c.beginPath();
+      c.moveTo(x - r, top);
+      c.lineTo(x - r, cy);
+      c.arc(x, cy, r, Math.PI, 0, true);
+      c.lineTo(x + r, top);
+    };
+    c.lineCap = 'butt';
+    path();
+    c.strokeStyle = DARK;                         // contorno
+    c.lineWidth = s * 0.58;
+    c.stroke();
+    path();
+    c.strokeStyle = '#e03131';
+    c.lineWidth = s * 0.4;
+    c.stroke();
+    c.strokeStyle = '#dee2e6';                    // puntas plateadas
+    for (const side of [-1, 1]) {
+      c.beginPath();
+      c.moveTo(x + side * r, top);
+      c.lineTo(x + side * r, top + s * 0.3);
+      c.stroke();
+    }
+  }
+
   // Bomba clásica: esfera negra con borde claro, boquilla, mecha y chispa.
   function drawBombIcon(c, x, y, s, variant = 'standard') {
     const bx = x - s * 0.1;
@@ -699,7 +812,7 @@ const Game = (() => {
     c.fill();
   }
 
-  const ICONS = { trap: drawTrap, gum: drawGum, boost: drawBoost, bomb: drawBombIcon };
+  const ICONS = { trap: drawTrap, gum: drawGum, boost: drawBoost, lens: drawLens, magnet: drawMagnet, bomb: drawBombIcon };
 
   function drawIcon(c, type, x, y, s, variant) {
     c.save();
@@ -794,16 +907,28 @@ const Game = (() => {
     return off;
   }
 
-  function drawMinimap(w, h) {
+  function drawMinimap(w, h, onScreen) {
     const mw = minimapWalls.width;
     const mh = minimapWalls.height;
     if (w < mw * 2.5) return; // en pantallas muy estrechas no cabe
     const ox = w - mw - 12;
     const oy = h - mh - 12;
     const s = MINI / map.tile;
+    ctx.save();
+    // Quien lleva la bomba no ve el minimapa: tiene que buscar a los demás por el mapa.
+    if (minimapHidden()) {
+      const bh = 46;
+      if (playerUnder(onScreen, ox, oy + mh - bh, ox + mw, oy + mh)) ctx.globalAlpha = 0.3;
+      drawMinimapHidden(ox, oy + mh - bh, mw, bh);
+      ctx.restore();
+      return;
+    }
+    if (playerUnder(onScreen, ox, oy, ox + mw, oy + mh)) ctx.globalAlpha = 0.3;
     ctx.drawImage(minimapWalls, ox, oy);
-    ctx.strokeStyle = '#f1f3f5';
-    ctx.lineWidth = 1;
+    // Con la lupa, el borde se vuelve amarillo y más grueso para que se note que está activa.
+    const lens = lensActive();
+    ctx.strokeStyle = lens ? LENS_COLOR : '#f1f3f5';
+    ctx.lineWidth = lens ? 3 : 1;
     ctx.strokeRect(ox - 0.5, oy - 0.5, mw + 1, mh + 1);
     for (const p of players.values()) {
       if (!p.alive) continue;
@@ -824,6 +949,88 @@ const Game = (() => {
         ctx.stroke();
       }
     }
+    ctx.restore();
+  }
+
+  // La lupa devuelve el minimapa a quien lleva la bomba mientras dura.
+  const minimapHidden = () => holderId !== null && holderId === myId && !lensActive();
+
+  // ---------- Lupa ----------
+
+  const LENS_COLOR = '#ffd43b';
+
+  function lensActive() {
+    const me = players.get(myId);
+    return Boolean(me && me.alive && (me.fx || '').includes('l'));
+  }
+
+  // Flechas en el borde de la pantalla hacia cada jugador vivo que no se ve, con su apodo
+  // (y la bomba si la lleva), para no depender solo del color.
+  function drawLensArrows(w, h, camX, camY) {
+    const pad = 34;
+    for (const p of players.values()) {
+      if (!p.alive || p.id === myId) continue;
+      const sx = p.drawX - camX;
+      const sy = p.drawY - camY;
+      if (sx > 0 && sx < w && sy > 0 && sy < h) continue; // ya se ve en la pantalla
+      const cx = w / 2;
+      const cy = h / 2;
+      const dx = sx - cx;
+      const dy = sy - cy;
+      // Punto del borde (con margen) en la dirección del jugador.
+      const k = Math.min((w / 2 - pad) / Math.abs(dx || 1e-6), (h / 2 - pad) / Math.abs(dy || 1e-6));
+      const ax = cx + dx * k;
+      const ay = cy + dy * k;
+      const angle = Math.atan2(dy, dx);
+      ctx.save();
+      ctx.translate(ax, ay);
+      ctx.rotate(angle);
+      ctx.beginPath();
+      ctx.moveTo(18, 0);
+      ctx.lineTo(-10, -13);
+      ctx.lineTo(-4, 0);
+      ctx.lineTo(-10, 13);
+      ctx.closePath();
+      ctx.fillStyle = p.color || COLORS[p.index % 8];
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = DARK;
+      ctx.stroke();
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = LENS_COLOR;
+      ctx.stroke();
+      ctx.restore();
+      // Apodo hacia dentro de la pantalla, con fondo oscuro para que se lea sobre cualquier suelo.
+      const lx = ax - Math.cos(angle) * 34;
+      const ly = ay - Math.sin(angle) * 26;
+      ctx.font = 'bold 13px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      const label = p.name;
+      const tw = ctx.measureText(label).width + 12;
+      ctx.fillStyle = 'rgba(13, 16, 26, 0.85)';
+      ctx.fillRect(lx - tw / 2, ly - 10, tw, 20);
+      ctx.fillStyle = '#f1f3f5';
+      ctx.fillText(label, lx, ly);
+      if (p.id === holderId) drawIcon(ctx, 'bomb', lx + tw / 2 + 12, ly, 8, bombType);
+    }
+  }
+
+  // Recuadro en el sitio del minimapa que explica por qué no está: bomba y dos líneas de texto.
+  function drawMinimapHidden(x, y, w, h) {
+    ctx.fillStyle = 'rgba(13, 16, 26, 0.92)';
+    ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = DANGER;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
+    drawIcon(ctx, 'bomb', x + 20, y + h / 2 + 2, 11, bombType);
+    ctx.fillStyle = '#f1f3f5';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.font = '700 14px system-ui, sans-serif';
+    ctx.fillText(t('minimap_hidden'), x + 40, y + h / 2 - 8);
+    ctx.font = '500 13px system-ui, sans-serif';
+    ctx.fillText(t('minimap_hidden_why'), x + 40, y + h / 2 + 10);
   }
 
   const clamp = (v, min, max) => Math.max(min, Math.min(max, v));

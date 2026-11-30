@@ -134,6 +134,16 @@ function addGadget(game, type, pos) {
   return gadget;
 }
 
+// Gadgets de la partida: los tres de siempre en los dos modos y, según el modo, su objeto propio
+// (la lupa en Pasa la bomba y el imán en Coin Rush).
+function gadgetList(mode) {
+  const list = [];
+  for (let i = 0; i < CONFIG.GADGETS_PER_TYPE; i++) list.push(...GADGET_TYPES);
+  if (mode === 'bomb') for (let i = 0; i < CONFIG.LENS_GADGETS; i++) list.push('lens');
+  if (mode === 'coinRush') for (let i = 0; i < CONFIG.MAGNET_GADGETS; i++) list.push('magnet');
+  return list;
+}
+
 // Coloca un gadget nuevo en una casilla sin otro gadget y lejos de los jugadores.
 function respawnGadget(game, type) {
   let pos = null;
@@ -169,9 +179,9 @@ function createGame(playerList, theme = 'forest', mode = 'bomb') {
     bomb: { holderId: null, left: 0, pause: CONFIG.START_COUNTDOWN, type: null },
   };
 
-  const gadgetCount = GADGET_TYPES.length * CONFIG.GADGETS_PER_TYPE;
-  reachable.slice(0, gadgetCount).forEach((cell, i) => addGadget(game, GADGET_TYPES[i % GADGET_TYPES.length], center(cell)));
-  const spawnCells = reachable.slice(gadgetCount);
+  const gadgetTypes = gadgetList(mode);
+  reachable.slice(0, gadgetTypes.length).forEach((cell, i) => addGadget(game, gadgetTypes[i], center(cell)));
+  const spawnCells = reachable.slice(gadgetTypes.length);
 
   // Cada jugador aparece lo más lejos posible de los que ya están colocados.
   const spawns = [];
@@ -192,8 +202,9 @@ function createGame(playerList, theme = 'forest', mode = 'bomb') {
       shape: SHAPES.includes(info.shape) ? info.shape : SHAPES[info.index % SHAPES.length],
       color: /^#[0-9a-fA-F]{6}$/.test(info.color || '') ? info.color.toLowerCase() : SKIN_COLORS[info.index % SKIN_COLORS.length],
       x: best.x, y: best.y,
+      bot: !!info.bot,                    // jugador controlado por el servidor (sin navegador)
       alive: true, outOrder: 0, inPond: false, teleportReadyAt: 0, // eliminación y salto de estanque
-      frozenUntil: 0, slowUntil: 0, boostUntil: 0, immuneUntil: 0,
+      frozenUntil: 0, slowUntil: 0, boostUntil: 0, immuneUntil: 0, lensUntil: 0, magnetUntil: 0,
       sprintUntil: 0, sprintReadyAt: 0,   // esprint: hasta cuándo dura y desde cuándo se puede repetir
       coins: 0,
       wins: Number.isInteger(info.wins) ? info.wins : 0,
@@ -319,6 +330,8 @@ function useGadgets(game, p, events) {
     if (g.type === 'trap') p.frozenUntil = game.time + CONFIG.TRAP_SECONDS;
     if (g.type === 'gum') p.slowUntil = game.time + CONFIG.GUM_SECONDS;
     if (g.type === 'boost') p.boostUntil = game.time + CONFIG.BOOST_SECONDS;
+    if (g.type === 'lens') p.lensUntil = game.time + CONFIG.LENS_SECONDS;
+    if (g.type === 'magnet') p.magnetUntil = game.time + CONFIG.MAGNET_SECONDS;
     if (g.type === 'boost') p.stats.boosts++;
     if (g.type === 'trap') p.stats.traps++;
     events.push({ type: 'gadget', kind: g.type, by: p.id, removed: g.id, added: respawnGadget(game, g.type) });
@@ -390,14 +403,17 @@ function updateCoins(game, events) {
   game.pendingCoins = pending;
 
   for (const p of alivePlayers(game)) {
+    // Con el imán se recogen todas las monedas a MAGNET_RADIUS casillas; sin él, una al tocarla.
+    const magnet = game.time < p.magnetUntil;
+    const reach = magnet ? CONFIG.MAGNET_RADIUS * TILE : RADIUS + 10;
     for (const coin of game.coins.values()) {
-      if (Math.hypot(coin.x - p.x, coin.y - p.y) > RADIUS + 10) continue;
+      if (Math.hypot(coin.x - p.x, coin.y - p.y) > reach) continue;
       game.coins.delete(coin.id);
       p.coins++;
       p.stats.coins++;
       game.pendingCoins.push({ id: coin.id, at: game.time + CONFIG.COIN_RESPAWN_SECONDS });
-      events.push({ type: 'coin', by: p.id, id: coin.id, x: coin.x, y: coin.y });
-      break;
+      events.push({ type: 'coin', by: p.id, id: coin.id, x: coin.x, y: coin.y, magnet });
+      if (!magnet) break;
     }
   }
 }
@@ -455,12 +471,184 @@ function updateBomb(game, dt, events) {
   }
 }
 
+// ---------- Bots ----------
+// Un bot es un jugador sin navegador: cada pocas décimas decide adónde ir y rellena su `input` con las mismas
+// teclas que pulsaría una persona (y pide el esprint como ella). Por eso cumple exactamente las mismas reglas.
+
+const cellIndex = (x, y) => y * COLS + x;
+const cellAt = (px, py) => [
+  Math.min(COLS - 1, Math.max(0, Math.floor(px / TILE))),
+  Math.min(ROWS - 1, Math.max(0, Math.floor(py / TILE))),
+];
+const cellOfPlayer = (p) => cellIndex(...cellAt(p.x, p.y));
+
+// Distancia en casillas desde (sx, sy) a todas las demás sin atravesar muros ni casillas prohibidas (búsqueda en anchura).
+function distancesFrom(game, sx, sy, blocked) {
+  const dist = new Int16Array(COLS * ROWS).fill(-1);
+  const prev = new Int16Array(COLS * ROWS).fill(-1);
+  const queue = [cellIndex(sx, sy)];
+  dist[queue[0]] = 0;
+  for (let head = 0; head < queue.length; head++) {
+    const cur = queue[head];
+    const x = cur % COLS;
+    const y = (cur - x) / COLS;
+    for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) {
+      if (nx < 0 || ny < 0 || nx >= COLS || ny >= ROWS || game.walls[ny][nx]) continue;
+      const next = cellIndex(nx, ny);
+      if (dist[next] !== -1 || blocked.has(next)) continue;
+      dist[next] = dist[cur] + 1;
+      prev[next] = cur;
+      queue.push(next);
+    }
+  }
+  return { dist, prev };
+}
+
+// Casillas que un bot esquiva: estanques (teletransportan al azar) y gadgets malos (trampa y chicle).
+function avoidCells(game) {
+  if (!game.pondCells) {
+    game.pondCells = new Set();
+    for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
+      const cx = x * TILE + TILE / 2;
+      const cy = y * TILE + TILE / 2;
+      const inside = [[0, 0], [-14, -14], [14, -14], [-14, 14], [14, 14]].some(([ox, oy]) => pondAt(game, cx + ox, cy + oy));
+      if (inside) game.pondCells.add(cellIndex(x, y));
+    }
+  }
+  const cells = new Set(game.pondCells);
+  for (const g of game.gadgets.values()) if (g.type !== 'boost') cells.add(cellIndex(...cellAt(g.x, g.y)));
+  return cells;
+}
+
+// Centros de las casillas del camino hasta `goal` (sin la casilla donde se está).
+function routeTo(nav, start, goal) {
+  const route = [];
+  for (let cur = goal; cur !== start && cur !== -1; cur = nav.prev[cur]) {
+    route.unshift({ x: (cur % COLS) * TILE + TILE / 2, y: Math.floor(cur / COLS) * TILE + TILE / 2 });
+  }
+  return route;
+}
+
+const closest = (items, distOf) => items.reduce((best, item) => (best === null || distOf(item) < distOf(best) ? item : best), null);
+
+function steer(p, tx, ty) {
+  const dx = tx - p.x;
+  const dy = ty - p.y;
+  p.input.left = dx < -4;
+  p.input.right = dx > 4;
+  p.input.up = dy < -4;
+  p.input.down = dy > 4;
+}
+
+// Decide el objetivo del bot: guarda en ai.route el camino y en ai.chase / ai.final adónde apunta al llegar.
+function botPlan(game, p, ai) {
+  const start = cellOfPlayer(p);
+  const [sx, sy] = [start % COLS, Math.floor(start / COLS)];
+  const navs = [distancesFrom(game, sx, sy, avoidCells(game)), null];   // con esquivos; el segundo, sin ellos, solo si hace falta
+  const nav = (i) => navs[i] || (navs[i] = distancesFrom(game, sx, sy, new Set()));
+  const others = alivePlayers(game).filter((o) => o.id !== p.id);
+  const holderId = game.bomb.holderId;
+  const sprintReady = game.time >= p.sprintReadyAt && game.time >= p.frozenUntil;
+  let wantSprint = false;
+  ai.route = [];
+  ai.chase = null;
+  ai.final = null;
+
+  // Prueba con los esquivos y, si el objetivo queda aislado por ellos, sin ellos.
+  const go = (pick) => {
+    for (let i = 0; i < 2; i++) {
+      const goal = pick(nav(i));
+      if (goal) {
+        ai.route = routeTo(nav(i), start, goal.idx);
+        ai.chase = goal.chase || null;
+        ai.final = goal.final || null;
+        wantSprint = !!goal.sprint;
+        return true;
+      }
+    }
+    return false;
+  };
+  const reachable = (n, idx) => n.dist[idx] >= 0;
+
+  const goToBoost = (maxSteps) => go((n) => {
+    const boost = closest([...game.gadgets.values()].filter((g) => g.type === 'boost'), (g) => {
+      const d = n.dist[cellIndex(...cellAt(g.x, g.y))];
+      return d < 0 ? Infinity : d;
+    });
+    if (!boost) return null;
+    const idx = cellIndex(...cellAt(boost.x, boost.y));
+    return reachable(n, idx) && n.dist[idx] <= maxSteps ? { idx, final: { x: boost.x, y: boost.y } } : null;
+  });
+
+  if (game.mode === 'coinRush') {
+    go((n) => {
+      const coin = closest([...game.coins.values()], (c) => {
+        const d = n.dist[cellIndex(...cellAt(c.x, c.y))];
+        return d < 0 ? Infinity : d;
+      });
+      if (!coin) return null;
+      const idx = cellIndex(...cellAt(coin.x, coin.y));
+      if (!reachable(n, idx)) return null;
+      return { idx, final: { x: coin.x, y: coin.y }, sprint: n.dist[idx] >= CONFIG.BOT_SPRINT_TILES };
+    });
+  } else if (holderId === p.id) {
+    // Con la bomba: perseguir al jugador más cercano, mejor uno que ya pueda recibirla.
+    go((n) => {
+      const idxOf = (o) => cellOfPlayer(o);
+      const reach = others.filter((o) => reachable(n, idxOf(o)));
+      const ready = reach.filter((o) => game.time + n.dist[idxOf(o)] * (TILE / SPEED) >= o.immuneUntil);
+      const target = closest(ready.length ? ready : reach, (o) => n.dist[idxOf(o)]);
+      if (!target) return null;
+      const steps = n.dist[idxOf(target)];
+      return { idx: idxOf(target), chase: target.id, sprint: steps >= 2 && steps <= CONFIG.BOT_SPRINT_TILES };
+    });
+  } else if (holderId) {
+    // Sin la bomba: alejarse del portador por el camino, no en línea recta (los muros cuentan).
+    const holder = game.players.get(holderId);
+    const threat = distancesFrom(game, ...cellAt(holder.x, holder.y), new Set());
+    const danger = threat.dist[start];
+    if (danger >= 0 && danger < 12) {
+      wantSprint = danger <= 3;
+      go((n) => {
+        let best = null;
+        let bestScore = -Infinity;
+        for (let idx = 0; idx < COLS * ROWS; idx++) {
+          const steps = n.dist[idx];
+          if (steps <= 0 || steps > 12 || threat.dist[idx] < 0) continue;
+          const score = threat.dist[idx] - 0.4 * steps;
+          if (score > bestScore) { best = idx; bestScore = score; }
+        }
+        return best === null ? null : { idx: best };
+      });
+    } else if (!goToBoost(10)) wantSprint = false;
+  } else {
+    goToBoost(10);   // sin bomba en juego: pasear hacia un acelerador cercano
+  }
+
+  if (wantSprint && sprintReady) p.input.sprint = true;
+}
+
+function runBot(game, p) {
+  const ai = p.ai || (p.ai = { nextThink: 0, route: [], chase: null, final: null });
+  if (game.time >= ai.nextThink) {
+    ai.nextThink = game.time + CONFIG.BOT_THINK_SECONDS * (0.7 + Math.random() * 0.6);
+    if (Math.random() >= CONFIG.BOT_MISTAKE_CHANCE) botPlan(game, p, ai);
+  }
+  // Seguir el camino: cada tick apunta a la siguiente casilla, no solo al replanificar.
+  while (ai.route.length && Math.hypot(ai.route[0].x - p.x, ai.route[0].y - p.y) < 10) ai.route.shift();
+  const chased = ai.chase && game.players.get(ai.chase);
+  const goal = ai.route[0] || (chased && chased.alive ? chased : ai.final);
+  if (goal) steer(p, goal.x, goal.y);
+  else p.input.left = p.input.right = p.input.up = p.input.down = false;
+}
+
 // Avanza la partida dt segundos. Devuelve lo que ha pasado y, si la hay, el id del ganador.
 function step(game, dt) {
   game.time += dt;
   const events = [];
   for (const p of alivePlayers(game)) {
     p.stats.survivalTime += dt;
+    if (p.bot) runBot(game, p);
     trySprint(game, p, events);
     movePlayer(game, p, dt);
     usePonds(game, p, events);
@@ -483,10 +671,11 @@ function findWinner(game) {
   return all.sort((a, b) => b.outOrder - a.outOrder)[0].id;
 }
 
-// Efectos activos de un jugador, para que el cliente los dibuje: t = trampa, g = chicle, b = acelerador, s = esprint.
+// Efectos activos de un jugador, para que el cliente los dibuje: t = trampa, g = chicle, b = acelerador, s = esprint,
+// l = lupa, m = imán.
 function effectsOf(game, p) {
   return (game.time < p.frozenUntil ? 't' : '') + (game.time < p.slowUntil ? 'g' : '') + (game.time < p.boostUntil ? 'b' : '')
-    + (game.time < p.sprintUntil ? 's' : '');
+    + (game.time < p.sprintUntil ? 's' : '') + (game.time < p.lensUntil ? 'l' : '') + (game.time < p.magnetUntil ? 'm' : '');
 }
 
 // Segundos que faltan para poder volver a esprintar (0 = listo).

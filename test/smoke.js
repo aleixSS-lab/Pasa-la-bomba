@@ -1,7 +1,10 @@
 'use strict';
-// Prueba automática. Tiene dos partes:
+// Prueba automática. Tiene cuatro partes:
 //   A) Reglas del juego, sin red: velocidades, gadgets, pasar la bomba, explosión y ganador.
 //   B) Partida completa por red con 3 jugadores simulados (con la bomba acelerada para no esperar).
+//   C) Series al mejor de 3 y de 5: formato elegido en la sala, rondas, ganador de la serie y vuelta a la sala.
+//   D) Bots: añadirlos y quitarlos en la sala, jugar contra uno y cerrar la sala cuando no quedan personas.
+// (La parte A incluye también la IA de los bots: perseguir, huir, recoger monedas y partidas enteras de bots.)
 // Uso: npm test
 
 const assert = require('assert');
@@ -76,6 +79,21 @@ function testRules() {
   run(g, 0.5);
   assert.ok(a.x > trappedAt + 20, 'después de la trampa debe volver a moverse');
   ok(`trampa de oso: ${CONFIG.TRAP_SECONDS} s sin moverse`);
+
+  // Lupa: solo en Pasa la bomba; da el efecto «l» durante LENS_SECONDS y reaparece en otro sitio.
+  const types = (mode) => [...game.createGame([{ id: 'A', name: 'A', index: 0 }], 'forest', mode).gadgets.values()].map((x) => x.type);
+  assert.strictEqual(types('bomb').filter((x) => x === 'lens').length, CONFIG.LENS_GADGETS);
+  assert.strictEqual(types('coinRush').filter((x) => x === 'lens').length, 0);
+  g = arena(['A', 'B']);
+  const seer = g.players.get('A');
+  g.gadgets.set(999, { id: 999, type: 'lens', x: seer.x, y: seer.y });
+  let lensEvents = run(g, 0.05).events;
+  assert.ok(lensEvents.some((e) => e.type === 'gadget' && e.kind === 'lens' && e.added.type === 'lens'));
+  g.gadgets.clear();
+  assert.ok(game.effectsOf(g, seer).includes('l'), 'con la lupa recién cogida, efecto «l»');
+  run(g, CONFIG.LENS_SECONDS + 0.1);
+  assert.ok(!game.effectsOf(g, seer).includes('l'), 'la lupa se acaba a los LENS_SECONDS');
+  ok(`lupa: solo en Pasa la bomba, ${CONFIG.LENS_GADGETS} en el mapa y ${CONFIG.LENS_SECONDS} s de efecto`);
 
   // Esprint: más rápido durante SPRINT_SECONDS y después recarga; mantener la tecla no lo repite.
   g = arena(['A', 'B']);
@@ -214,6 +232,105 @@ function testRules() {
   assert.deepStrictEqual(r.winnerIds, ['A']);
   CONFIG.COIN_RUSH_SECONDS = duration;
   ok('Coin Rush: monedas iniciales, recogida, puntuación y victoria por tiempo');
+
+  // Imán: solo en Coin Rush; durante MAGNET_SECONDS recoge todas las monedas a MAGNET_RADIUS casillas.
+  assert.strictEqual(types('coinRush').filter((x) => x === 'magnet').length, CONFIG.MAGNET_GADGETS);
+  assert.strictEqual(types('bomb').filter((x) => x === 'magnet').length, 0);
+  g = game.createGame([{ id: 'A', name: 'A', index: 0 }, { id: 'B', name: 'B', index: 1 }], 'forest', 'coinRush');
+  g.walls = g.walls.map((row, y) => row.map((_, x) => x === 0 || y === 0 || x === game.COLS - 1 || y === game.ROWS - 1));
+  g.gadgets.clear();
+  g.coins.clear();
+  const holder = g.players.get('A');
+  Object.assign(holder, { x: 400, y: 400 });
+  Object.assign(g.players.get('B'), { x: 1200, y: 1000 });
+  g.gadgets.set(999, { id: 999, type: 'magnet', x: holder.x, y: holder.y });
+  game.step(g, 0.05);
+  g.gadgets.clear();
+  assert.ok(game.effectsOf(g, holder).includes('m'), 'con el imán recién cogido, efecto «m»');
+  const reach = CONFIG.MAGNET_RADIUS * game.TILE;
+  for (const [dx, dy] of [[reach - 5, 0], [0, -(reach - 8)], [-(reach * 0.6), reach * 0.6]]) {
+    const c = { id: g.nextCoinId++, x: holder.x + dx, y: holder.y + dy };
+    g.coins.set(c.id, c);
+  }
+  const far = { id: g.nextCoinId++, x: holder.x + reach + 15, y: holder.y };
+  g.coins.set(far.id, far);
+  const before = holder.coins;
+  r = game.step(g, 0.05);
+  assert.strictEqual(holder.coins - before, 3, 'el imán recoge las tres monedas cercanas a la vez');
+  assert.ok(g.coins.has(far.id), 'la moneda de más allá del alcance se queda');
+  assert.ok(r.events.filter((e) => e.type === 'coin').every((e) => e.magnet));
+  run(g, CONFIG.MAGNET_SECONDS);
+  assert.ok(!game.effectsOf(g, holder).includes('m'), 'el imán se acaba a los MAGNET_SECONDS');
+  ok(`imán: solo en Coin Rush, ${CONFIG.MAGNET_GADGETS} en el mapa, ${CONFIG.MAGNET_SECONDS} s recogiendo monedas a ${CONFIG.MAGNET_RADIUS} casillas`);
+}
+
+// Bots: el portador persigue, quien no la lleva huye, en Coin Rush recogen monedas y aguantan partidas enteras.
+function testBotRules() {
+  const bot = (g, id) => { g.players.get(id).bot = true; return g.players.get(id); };
+  const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+
+  // El bot con la bomba alcanza a otro jugador que no se mueve y se la pasa.
+  let g = arena(['A', 'B']);
+  bot(g, 'A');
+  Object.assign(g.players.get('B'), { x: 100, y: 500 });
+  g.bomb = { holderId: 'A', left: 99, pause: 0, type: 'standard' };
+  let r = run(g, 8);
+  assert.ok(r.events.some((e) => e.type === 'pass' && e.from === 'A' && e.to === 'B'), 'el bot con la bomba debe alcanzar a su objetivo');
+  ok('un bot con la bomba persigue a otro jugador y se la pasa');
+
+  // Un bot sin la bomba se aleja de quien la lleva (que no se mueve).
+  g = arena(['A', 'B']);
+  bot(g, 'B');
+  Object.assign(g.players.get('A'), { x: 600, y: 600 });
+  Object.assign(g.players.get('B'), { x: 680, y: 600 });
+  g.bomb = { holderId: 'A', left: 99, pause: 0, type: 'standard' };
+  const before = dist(g.players.get('A'), g.players.get('B'));
+  run(g, 3);
+  assert.ok(dist(g.players.get('A'), g.players.get('B')) > before + 150, 'el bot debe alejarse del portador');
+  ok('un bot sin la bomba huye del portador');
+
+  // Coin Rush: un bot recoge la moneda que tiene al otro lado de una pared, rodeándola.
+  g = game.createGame([{ id: 'A', name: 'A', index: 0, bot: true }, { id: 'B', name: 'B', index: 1 }], 'forest', 'coinRush');
+  g.walls = g.walls.map((row, y) => row.map((_, x) => x === 0 || y === 0 || x === game.COLS - 1 || y === game.ROWS - 1));
+  for (let y = 5; y <= 24; y++) g.walls[y][10] = true;                   // pared con un hueco abajo del todo
+  g.walls[25][10] = false;
+  g.ponds = [];
+  g.gadgets.clear();
+  g.coins.clear();
+  g.pendingCoins = [];
+  Object.assign(g.players.get('A'), { x: 6 * 40 + 20, y: 10 * 40 + 20 });
+  Object.assign(g.players.get('B'), { x: 36 * 40, y: 3 * 40 });
+  g.coins.set(99, { id: 99, x: 14 * 40 + 20, y: 10 * 40 + 20 });
+  r = run(g, 14);
+  assert.ok(r.events.some((e) => e.type === 'coin' && e.by === 'A'), 'el bot debe recoger la moneda rodeando la pared');
+  ok('en Coin Rush un bot recoge monedas encontrando el camino alrededor de los muros');
+
+  // Partidas enteras solo de bots: terminan, nadie sale del mapa y se pasan la bomba.
+  const insideMap = (gm) => [...gm.players.values()].every((p) => !p.alive || (p.x > 0 && p.y > 0 && p.x < game.COLS * game.TILE && p.y < game.ROWS * game.TILE));
+  Object.assign(CONFIG, { BOMB_SECONDS: 12, EXPLOSION_PAUSE: 1, START_COUNTDOWN: 1 });
+  let totalPasses = 0;                                                   // en una partida suelta puede no haber ningún pase: se cuentan los tres mapas juntos
+  for (const theme of ['forest', 'desert', 'ruins']) {
+    g = game.createGame([0, 1, 2, 3].map((i) => ({ id: `B${i}`, name: `Bot ${i + 1}`, index: i, bot: true })), theme, 'bomb');
+    let passes = 0;
+    let winner = null;
+    for (let i = 0; i < 20 * 400 && winner === null; i++) {
+      const out = game.step(g, 0.05);
+      passes += out.events.filter((e) => e.type === 'pass').length;
+      winner = out.winnerId;
+      assert.ok(insideMap(g), 'un bot ha salido del mapa');
+    }
+    assert.ok(winner, `la partida de bots en ${theme} debe terminar`);
+    totalPasses += passes;
+  }
+  assert.ok(totalPasses >= 1, 'los bots deben pasarse la bomba alguna vez');
+  Object.assign(CONFIG, { BOMB_SECONDS: 30, EXPLOSION_PAUSE: 3, START_COUNTDOWN: 3 });
+  ok('partidas de cuatro bots en los tres mapas: terminan, se pasan la bomba y no salen del mapa');
+
+  g = game.createGame([0, 1, 2].map((i) => ({ id: `B${i}`, name: `Bot ${i + 1}`, index: i, bot: true })), 'desert', 'coinRush');
+  let coins = 0;
+  for (let i = 0; i < 20 * (CONFIG.COIN_RUSH_SECONDS + 1); i++) coins += game.step(g, 0.05).events.filter((e) => e.type === 'coin').length;
+  assert.ok(coins >= 30, `tres bots deberían recoger muchas monedas en Coin Rush (recogieron ${coins})`);
+  ok(`tres bots recogen ${coins} monedas en una partida de Coin Rush`);
 }
 
 // ---------- B) Partida completa por red ----------
@@ -305,10 +422,13 @@ async function testNetwork() {
   );
   assert.strictEqual((await ask(ana, 'set_theme', { theme: 'forest' })).error, 'game_in_progress');
   assert.strictEqual((await ask(luis, 'customize_player', { shape: 'circle', color: '#123456' })).error, 'game_in_progress');
-  assert.strictEqual(map.gadgets.length, 3 * CONFIG.GADGETS_PER_TYPE);
+  const lenses = map.mode === 'bomb' ? CONFIG.LENS_GADGETS : 0;
+  const magnets = map.mode === 'coinRush' ? CONFIG.MAGNET_GADGETS : 0;
+  assert.strictEqual(map.gadgets.length, 3 * CONFIG.GADGETS_PER_TYPE + lenses + magnets);
   for (const type of ['trap', 'gum', 'boost']) {
     assert.strictEqual(map.gadgets.filter((g) => g.type === type).length, CONFIG.GADGETS_PER_TYPE);
   }
+  assert.strictEqual(map.gadgets.filter((g) => g.type === 'lens').length, lenses);
   assert.strictEqual(map.players.length, 3);
   assert.strictEqual(new Set(map.players.map((p) => `${p.x},${p.y}`)).size, 3);
   assert.ok(maps.every((m) => JSON.stringify(m.walls) === JSON.stringify(map.walls)));
@@ -356,7 +476,7 @@ async function testNetwork() {
   assert.ok(events.filter((e) => e.type === 'bomb').length >= 2);
   assert.deepStrictEqual(result.eliminationOrder, explosions);
   assert.ok(result.winner && !explosions.includes(result.winner));
-  assert.deepStrictEqual(result.players[0], { name: result.winner, place: 1, eliminated: false });
+  assert.deepStrictEqual(result.players[0], { name: result.winner, bot: false, place: 1, eliminated: false });
   assert.strictEqual(result.players[2].name, explosions[0]);
   assert.ok(results.every((r) => r.winner === result.winner));
   ok(`partida terminada: explotan ${explosions.join(' y ')}; gana ${result.winner}`);
@@ -389,11 +509,139 @@ async function testNetwork() {
   ok('el resultado sigue disponible en la API aunque la sala se vacíe');
 }
 
+// Serie al mejor de 3: el máster elige el formato, se juegan rondas hasta que alguien gana 2 y se puede volver a elegir.
+async function testSeries() {
+  const [ana, luis] = await Promise.all([client(), client()]);
+  const code = (await ask(ana, 'create_room', { name: 'Ana' })).code;
+  assert.ok((await ask(luis, 'join_room', { name: 'Luis', code })).ok);
+
+  const lobby = once(luis, 'room_update');
+  assert.strictEqual((await ask(luis, 'set_series', { best: 3 })).error, 'not_host');
+  assert.strictEqual((await ask(ana, 'set_series', { best: 4 })).error, 'invalid_series');
+  assert.strictEqual((await ask(ana, 'next_round')).error, 'no_next_round');
+  assert.ok((await ask(ana, 'set_series', { best: 3 })).ok);
+  assert.strictEqual((await lobby).series, 3);
+  ok('el máster elige al mejor de 3 en la sala; un jugador o un formato inválido se rechazan');
+
+  [ana, luis].forEach(attachBot);
+  const wins = { Ana: 0, Luis: 0 };
+  let round = 0;
+  let last = null;
+  for (;;) {
+    round++;
+    const starts = once(luis, 'game_start');
+    const over = once(luis, 'game_over');
+    assert.ok((await ask(ana, round === 1 ? 'start_game' : 'next_round')).ok);
+    const begin = await starts;
+    assert.strictEqual(begin.series, 3);
+    assert.strictEqual(begin.round, round);
+    last = await over;
+    for (const name of last.winners) wins[name]++;
+    assert.strictEqual(last.series.best, 3);
+    assert.strictEqual(last.series.round, round);
+    assert.strictEqual(last.series.needed, 2);
+    for (const entry of last.series.scores) assert.strictEqual(entry.wins, wins[entry.name]);
+    if (last.series.over) break;
+    assert.ok(round < 4, 'una serie al mejor de 3 con empates puede alargarse, pero no indefinidamente');
+    assert.strictEqual((await ask(luis, 'next_round')).error, 'not_host');
+  }
+  assert.ok(last.series.winners.length >= 1 && last.series.winners.every((name) => wins[name] >= 2));
+  assert.strictEqual(last.series.winner, last.series.winners.join(', '));
+  assert.strictEqual((await ask(ana, 'next_round')).error, 'no_next_round');
+  const api = await (await fetch(`${URL}/api/games/${code}`)).json();
+  assert.strictEqual(api.series.winner, last.series.winner);
+  assert.strictEqual(api.series.over, true);
+  ok(`serie al mejor de 3 terminada en ${round} rondas (Ana ${wins.Ana} - Luis ${wins.Luis}); gana ${last.series.winner}`);
+
+  // Al volver a la sala se conserva el formato pero no las victorias, y se puede cambiar a al mejor de 5.
+  const back = once(luis, 'room_update');
+  ana.emit('back_to_lobby');
+  let room = await back;
+  while (room.status !== 'lobby') room = await once(luis, 'room_update');
+  assert.strictEqual(room.series, 3);
+  const five = once(luis, 'room_update');
+  assert.ok((await ask(ana, 'set_series', { best: 5 })).ok);
+  assert.strictEqual((await five).series, 5);
+  const starts = once(luis, 'game_start');
+  assert.ok((await ask(ana, 'start_game')).ok);
+  const begin = await starts;
+  assert.strictEqual(begin.series, 5);
+  assert.strictEqual(begin.round, 1);
+  assert.strictEqual((await ask(ana, 'set_series', { best: 1 })).error, 'game_in_progress');
+  ok('al volver a la sala se cambia a al mejor de 5, la serie empieza de cero y no se cambia durante la partida');
+
+  ana.close();
+  luis.close();
+  await new Promise((r) => setTimeout(r, 300));
+}
+
+// Bots en la sala: el máster los añade y quita, cuentan como jugadores y la sala se cierra sin personas.
+async function testBots() {
+  const [ana, luis] = await Promise.all([client(), client()]);
+  const code = (await ask(ana, 'create_room', { name: 'Ana' })).code;
+  assert.ok((await ask(luis, 'join_room', { name: 'Luis', code })).ok);
+  assert.strictEqual((await ask(luis, 'add_bot')).error, 'not_host');
+  assert.strictEqual((await ask(luis, 'remove_bot')).error, 'not_host');
+  assert.strictEqual((await ask(ana, 'remove_bot')).error, 'no_bots');
+
+  // Hasta llenar la sala: 2 personas + 6 bots = 8.
+  let room = null;
+  for (let i = 0; i < 6; i++) {
+    const update = once(luis, 'room_update');
+    assert.ok((await ask(ana, 'add_bot')).ok);
+    room = await update;
+  }
+  assert.strictEqual(room.players.length, 8);
+  assert.deepStrictEqual(room.players.filter((p) => p.bot).map((p) => p.name), ['Bot 1', 'Bot 2', 'Bot 3', 'Bot 4', 'Bot 5', 'Bot 6']);
+  assert.strictEqual(new Set(room.players.map((p) => p.color)).size, 8, 'cada jugador tiene su color');
+  assert.strictEqual((await ask(ana, 'add_bot')).error, 'room_full');
+  ok('el máster añade hasta 6 bots (8 jugadores), la sala se llena y solo el máster puede');
+
+  for (let i = 0; i < 5; i++) {
+    const update = once(luis, 'room_update');
+    assert.ok((await ask(ana, 'remove_bot')).ok);
+    room = await update;
+  }
+  assert.deepStrictEqual(room.players.filter((p) => p.bot).map((p) => p.name), ['Bot 1']);
+  const impostor = await client();
+  assert.strictEqual((await ask(impostor, 'join_room', { name: 'BOT 1', code })).error, 'name_taken');
+  impostor.close();
+  luis.close();
+  await new Promise((r) => setTimeout(r, 200));
+  ok('se quitan bots de uno en uno y nadie puede llamarse como un bot');
+
+  // Una persona y un bot bastan para jugar; los bots juegan solos hasta que explota una bomba.
+  const starts = once(ana, 'game_start');
+  const over = once(ana, 'game_over');
+  assert.ok((await ask(ana, 'start_game')).ok);
+  const begin = await starts;
+  assert.strictEqual(begin.players.length, 2);
+  const result = await over;
+  assert.strictEqual(result.players.length, 2);
+  assert.ok(result.players.some((p) => p.name === 'Bot 1' && p.bot === true));
+  const api = await (await fetch(`${URL}/api/games/${code}`)).json();
+  assert.ok(api.players.some((p) => p.bot === true) && api.players.some((p) => p.bot === false));
+  ok(`partida de una persona contra un bot: gana ${result.winner} y la API marca cuál es el bot`);
+
+  // Sin personas, la sala se cierra aunque queden bots dentro.
+  ana.close();
+  await new Promise((r) => setTimeout(r, 300));
+  const late = await client();
+  assert.strictEqual((await ask(late, 'join_room', { name: 'Tarde', code })).error, 'room_not_found');
+  late.close();
+  ok('si se van todas las personas, la sala con bots se cierra');
+}
+
 async function main() {
   console.log('Prueba de Pasa la bomba\n\nA) Reglas del juego');
   testRules();
+  testBotRules();
   console.log('\nB) Partida completa por red');
   await testNetwork();
+  console.log('\nC) Series al mejor de 3 y de 5');
+  await testSeries();
+  console.log('\nD) Bots en la sala');
+  await testBots();
   console.log('\nTodo correcto.');
   io.close();
   process.exit(0);

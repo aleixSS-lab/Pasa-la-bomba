@@ -22,9 +22,18 @@ module.exports = {
   BOOST_FACTOR: 1.5,      // acelerador: velocidad multiplicada por este valor
   BOOST_SECONDS: 3,       // acelerador: duración
   GADGETS_PER_TYPE: 8,    // cuántos gadgets de cada tipo hay en el mapa
+  LENS_GADGETS: 4,        // lupas en el mapa (solo en Pasa la bomba)
+  MAGNET_GADGETS: 4,      // imanes en el mapa (solo en Coin Rush)
+  MAGNET_SECONDS: 5,      // imán: segundos recogiendo solas las monedas cercanas
+  MAGNET_RADIUS: 1.75,    // imán: distancia, en casillas, a la que recoge las monedas
+  LENS_SECONDS: 3,        // lupa: segundos viendo a todos en el minimapa (aunque lleves la bomba) y con flechas hacia ellos
   POND_TELEPORT_COOLDOWN: 1.5, // estanques: pausa antes de poder teletransportarse otra vez
 
   SPRINT_FACTOR: 1.6,     // esprint (tecla Espacio): velocidad multiplicada por este valor
   SPRINT_SECONDS: 1.5,    // esprint: cuánto dura
   SPRINT_COOLDOWN: 6,     // esprint: segundos de recarga desde que termina hasta que se puede repetir
+
+  BOT_THINK_SECONDS: 0.25, // bots: cada cuántos segundos vuelven a decidir adónde ir (más alto = más lentos de reflejos)
+  BOT_MISTAKE_CHANCE: 0.12, // bots: probabilidad de saltarse una decisión y seguir como iban (más alto = más torpes)
+  BOT_SPRINT_TILES: 6,    // bots: usan el esprint cuando el objetivo o el peligro está a menos de estas casillas
 };

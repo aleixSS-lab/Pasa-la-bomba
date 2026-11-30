@@ -5,6 +5,7 @@ const socket = io();
 const $ = (id) => document.getElementById(id);
 
 let room = null;        // último estado de la sala recibido del servidor
+let series = null;      // estado de la serie tras la última ronda (rondas ganadas, ganador...)
 let screen = 'home';
 let hudKey = '';        // para no repintar el marcador si no ha cambiado nada
 let bannerText = '';
@@ -98,7 +99,7 @@ function playerItem(p, extra) {
   symbol.setAttribute('aria-label', `${t(`shape_${p.shape || Game.SHAPES[p.index % Game.SHAPES.length]}`)}, ${p.color || Game.COLORS[p.index % Game.COLORS.length]}`);
   const name = document.createElement('span');
   name.className = 'name';
-  name.textContent = p.name;
+  name.textContent = p.bot ? `${p.name} (${t('tag_bot')})` : p.name;
   li.append(symbol, name);
   if (extra) {
     const tag = document.createElement('span');
@@ -126,6 +127,11 @@ function renderLobby() {
     input.checked = input.value === room.theme;
     input.disabled = !isHost();
   });
+  document.querySelectorAll('#lobby-series-picker input').forEach((input) => {
+    input.checked = Number(input.value) === (room.series || 1);
+    input.disabled = !isHost();
+  });
+  $('series-note').textContent = t(isHost() ? 'series_note_host' : 'series_note_guest');
   const me = room.players.find((p) => p.id === socket.id);
   if (me) {
     $('lobby-shape').value = me.shape || Game.SHAPES[me.index % Game.SHAPES.length];
@@ -139,6 +145,10 @@ function renderLobby() {
     return playerItem(p, tags.join(' · '));
   }));
   const enough = room.players.length >= 2;
+  $('bot-controls').hidden = !isHost();
+  $('bot-note').hidden = !isHost();
+  $('btn-add-bot').disabled = room.players.length >= 8;
+  $('btn-remove-bot').disabled = !room.players.some((p) => p.bot);
   $('btn-start').hidden = !isHost();
   $('btn-start').disabled = !enough;
   $('lobby-status').textContent = !isHost()
@@ -239,9 +249,16 @@ function renderSprint(state) {
   }
 }
 
+// ¿Hay una serie en marcha que necesita otra ronda?
+const seriesGoesOn = () => series && series.best > 1 && !series.over;
+
 function renderResultsControls() {
+  $('btn-next').hidden = !isHost() || !seriesGoesOn();
   $('btn-again').hidden = !isHost();
-  $('results-status').textContent = isHost() ? '' : t('wait_host_again', { name: hostName() });
+  let status = '';
+  if (!isHost()) status = t(seriesGoesOn() ? 'wait_host_next' : 'wait_host_again', { name: hostName() });
+  else if (seriesGoesOn()) status = t('series_leave_note');
+  $('results-status').textContent = status;
 }
 
 // ---------- Acciones del usuario ----------
@@ -276,6 +293,23 @@ document.querySelectorAll('#lobby-mode-picker input').forEach((input) => {
       showError(res && res.ok ? null : (res && res.error), 'lobby-error');
     });
   });
+});
+
+document.querySelectorAll('#lobby-series-picker input').forEach((input) => {
+  input.addEventListener('change', () => {
+    if (!input.checked) return;
+    socket.emit('set_series', { best: Number(input.value) }, (res) => {
+      showError(res && res.ok ? null : (res && res.error), 'lobby-error');
+      if (res && res.ok) announce(t('announce_series', { name: t(`series_name_${input.value}`) }));
+    });
+  });
+});
+
+$('btn-add-bot').addEventListener('click', () => {
+  socket.emit('add_bot', (res) => showError(res && res.ok ? null : (res && res.error), 'lobby-error'));
+});
+$('btn-remove-bot').addEventListener('click', () => {
+  socket.emit('remove_bot', (res) => showError(res && res.ok ? null : (res && res.error), 'lobby-error'));
 });
 
 function saveSkin() {
@@ -320,6 +354,9 @@ function leave() {
 $('btn-leave').addEventListener('click', leave);
 $('btn-leave2').addEventListener('click', leave);
 $('btn-again').addEventListener('click', () => socket.emit('back_to_lobby'));
+$('btn-next').addEventListener('click', () => {
+  socket.emit('next_round', (res) => showError(res && res.ok ? null : (res && res.error), 'results-error'));
+});
 
 // ---------- Mensajes del servidor ----------
 
@@ -337,6 +374,7 @@ socket.on('room_update', (data) => {
   }
 
   if (data.status === 'lobby') {
+    series = null;
     showError(null, 'lobby-error');
     renderLobby();
     show('lobby');
@@ -353,10 +391,15 @@ socket.on('game_start', (data) => {
   sprintCooldown = data.sprintCooldown || 1;
   setVisualTheme(data.theme);
   $('toast').hidden = true;
+  const inSeries = data.series > 1;
+  $('round-info').textContent = inSeries ? t('round_info', { n: data.round, name: t(`series_name_${data.series}`) }) : '';
+  showError(null, 'results-error');
+  // La leyenda solo muestra los objetos propios del modo que se juega.
+  document.querySelectorAll('#screen-game .legend [data-mode]').forEach((li) => { li.hidden = li.dataset.mode !== data.mode; });
   show('game');
   Game.start(data, socket.id, (input) => socket.emit('input', input));
   renderHud({ mode: data.mode, players: data.players, bomb: { holder: null, type: null } });
-  announce(t('announce_start'));
+  announce(inSeries ? t('announce_round', { n: data.round }) : t('announce_start'));
 });
 
 socket.on('state', (state) => {
@@ -392,9 +435,16 @@ socket.on('game_event', (event) => {
 socket.on('game_over', (result) => {
   Game.stop();
   const winners = result.winners || [];
-  const title = result.mode === 'coinRush'
+  let title = result.mode === 'coinRush'
     ? (winners.length > 1 ? t('coin_tie') : t('coin_win', { name: result.winner }))
     : (winners.length > 1 ? t('bomb_tie') : (result.winnerId === socket.id ? t('win_you') : t('win_other', { name: result.winner })));
+  series = result.series;
+  const myName = room ? playerById(socket.id).name : '';
+  if (series.best > 1) {
+    if (!series.over) title = t('round_result', { n: series.round, text: title });
+    else if (series.winners.length > 1) title = t('series_tie', { name: series.winner });
+    else title = series.winner === myName ? t('series_you') : t('series_other', { name: series.winner });
+  }
   $('results-title').textContent = title;
   const byName = new Map((room ? room.players : []).map((p) => [p.name, p]));
   $('ranking').replaceChildren(...result.players.map((p) => {
@@ -422,6 +472,15 @@ socket.on('game_over', (result) => {
     item.append(titleEl, playerEl);
     return item;
   }));
+  $('series-box').hidden = series.best === 1;
+  if (series.best > 1) {
+    $('series-heading').textContent = t('series_heading', { n: series.needed });
+    $('series-scores').replaceChildren(...[...series.scores].sort((a, b) => b.wins - a.wins).map((s) => {
+      const info = byName.get(s.name) || { index: 0 };
+      const champion = series.over && series.winners.includes(s.name);
+      return playerItem({ ...info, name: s.name }, [t('series_wins', { n: s.wins }), champion && t('series_champion')].filter(Boolean).join(' · '));
+    }));
+  }
   $('api-link').href = `api/games/${result.id}`;
   if (room) renderResultsControls();
   show('results');

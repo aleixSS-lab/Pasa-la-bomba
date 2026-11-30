@@ -2,7 +2,7 @@
 
 Juego web multijugador *hyper-casual* para el **DevChallenge3**. De 2 a 8 jugadores, cada uno desde su ordenador y su navegador, comparten un mapa 2D generado al azar. Alguien lleva una bomba a punto de estallar y tiene que pasársela a otro antes de que explote. Gana el último que quede en pie.
 
-Todo el proyecto se ha desarrollado con agentes de IA (Claude). Cómo se hizo, qué se pidió y qué falló está en **[DIARIO.md](DIARIO.md)**.
+Todo el proyecto se ha desarrollado con agentes de IA (Claude y Codex/ChatGPT). Cómo se hizo, qué se pidió y qué falló está en **[DIARIO.md](DIARIO.md)**.
 
 ## Jugar ahora
 
@@ -13,9 +13,9 @@ Abre el enlace, crea una sala y pasa el enlace de invitación a los demás. Est�
 ## Cómo se juega
 
 1. Escribe un apodo y **crea una sala**, eligiendo uno de los tres mapas pixelados, o **únete** con un código de 4 letras (o con el enlace de invitación).
-2. En la sala de espera, el máster puede cambiar el mapa y el modo; cada jugador puede escoger una figura geométrica y su color. El máster inicia la partida cuando estén todos listos.
+2. En la sala de espera, el máster puede cambiar el mapa, el modo y el **formato** (partida única, al mejor de 3 o al mejor de 5); cada jugador puede escoger una figura geométrica y su color. El máster puede añadir **bots** (jugadores controlados por el servidor, hasta completar 8) para jugar con menos gente o probar el juego solo; basta una persona y un bot para empezar. El máster inicia la partida cuando estén todos listos. En una serie, el máster pulsa «Siguiente ronda» al acabar cada una y gana quien llegue primero a 2 victorias (al mejor de 3) o a 3 (al mejor de 5). Al volver a la sala se puede cambiar el formato.
 3. Tras una cuenta atrás, un jugador al azar recibe la **bomba**. Su temporizador no se reinicia al pasarla.
-4. Quien la lleva corre un poco más. Para pasarla, **toca a otro jugador**. Quien la acaba de pasar es inmune un instante, y quien la recibe se queda parado un momento, para que no se la devuelvan sin parar.
+4. Quien la lleva corre un poco más, pero **no ve el minimapa**. Para pasarla, **toca a otro jugador**. Quien la acaba de pasar es inmune un instante, y quien la recibe se queda parado un momento, para que no se la devuelvan sin parar.
 5. Los **estanques** del mapa te teletransportan a una zona lejana y despejada.
 6. Cuando la bomba explota, su portador queda **eliminado** y pasa a ser espectador. Poco después, otro jugador vivo recibe una bomba nueva.
 7. Pulsa **Espacio** para esprintar: vas mucho más rápido un momento y después tiene que recargarse.
@@ -30,6 +30,8 @@ Gadgets repartidos por el mapa (al pisarlos se gastan y reaparecen en otro sitio
 | Trampa de oso | Te deja inmóvil un momento |
 | Chicle | Te frena a la mitad de velocidad durante unos segundos |
 | Acelerador | Te hace más rápido durante unos segundos |
+| Imán (solo Coin Rush) | Unos segundos recogiendo solas todas las monedas que tengas cerca |
+| Lupa (solo Pasa la bomba) | Unos segundos viendo dónde están todos: flechas en el borde de la pantalla y minimapa, aunque lleves la bomba |
 
 Los tiempos y multiplicadores exactos están en [`server/config.js`](server/config.js) y se pueden ajustar.
 
@@ -80,14 +82,15 @@ GET /api/games/:codigo
   "id": "KQPR",
   "status": "finished",
   "mode": "bomb",
+  "theme": "forest",
   "bombSeconds": 30,
   "modeSeconds": 90,
   "players": [
-    { "name": "Luis",  "place": 1, "eliminated": false },
-    { "name": "Ana",   "place": 2, "eliminated": true },
-    { "name": "Marta", "place": 3, "eliminated": true }
+    { "name": "Luis",  "bot": false, "place": 1, "eliminated": false },
+    { "name": "Ana",   "bot": false, "place": 2, "eliminated": true },
+    { "name": "Bot 1", "bot": true,  "place": 3, "eliminated": true }
   ],
-  "eliminationOrder": ["Marta", "Ana"],
+  "eliminationOrder": ["Bot 1", "Ana"],
   "winner": "Luis",
   "winners": ["Luis"],
   "statistics": [
@@ -95,11 +98,15 @@ GET /api/games/:codigo
       "traps": 0, "eliminations": 1, "bombsPassed": 2, "bombsReceived": 1,
       "distance": 86, "coins": 0, "wins": 1 }
   ],
-  "awards": [{ "key": "fastest", "player": "Luis" }]
+  "awards": [{ "key": "fastest", "player": "Luis" }],
+  "series": {
+    "best": 3, "round": 2, "needed": 2, "over": true, "winner": "Luis", "winners": ["Luis"],
+    "scores": [{ "name": "Luis", "wins": 2 }, { "name": "Ana", "wins": 0 }, { "name": "Bot 1", "wins": 0 }]
+  }
 }
 ```
 
-`status` puede ser `lobby`, `playing` o `finished`. Si la partida no existe, responde `404` con `{ "error": "game_not_found" }`. El resultado sigue disponible aunque todos salgan de la sala.
+`status` puede ser `lobby`, `playing` o `finished`. `winner` y `winners` son de la última ronda; `series` lleva las rondas ganadas por cada jugador (`best` es 1 en una partida única) y, cuando `over` es `true`, quién gana la serie. Si la partida no existe, responde `404` con `{ "error": "game_not_found" }`. El resultado sigue disponible aunque todos salgan de la sala.
 
 La partida en tiempo real va por **WebSockets** (Socket.IO). Los eventos están descritos en [`CLAUDE.md`](CLAUDE.md#5-arquitectura).
 
@@ -108,7 +115,7 @@ La partida en tiempo real va por **WebSockets** (Socket.IO). Los eventos están 
 - **Servidor:** Node.js, Express y Socket.IO. Es *autoritativo*: los navegadores solo envían las teclas pulsadas, y el servidor mueve a los jugadores, decide quién lleva la bomba y quién gana. Envía el estado 20 veces por segundo.
 - **Cliente:** HTML, CSS, Canvas 2D y JavaScript, sin frameworks ni compilación.
 - **Publicación:** Render, plan gratuito. Cada cambio que se fusiona en la rama `main` se publica solo.
-- **Flujo de trabajo:** una rama por cambio; al subirla, GitHub Actions abre el pull request a `main` automáticamente, y el otro coautor lo revisa y lo fusiona.
+- **Flujo de trabajo:** una rama por cambio; al subirla, GitHub Actions abre el pull request a `main` automáticamente. Se fusiona en `main` con el «sí» de quien trabaja con el agente, después de las comprobaciones de [`FUSION.md`](FUSION.md).
 - **Sin login ni base de datos:** apodo y código de sala; todo vive en memoria.
 - **Mapas:** los tres mapas comparten el fondo de bosque pixelado, con lluvia y montañas. Cada uno conserva obstáculos y elementos propios: árboles, cactus o columnas antiguas. Hay estanques de varias formas y tamaños que teletransportan a otra zona; el tablero reserva sus alrededores para que sigan accesibles.
 - **Modos:** Pasa la bomba y Coin Rush (recuento de monedas durante 90 segundos). En Coin Rush el marcador se ordena en directo por monedas y muestra el podio actualizado. Las instrucciones de la portada cambian con el modo elegido. La bomba puede ser estándar, congelada, explosiva o misteriosa.
@@ -125,6 +132,7 @@ test/     smoke.js (prueba automática)
 
 - Cada jugador se distingue por **figura y color**, además de su apodo visible. Gadgets y bomba son dibujos reconocibles y siempre aparecen con su nombre en la leyenda.
 - Contraste mínimo de 4,5:1 en los textos.
+- Si un jugador pasa por debajo de un panel de la interfaz (marcador, cartel, esprint, leyenda o minimapa), el panel se aclara para no taparlo; la transición se quita si el sistema pide menos animaciones.
 - Todo se usa con **teclado**, con el foco visible.
 - Los sucesos importantes (quién entra, quién tiene la bomba, quién explota, quién gana) se anuncian al **lector de pantalla**.
 
@@ -136,6 +144,7 @@ test/     smoke.js (prueba automática)
 | [CLAUDE.md](CLAUDE.md) | Normas que sigue cualquier agente de IA que trabaje en el proyecto. |
 | [AGENTS.md](AGENTS.md) | Entrada para Codex y otros agentes; remite a `CLAUDE.md`. |
 | [FUSION.md](FUSION.md) | Qué se comprueba antes y después de fusionar un cambio en `main` (lo que se publica). |
+| `scripts/agente.js` y `.claude/` | Comandos para agentes (`npm run agente -- estado`, `rama`, `probar`, `start`, `subir`, `fusionar`, `diario`), comandos `/` (`/empezar`, `/rama`, `/probar`, `/start`, `/subir`, `/fusionar`, `/diario`) y permisos de Claude Code. Ver `CLAUDE.md`, sección 9 bis. |
 
 ## Autores
 

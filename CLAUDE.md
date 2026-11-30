@@ -60,7 +60,9 @@ Reglas del juego:
 - Quien la acaba de pasar es inmune 1 segundo, y quien la recibe se queda parado medio segundo, para que no se la devuelvan sin parar.
 - Cuando explota, el portador queda eliminado y pasa a ser espectador. Tras una pausa, la bomba siguiente va a otro jugador vivo al azar.
 - Gana el último jugador vivo.
-- Por el suelo hay gadgets que afectan a quien los pisa: **trampa de oso** (inmóvil 1,5 s), **chicle** (mitad de velocidad 3 s) y **acelerador** (velocidad ×1,5 durante 3 s). Al usarse reaparecen en otro sitio.
+- **Series:** el máster elige en la sala de espera el formato: partida única (por defecto), al mejor de 3 o al mejor de 5. Cada ronda se juega con las reglas de siempre, en cualquiera de los dos modos; quien la gana suma una victoria de serie (todos los que empaten, si es el caso) y la serie es para quien llegue a 2 (al mejor de 3) o a 3 (al mejor de 5). Entre rondas el máster pulsa «Siguiente ronda». Volver a la sala cierra la serie (las victorias de serie se borran, el formato se mantiene) y permite cambiarlo.
+- Por el suelo hay gadgets que afectan a quien los pisa: **trampa de oso** (inmóvil 1,5 s), **chicle** (mitad de velocidad 3 s) y **acelerador** (velocidad ×1,5 durante 3 s). En Pasa la bomba hay además **lupas** (3 s viendo a todos con flechas y en el minimapa) y en Coin Rush **imanes** (5 s recogiendo solas las monedas a 1,75 casillas). Al usarse reaparecen en otro sitio.
+- Quien lleva la bomba no ve el minimapa (salvo con la lupa).
 - **Esprint** con la tecla Espacio: velocidad ×1,6 durante 1,5 s y después 6 s de recarga. Se suma a los demás efectos, no funciona dentro de una trampa y mantener la tecla no lo repite. Valores en `config.js` (`SPRINT_*`).
 
 La primera versión del juego era de recoger monedas (Coin Rush); se cambió por decisión del alumno. En la sesión 23 se reincorporó como modo alternativo junto a «Pasa la bomba».
@@ -156,13 +158,14 @@ Reglas de diseño:
 - **Servidor autoritativo.** El cliente solo envía sus teclas pulsadas. El servidor mueve a los jugadores, detecta colisiones, decide quién tiene la bomba, quién pisa cada gadget y quién gana.
 - **Valores en `server/config.js`.** Todos los números de *equilibrio* del juego (tiempos, multiplicadores, cantidad de gadgets) están ahí y solo ahí, para ajustarlos probando. No los escribas a mano en otro archivo ni en los textos: si un texto necesita un número, el servidor lo envía (por ejemplo `bombSeconds`). Si cambias uno, ejecuta `npm test`. Las constantes *estructurales* (tamaño del mapa y de las casillas, velocidad base y frecuencia del servidor en `server/game.js`; mínimo 2 y máximo 8 jugadores en `server/index.js`) se quedan donde están.
 - **20 actualizaciones por segundo.** El servidor emite las posiciones cada 50 ms y el cliente las suaviza al dibujar. No hace falta nada más sofisticado.
+- **Bots.** El máster los añade y quita en la sala de espera (`add_bot`, `remove_bot`; solo con la sala esperando). Son jugadores de la sala con `bot: true` y nombre `Bot N`, cuentan para el mínimo de 2 y el máximo de 8, y no tienen navegador. Su IA está en `server/game.js` (`runBot`, `botPlan`): cada `BOT_THINK_SECONDS` buscan el camino más corto (búsqueda en anchura sobre la cuadrícula) hacia su objetivo y rellenan el mismo `input` que una persona, así que cumplen exactamente las mismas reglas. Con la bomba persiguen, sin ella huyen del portador, y en Coin Rush van a la moneda más cercana; esquivan estanques, trampas y chicles. Una sala sin personas se cierra aunque queden bots, y el máster nunca es un bot. Los tres valores de nivel están en `config.js` (`BOT_*`).
 - **Sin login.** El jugador escribe un apodo (único dentro de la sala) y crea una sala o se une con un código de 4 letras. Quien crea la sala es el máster y es el único que puede iniciar la partida. Si el máster se va, lo es el siguiente jugador.
 - **Mapa.** Cuadrícula de 40×30 casillas con muros aleatorios y detalles de suelo y obstáculos específicos de bosque, desierto o ruinas. El fondo ilustrado de bosque `public/images/forest-backdrop.svg` se usa en portada y sala para todos los temas. En el tablero y el minimapa se comparte el suelo pixelado del bosque, pero cada tema mantiene sus obstáculos propios. Cada tema genera cinco estanques transitables de varias formas y tamaños; entrar en uno transporta al jugador a una zona lejana y libre. Los estanques y la zona central se reservan durante la generación para que no se tapen con muros, gadgets o apariciones. La recarga del teletransporte está en `config.js`.
 - **Personalización.** Cada jugador elige en la sala de espera una de ocho figuras geométricas (`circle`, `square`, `triangle`, `diamond`, `star`, `hexagon`, `cross`, `pentagon`) y un color hexadecimal. El cliente dibuja la silueta en la partida, minimapa, marcador y sala; el servidor valida y comparte figura y color. Solo el máster puede cambiar el mapa mientras la sala está esperando.
 - **Modos.** El máster elige `bomb` o `coinRush` al crear la sala y puede cambiarlo en la sala de espera. Coin Rush crea monedas en casillas transitables, las repone tras recogerlas y termina según `COIN_RUSH_SECONDS`; el HUD ordena en directo a los jugadores por monedas y actualiza los puestos; las instrucciones de portada dependen del modo seleccionado. En modo bomba, cada ronda elige `standard`, `frozen`, `explosive` o `mystery`; los radios y duración del efecto congelado están en `config.js`.
 - **Estadísticas de partida.** El estado de cada jugador cuenta supervivencia, aceleradores, teletransportes, trampas, eliminaciones, bombas pasadas y recibidas, distancia, monedas y victorias en esa sala. El resultado REST y `game_over` incluyen `mode`, `modeSeconds`, `statistics`, `winners` y `awards`. Todo se guarda en memoria, sin persistencia entre reinicios.
 - **Endpoints REST** (solo lectura, en `server/index.js`):
-  - `GET /api/games/:id` (el id es el código de sala) devuelve en JSON `id`, `status` (`lobby`, `playing` o `finished`), `bombSeconds`, `players` (por puesto), `eliminationOrder` y `winner`. Si no existe, 404 con `{ "error": "game_not_found" }`. El resultado se guarda aunque la sala se vacíe. El final de partida también se notifica por WebSocket (`game_over`).
+  - `GET /api/games/:id` (el id es el código de sala) devuelve en JSON `id`, `status` (`lobby`, `playing` o `finished`), `bombSeconds`, `players` (por puesto, cada uno con `bot`), `eliminationOrder`, `winner` y `series` (`best`, `round`, `needed`, `over`, `winner`, `winners`, `scores`). Si no existe, 404 con `{ "error": "game_not_found" }`. El resultado se guarda aunque la sala se vacíe. El final de partida también se notifica por WebSocket (`game_over`).
   - `GET /api/lan` devuelve `{ addresses, port }` con las IP del portátil en la red local, sin adaptadores virtuales (VirtualBox, WSL, Hyper-V). Lo usa el cliente para que el enlace de invitación no diga `localhost`. **Ojo:** a 18-11-2026 el cliente ya lo llama pero la parte del servidor no existe (ver `DIARIO.md`, sesión 5).
 - **Valida lo que llega del cliente**: tipo y longitud de apodos y códigos, y que el jugador pertenezca a la sala.
 
@@ -172,10 +175,12 @@ Eventos de Socket.IO (no cambies nombres ni datos sin preguntar):
 |---|---|---|
 | cliente → servidor | `create_room`, `join_room`, `leave_room` | entrar y salir de salas |
 | cliente → servidor | `start_game`, `back_to_lobby`, `set_theme`, `set_game_mode` | iniciar o devolver a la sala; solo el máster cambia mapa y modo antes de empezar |
+| cliente → servidor | `set_series` (`{ best: 1 \| 3 \| 5 }`), `next_round` | solo el máster; `set_series` solo en la sala de espera y `next_round` solo con una serie sin terminar |
+| cliente → servidor | `add_bot`, `remove_bot` | solo el máster y solo en la sala de espera; añaden o quitan (el último) un bot |
 | cliente → servidor | `customize_player` | cada jugador actualiza su figura y color mientras está en la sala de espera |
 | cliente → servidor | `input` | teclas pulsadas (`up`, `down`, `left`, `right`) y `sprint: true` en el mensaje de la pulsación de Espacio |
-| servidor → cliente | `room_update` | estado de la sala de espera, mapa, figura y color de los jugadores |
-| servidor → cliente | `game_start`, `state`, `game_over` | partida: mapa inicial (con estanques, monedas si corresponde y `sprintCooldown`), modo, posiciones, efectos (`fx`: `t`, `g`, `b`, `s` = esprint), segundos para el próximo esprint (`sw`), puntuación y bomba 20 veces por segundo; `game_over` añade clasificación, estadísticas y premios |
+| servidor → cliente | `room_update` | estado de la sala de espera, mapa, formato de la serie, figura y color de los jugadores |
+| servidor → cliente | `game_start`, `state`, `game_over` | partida: mapa inicial (con estanques, monedas si corresponde y `sprintCooldown`), modo, `series` y `round`, posiciones, efectos (`fx`: `t`, `g`, `b`, `s` = esprint), segundos para el próximo esprint (`sw`), puntuación y bomba 20 veces por segundo; `game_over` añade clasificación, estadísticas, premios y el estado de la serie (`series`) |
 | servidor → cliente | `game_event` | sucesos: `bomb` (incluye tipo), `pass`, `explosion` (efecto, radio, afectados), `gadget`, `sprint`, `teleport`, `coin` o `coin_spawn` |
 
 ## 6. Normas de trabajo
@@ -326,11 +331,36 @@ npm start       arranca el servidor en http://localhost:3000
 npm test        comprueba las reglas y simula una partida completa (tarda unos 10 segundos)
 https://pasa-la-bomba-0db0.onrender.com   el juego publicado (rama main)
 start.bat       plan B: arranca servidor y túnel en el portátil, y muestra la URL para compartir
+npm run agente -- <orden>   comandos para agentes (ver «9 bis»): estado, rama, subir, fusionar, diario
 probar.bat      npm install + npm test con doble clic; deja el resultado en prueba.log
 subir.bat       plan B: sube a GitHub la rama en la que estés, con doble clic
 instalar-autosubida.bat   instala la subida bajo petición en ese ordenador (una vez por coautor)
 quitar-autosubida.bat     la quita
 ```
+
+## 9 bis. Comandos para agentes (sin pedir permisos sueltos)
+
+Las tareas rutinarias de este documento están empaquetadas en **un solo script**, `scripts/agente.js`, que vale para cualquier agente (Claude, Codex u otro) y solo usa Node y git. Así el agente ejecuta un comando conocido y con las comprobaciones puestas, en vez de una cadena de comandos sueltos que piden permiso uno por uno.
+
+| Orden | Qué hace |
+|---|---|
+| `npm run agente -- probar` | Ejecuta `npm test`. |
+| `npm run agente -- start [--parar]` | Arranca el servidor en segundo plano en `http://localhost:3000` (plan B; para jugar con otros, Render o `start.bat`). |
+| `npm run agente -- estado` | `git fetch`, rama actual, últimos commits de `main`, ramas sin fusionar y peticiones pendientes (`.subir-ahora`, `.fusionar-main`). Es la sección 0. |
+| `npm run agente -- rama <prefijo-nombre> [base]` | Crea la rama de la tarea (prefijo `view-`, `game-`, `net-`, `fix-`, `docs-` o `test-`), por defecto desde `main`. Se niega si el nombre no vale, ya existe o hay cambios sin commit. |
+| `npm run agente -- subir --si` | Crea `.subir-ahora`. Se niega en `main` y con cambios sin commit. **`--si` solo se pone con el «sí» del usuario a «¿Subo los cambios a GitHub?».** |
+| `npm run agente -- fusionar <rama> --navegador-ok --docs-ok [--si]` | Comprueba la rama subida tal cual, que contiene `main` y que `npm test` pasa; enseña los commits que entrarían. Con `--si` (el «sí» de `FUSION.md`) crea `.fusionar-main`. `--navegador-ok` y `--docs-ok` los pone el agente solo tras hacer esas dos comprobaciones a mano. |
+| `npm run agente -- diario` | Da el número de la siguiente sesión y la plantilla de entrada de `DIARIO.md`. |
+
+**Atajos con palabras: `probar`, `subir` y `start`.** Si el usuario escribe `/probar`, `/subir` o `/start`, **o dice «ejecutar probar», «ejecutar subir» o «ejecutar start»** (o «ejecuta…», «haz…», «lanza…»), es lo mismo: hazlo sin más preguntas con la orden de la tabla (`probar` → `npm test`; `subir` → `subir --si`; `start` → arranca el servidor). Valen en cualquier agente, tenga o no comandos `/`: `.claude/commands/` solo los hace aparecer en Claude Code. Decir «ejecutar subir» **es el «sí» a «¿Subo los cambios a GitHub?»** de esa rama; `main` nunca se sube ni se fusiona con un atajo (`fusionar` sigue pidiendo `FUSION.md`).
+
+**Para Claude Code (`.claude/`).** El proyecto trae:
+
+- **Comandos `/`:** `/empezar`, `/rama`, `/probar`, `/start`, `/diario`, `/subir` y `/fusionar` (carpeta `.claude/commands/`). Cada uno es el procedimiento de esta guía, listo para lanzar.
+- **Permisos preaprobados** (`.claude/settings.json`): `npm test`, `npm run agente`, y los comandos de git que no destruyen nada (`status`, `log`, `diff`, `show`, `branch`, `fetch`, `ls-remote`, `merge-base`, `add`, `commit`, `checkout -b`). Prohibidos: `push --force`, `reset --hard`, `rebase` y borrar ramas.
+- **Un seguro** (`scripts/no-commit-en-main.js`, se ejecuta antes de cada comando de terminal): bloquea `git commit` estando en `main` y cualquier `git push` hacia `main` o forzado.
+
+**Lo que no cambia.** Estos comandos quitan permisos *técnicos*, no las normas: el «sí» del usuario sigue siendo obligatorio para subir y fusionar, y nada de esto toca `main` sin `FUSION.md`. Los permisos de `.claude/settings.json` solo los lee Claude Code; Codex y otros agentes siguen las mismas normas leyendo este archivo y `AGENTS.md`, y usan los mismos comandos `npm run agente`.
 
 ## 10. Limitaciones del entorno de la IA
 
