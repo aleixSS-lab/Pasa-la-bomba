@@ -8,7 +8,7 @@ Registro de cómo se ha construido el juego con agentes de IA. Tiene dos partes:
 
 # Resumen para la presentación
 
-*Última actualización: sesión 29, 30-11-2026.*
+*Última actualización: sesión 30, 30-11-2026.*
 
 ## Estado actual
 
@@ -16,7 +16,8 @@ Registro de cómo se ha construido el juego con agentes de IA. Tiene dos partes:
 - **Funciona:** salas con código, selector de mapa y modo, cinco estanques teletransportadores de varias formas y tamaños por mapa, skins personalizables, Coin Rush, cuatro tipos de bomba, gadgets, esprint y resultados detallados. Todo el trabajo de `game-modos-bombas-estadisticas` está integrado en `main` (`ae024f8`); Render ya sirve esa versión.
 - **Nuevo, en la rama `game-mejor-de-3` (sin fusionar):** el máster elige en la sala de espera partida única, al mejor de 3 o al mejor de 5, tanto antes de empezar como al volver a la sala tras jugar; vale para los dos modos.
 - **Nuevo, en la rama `game-bots` (sin fusionar):** el máster añade y quita bots en la sala de espera; juegan solos con las mismas reglas, en los dos modos y en series, y cuentan como jugadores (basta una persona y un bot para jugar).
-- **Para los agentes (sesión 27):** `npm run agente -- estado | probar | start | rama | subir | fusionar | diario`, atajos con palabras («ejecutar subir» = `/subir`) y, en Claude Code, comandos `/` y permisos preaprobados en `.claude/`; el «sí» del usuario sigue siendo obligatorio.
+- **Para los agentes (sesión 27):** `npm run agente -- estado | probar | start | rama | subir | fusionar | diario`, atajos con palabras («ejecutar subir» = `/subir`) y, en Claude Code, comandos `/` y permisos preaprobados en `.claude/`; el «sí» del usuario sigue siendo obligatorio. Desde la ampliación 2 de la sesión 27, antes de subir una rama se comprueba que no choca con `main` (`FUSION.md`, sección 0).
+- **Nuevo, en las ramas de la sesión 28 (sin fusionar, encadenadas hasta `game-iman`):** la interfaz se aclara si un jugador pasa por debajo; quien lleva la bomba no ve el minimapa; lupa en Pasa la bomba (flechas hacia los jugadores y minimapa unos segundos) e imán en Coin Rush (recoge solas las monedas cercanas).
 - **Pendiente conocido:** al terminar una partida y volver a la sala de espera, puede no aparecer el selector de mapas (fallo observado en la sesión 21 de Aleix).
 - **No funciona todavía:** el enlace de invitación sigue diciendo `localhost` si el máster entra así (el arreglo de la sesión 3 no llegó a guardarse; ver sesión 5).
 - **Sin probar:** una partida real entre personas en PC distintos (ya basta con la web de Render). `start.bat` y el túnel quedan como plan B.
@@ -56,8 +57,9 @@ Registro de cómo se ha construido el juego con agentes de IA. Tiene dos partes:
 | 25 | 24-11 | Verificación de GitHub y Render | `main` en `ae024f8`; sala publicada comprobada con modos, mapas y skins |
 | 26 | 30-11 | Series al mejor de 3 y al mejor de 5 | Selector de formato en la sala (antes de jugar y al volver), rondas con marcador y ganador de la serie; reaplicado sobre el `main` nuevo con modos |
 | 27 | 30-11 | Comandos para que los agentes trabajen sin pedir permisos sueltos | `scripts/agente.js`, comandos `/` y permisos preaprobados con un seguro contra commits en `main` |
-| 28 | 30-11 | Bots | El máster añade y quita bots en la sala; persiguen, huyen y recogen monedas con las mismas reglas que una persona; probados con partidas enteras de bots |
-| 29 | 30-11 | Verificación de las fusiones | Se anotan las comprobaciones posteriores a fusionar las series y los bots en `main` (GitHub y Render) |
+| 28 | 30-11 | Interfaz transparente, minimapa oculto con bomba, lupa e imán | Cuatro ramas encadenadas; dudas del imán y la lupa resueltas con un test antes de programar |
+| 29 | 30-11 | Bots | El máster añade y quita bots en la sala; persiguen, huyen y recogen monedas con las mismas reglas que una persona; probados con partidas enteras de bots |
+| 30 | 30-11 | Verificación de las fusiones | Se anotan las comprobaciones posteriores a fusionar las series y los bots en `main` (GitHub y Render) |
 
 ## 1. Herramientas de IA
 
@@ -88,9 +90,11 @@ Registro de cómo se ha construido el juego con agentes de IA. Tiene dos partes:
 | «Haz un nuevo documento que haga el rol de normas… verificar un número x de cosas que podemos establecer tú y yo mediante un test» | `FUSION.md`: qué comprobar antes y después de fusionar en `main`, decidido con preguntas tipo test |
 | «Mejorar el informe para los agentes, creando comandos para que hagan cosas sin permisos» | La IA lo concretó con un test (comandos `/` + permisos preaprobados) y puso `--si` en subir y fusionar para no saltarse el «sí» |
 | «Haz que probar, subir y start sean comandos: `/subir` o «ejecutar subir» hacen lo mismo» | La IA añadió `probar` y `start` al script, `/start`, y una regla escrita para que cualquier agente entienda las frases; decir «ejecutar subir» cuenta como el «sí» |
+| «Antes de subir nada, el agente tiene que verificar que no hay conflictos en main; añade la norma en FUSION.md» | Nueva sección 0 de `FUSION.md` y orden `conflictos` en el script; `subir` se niega si hay choque |
 | «Vamos a hacer de mi parte jugabilidad el esprint con tiempo de recarga» | Primera tarea del reparto; los valores los propuso la IA y quedan en `config.js` para ajustarlos jugando |
 | «Mira a ver si nos vendría bien Vercel y Supabase» | La IA leyó su documentación y los descartó; propuso Render, que no obliga a cambiar el código |
 | «Las demás ramas tienen commits behind, arréglalo y si es mejor crear otra función para arreglarse automáticamente hazlo» | La IA vio que «behind» en una rama ya fusionada no es un fallo y preguntó; se automatizó solo lo útil: poner al día las ramas sin fusionar |
+| «Si el jugador tiene la bomba no podrá ver el minimapa… una lupa… un imán…» | Antes de programar, la IA preguntó lo ambiguo (¿el imán dura o es instantáneo?, ¿la lupa es para todos?); cuatro ramas encadenadas, una por función |
 | «Vamos a hacer una lluvia de ideas para añadir funciones y mejoras» | Lista de mejoras por temas con esfuerzo y rama; el alumno la convirtió en el plan de trabajo de las dos últimas semanas |
 | «Antes de hacer nada, que lean el repositorio» y «si hay una rama que puedan aprovechar, que salgan de ella» | Varias conversaciones y dos agentes a la vez sin pisarse: cada uno lee lo nuevo y construye encima |
 | «Clóname este repositorio… quiero dos o tres mapas de este estilo y que se pueda elegir la sala» | Selector de mapas pixelados temáticos compartidos por la sala |
@@ -1177,6 +1181,118 @@ La IA eligió y explicó las tecnologías, pero el alumno tiene que poder defend
 **Qué falló y cómo se arregló:** nada. Probado: arrancar, repetir (detecta que ya está), responder 200, parar, y `probar` («Todo correcto»).
 
 **Siguiente paso:** subir esta rama (con «ejecutar subir», ya vale) y fusionar las dos ramas de comandos según `FUSION.md`.
+
+
+### Ampliación 2 de la sesión 27 — sin conflictos con `main` antes de subir
+
+**Qué se pidió:** «Hay que añadir una nueva función para los agentes: antes de subir nada tiene que verificar que no haya conflictos en main; añade esa norma en `FUSION.md`».
+
+**Qué se hizo** (rama `docs-norma-conflictos`, desde `origin/main`):
+
+- `FUSION.md`: nueva sección 0, «Antes de subir cualquier rama: sin conflictos con `main`». La comprobación 4 de la sección 2 remite a ella.
+- `scripts/agente.js`: orden nueva `conflictos` (trae `main` y, si la rama no lo contiene, hace una fusión de prueba que no toca el disco); `subir` la ejecuta antes de crear `.subir-ahora` y se niega si hay choque.
+- `CLAUDE.md` (6.3, paso nuevo antes de subir; 9 bis), `AGENTS.md` y `/subir` actualizados.
+
+**Decisiones y por qué:**
+
+- **La norma está en el script y en el texto.** Escrita sola, un agente con prisa podría saltársela; en el script, `subir` no crea la marca si hay conflicto. El texto cubre a los agentes que suben con su propio `git push`.
+- **Solo bloquean los conflictos**, no que `main` haya avanzado sin chocar: eso se pone al día antes de fusionar (sección 2).
+- **Dos métodos de fusión de prueba** porque el Git de algunos entornos es antiguo (2.34, sin `merge-tree --write-tree`): con el viejo no lista los archivos que chocan, solo avisa.
+- **Si no se puede comprobar, no se sube:** se pide un `git pull` en vez de suponer que está bien.
+
+**Qué falló y cómo se arregló:** la primera prueba con un clon dio «al día» por error, porque `git fetch` dentro del script reponía el `main` verdadero; se rehízo con un repositorio de prueba aparte y los tres casos (choca, `main` avanza sin chocar, al día) salieron bien. Además, `main` avanzó otra vez durante la sesión, así que la rama sale de `origin/main`.
+
+**Comprobaciones posteriores de la fusión de `docs-comandos-atajos` (ampliación 1):** `main` en GitHub y la rama en el mismo commit (`36963bd`); la web de Render creó sala y mostraba las series y los iconos; queda avisar a Adriana de que haga `git pull`.
+
+**Pendiente de investigar por el alumno:** qué hace `git merge-tree` y por qué una fusión de prueba no cambia el disco.
+
+**Siguiente paso:** subir esta rama (sale de `main`, no depende de otra) y fusionarla según `FUSION.md`.
+
+---
+
+## Sesión 28 — 2026-11-30 — Interfaz transparente, minimapa oculto al portador, lupa e imán
+
+**Autor:** Aleix.
+**Herramienta:** Claude en la aplicación de escritorio, modelo `claude-opus-5-5`, con Chrome sin ventana (Playwright) en el entorno de la IA para las pruebas en navegador.
+
+**Qué se pidió:** «Dos funciones: si el jugador tiene la bomba no podrá ver el minimapa; la interfaz entera, si un jugador pasa por encima, se pone más transparente. También podemos hacer más objetos: en Coin Rush, un imán que absorba todas las monedas a 1,75 casillas alrededor del jugador; en Pasa la bomba, un poder que sea una lupa, la cual te da durante 3 segundos la ubicación de los jugadores mediante el minimapa y flechas que te indican en el mapa».
+
+**Preguntas de la IA antes de programar** (tipo test):
+
+- *Imán:* ¿dura unos segundos o es instantáneo? → **dura unos segundos** (5 s, ajustable en `config.js`). Instantáneo solo habría cogido 1 o 2 monedas.
+- *Lupa:* ¿para todos o solo para quien lleva la bomba? → **para todos**: al portador le devuelve el minimapa 3 s y a todos les pone flechas hacia los demás jugadores.
+
+**Cómo se organizó:** cuatro ramas, una por función, encadenadas porque tocan los mismos archivos: `view-interfaz-transparente` → `game-minimapa-bomba` → `game-lupa` → `game-iman`. La primera sale de `docs-comandos-atajos` (sesión 27, sin fusionar todavía), así que hay que fusionar esa antes. La IA trabajó en una copia aparte de la carpeta (*git worktree*) porque otra conversación estaba usando la rama abierta en el portátil.
+
+### Rama `view-interfaz-transparente`
+
+**Qué se hizo:** si un jugador vivo pasa por debajo del marcador, el cartel de la bomba, el aviso, el esprint, la leyenda o el minimapa, ese panel baja al 30 % de opacidad mientras siga debajo. La transición dura 0,2 s y se quita si el sistema pide menos animaciones (`prefers-reduced-motion`).
+
+**Decisiones y por qué:**
+
+- **Vale para cualquier jugador, no solo para ti** (decisión de la IA): el problema era que un panel tapara a alguien, sea quien sea.
+- **El margen incluye el apodo y los efectos**, no solo el cuerpo del jugador, que se dibujan por encima y por debajo.
+- **Accesibilidad:** mientras el panel está aclarado su texto tiene menos contraste. Se acepta porque solo dura lo que tarda el jugador en salir de debajo, y el lector de pantalla no depende de los paneles.
+
+**Prueba:** `npm test` correcto. En el navegador, con dos jugadores, se movió a Ana hacia las esquinas: el cartel se aclaró al pasar por arriba, y la leyenda y el esprint al pasar por abajo; vuelven a la normalidad al salir.
+
+
+### Rama `game-minimapa-bomba`
+
+**Qué se hizo:** quien lleva la bomba deja de ver el minimapa. En su lugar aparece un recuadro con la bomba y el texto «Minimapa oculto · Llevas la bomba», para que se entienda que no es un fallo. El aviso del lector de pantalla al recibir la bomba lo dice también.
+
+**Decisiones y por qué:**
+
+- **Se oculta en el navegador del portador, no en el servidor** (decisión de la IA): el servidor sigue enviando las posiciones de todos porque hacen falta para dibujar el mapa. Alguien que supiera programar podría saltárselo desde las herramientas del navegador; en un juego de clase se acepta.
+- **Recuadro en vez de hueco vacío**: si el minimapa desaparece sin más, parece que se ha roto.
+
+**Prueba:** en el navegador, el portador ve el recuadro y el otro jugador sigue viendo el minimapa con todos (captura revisada). `npm test` correcto.
+
+### Rama `game-lupa`
+
+**Qué se hizo:**
+
+- Gadget nuevo, la **lupa**, solo en Pasa la bomba: 4 en el mapa (`LENS_GADGETS`) y 3 s de efecto (`LENS_SECONDS`), en `config.js`.
+- Mientras dura: el minimapa vuelve aunque lleves la bomba, con el borde amarillo y más grueso; y en el borde de la pantalla aparece una **flecha hacia cada jugador que no se ve**, de su color, con su apodo al lado y la bomba dibujada si la lleva.
+- Icono dibujado de la lupa (aro, cristal azulado y mango), en el mapa, debajo del jugador mientras dura, en la leyenda (solo cuando se juega a Pasa la bomba) y en las instrucciones.
+- Aviso en pantalla y para el lector de pantalla al cogerla.
+- Prueba automática nueva: solo hay lupas en Pasa la bomba, da el efecto y se acaba a su tiempo.
+
+**Decisiones y por qué:**
+
+- **La lupa la puede coger cualquiera** (decisión del alumno en el test): al portador le devuelve el minimapa y a los demás les sirve para ver venir la bomba.
+- **Flechas solo hacia los jugadores fuera de la pantalla** (decisión de la IA): a los que ya se ven no hace falta señalarlos y la pantalla se llenaría de flechas.
+- **Apodo junto a cada flecha**, para no depender solo del color (sección 6.4).
+- **El texto del aviso no dice «3 segundos»**: los números se ajustan en `config.js` y un texto con el número escrito se quedaría desfasado.
+
+**Qué falló y cómo se arregló:** la primera prueba automática fallaba por redondeo: tras 3 s exactos la lupa seguía activa por una centésima. Se espera 0,1 s más en la prueba.
+
+**Prueba:** `npm test` correcto. En el navegador (en la copia de prueba de la IA se llenó el mapa de lupas para cogerla seguro): el portador con la lupa ve el minimapa con borde amarillo y una flecha hacia el otro jugador con su apodo; el otro, sin lupa, no ve flechas.
+
+### Rama `game-iman`
+
+**Qué se hizo:**
+
+- Gadget nuevo, el **imán**, solo en Coin Rush: 4 en el mapa (`MAGNET_GADGETS`), 5 s de efecto (`MAGNET_SECONDS`) y 1,75 casillas de alcance (`MAGNET_RADIUS`), en `config.js`.
+- Mientras dura, el servidor recoge **todas** las monedas que haya a esa distancia en cada actualización (sin imán se sigue cogiendo una al tocarla).
+- En pantalla: círculo discontinuo rojo con el alcance alrededor del jugador, y las monedas atraídas vuelan hacia él antes de desaparecer.
+- Icono dibujado de imán de herradura (rojo con puntas plateadas), en el mapa, la leyenda (solo en Coin Rush) y las instrucciones; aviso al cogerlo.
+- Prueba automática: solo hay imanes en Coin Rush; con imán se recogen a la vez tres monedas dentro del alcance y no la que está fuera; el efecto se acaba a su tiempo.
+
+**Decisiones y por qué:**
+
+- **Dura 5 s en vez de ser instantáneo** (decisión del alumno en el test): instantáneo solo cogía las 1 o 2 monedas que hubiera en ese momento.
+- **Se dibuja el alcance**: sin el círculo, el jugador no sabe hasta dónde llega el imán.
+- **La animación de las monedas es solo visual**: la moneda ya se ha sumado en el servidor (servidor autoritativo).
+
+**Qué falló y cómo se arregló:** en la primera prueba en el navegador no se veía el círculo del alcance. La IA había añadido el dato `magnetRadius` en el resultado de la API (`GET /api/games/:id`) en vez de en el mensaje `game_start`, porque buscó un texto que aparecía en los dos sitios y el primero era el de la API. Se movió al sitio correcto y en la segunda prueba se vio bien.
+
+**Prueba:** `npm test` correcto. En el navegador, en Coin Rush, el jugador con imán recoge las monedas de alrededor (16 en dos segundos, con el mapa lleno de monedas en la copia de prueba), la leyenda muestra el imán y no la lupa.
+
+**Pendiente de investigar por el alumno:** cómo se calcula el punto del borde de la pantalla hacia el que apunta cada flecha de la lupa (dirección desde el centro de la pantalla, `Math.atan2`); `getBoundingClientRect()` para saber si un jugador está debajo de un panel; por qué ocultar algo solo en el navegador se puede saltar y ocultarlo en el servidor no.
+
+**Siguiente paso:** fusionar en orden `docs-comandos-atajos` (sesión 27) y después `game-iman`, que contiene las cuatro ramas de esta sesión; jugar una partida real para ajustar cuántas lupas e imanes hay y cuánto duran.
+
 ## Sesión 28 — 2026-11-30 — Bots
 
 **Autor:** Aleix.
@@ -1213,7 +1329,7 @@ La IA eligió y explicó las tecnologías, pero el alumno tiene que poder defend
 
 **Siguiente paso:** el alumno juega contra los bots (una persona y uno o varios bots, en bomba y en Coin Rush) y ajusta los tres valores de `config.js` si son demasiado fáciles o difíciles; después se fusiona `game-bots` según `FUSION.md`.
 
-## Sesión 29 — 2026-11-30 — Verificación de las fusiones de series y bots
+## Sesión 30 — 2026-11-30 — Verificación de las fusiones de series y bots
 
 **Autor:** Aleix.
 **Herramienta:** Claude Code (Claude Sonnet 5.5).
