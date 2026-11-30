@@ -29,7 +29,7 @@ Este archivo lo debe leer cualquier agente de IA antes de tocar el proyecto (Cla
    - **Mira qué hay sin fusionar.** Revisa las ramas sin fusionar (`git log --oneline main..origin/<rama>` y `git diff --stat main...origin/<rama>`) y las últimas entradas del diario: código, normas, scripts o arreglos que sirvan para lo que te piden, o que toquen los mismos archivos. **Tu rama sale siempre de `main` (sección 6.3), nunca de esa rama.** Si necesitas algo de ella, díselo al usuario en una línea: primero se fusiona esa en `main` (con `FUSION.md`) y después empiezas.
    - Si alguien está haciendo justo lo mismo que te piden, no lo dupliques: avisa y pregunta antes de empezar.
    - Si no puedes conectar con GitHub (sección 10), no supongas que estás al día: pide al alumno que haga `git pull` antes de seguir y díselo con esas palabras.
-2. Lee este archivo entero (puede haber cambiado con lo que acabas de traer) y el **resumen** y la **última entrada** de `DIARIO.md`, que dicen en qué punto está el proyecto y qué quedó pendiente.
+2. Lee este archivo entero (puede haber cambiado con lo que acabas de traer) y el **resumen** y la **última entrada** de `DIARIO.md`, que dicen en qué punto está el proyecto y qué quedó pendiente. La lista de ajustes pendientes está en `TODO.md`.
 3. Ejecuta `git status`. Si hay cambios sin commit de una sesión anterior, avisa al usuario antes de tocar nada. Después crea la rama de la tarea a partir de `main` actualizado (sección 6.3).
 4. Ejecuta `npm test` para partir de un estado que funciona. Si falla, díselo al usuario antes de empezar lo que te pida.
 5. Lee la sección 10 (limitaciones del entorno de la IA) para no prometer cosas que no puedes hacer.
@@ -45,6 +45,7 @@ Una tarea no está acabada hasta que la documentación dice lo mismo que el cód
 | `README.md` | Si cambia cómo se arranca o se publica, las reglas, los controles, la API o la URL | Lo que vería alguien que llega al repositorio (sección 7 bis). |
 | `CLAUDE.md` | Si cambian normas, estructura de archivos, eventos, endpoints, valores de `config.js`, el stack, las fases o descubres una limitación nueva | La sección correspondiente. En las fases, marca lo hecho y añade los pendientes nuevos. |
 | `AGENTS.md` | Si cambia algo de lo que hay en su lista «Lo imprescindible» | Que Codex se entere sin tener que leerlo todo. |
+| `TODO.md` | Si la tarea estaba en la lista, o si el usuario pide apuntar algo pendiente | Marcar `[x]` con la sesión, o añadir la tarea en su sección. |
 | `FUSION.md` | Solo si el usuario pide cambiar las normas de fusión | Las comprobaciones y el procedimiento. |
 
 Al acabar, dile al usuario en una línea qué documentos has actualizado. Si alguno no se ha podido actualizar, dilo.
@@ -126,6 +127,7 @@ DevChallenge3/
 ├── FUSION.md              normas para fusionar en main: comprobaciones antes y después
 ├── AGENTS.md              entrada para Codex y otros agentes; remite a CLAUDE.md
 ├── DIARIO.md              diario de desarrollo con IA (material de la presentación)
+├── TODO.md                ajustes pendientes por sección (view-, game-, net-, fix-…); se marcan al hacerlos
 ├── package.json
 ├── start.bat              arranca servidor + túnel y muestra la URL
 ├── probar.bat             instala dependencias, ejecuta la prueba y guarda prueba.log (ignorado por git)
@@ -311,7 +313,7 @@ Es lo primero que ve quien abre el repositorio en GitHub (el profesorado incluid
    - Pendiente: una partida real con otra persona desde otro PC (ahora basta con abrir la web de Render). `start.bat` y el túnel quedan como plan B, sin probar.
 5. Presentación: completar el resumen del `DIARIO.md` y preparar la exposición (entrega hacia el 2-12-2026).
 
-**Reparto de las próximas sesiones (sesión 12):** Adriana se encarga de estética y usabilidad (ramas `view-`) y Aleix de jugabilidad (ramas `game-`). La lista de tareas de cada uno está en `DIARIO.md`, sesión 12: al empezar, mira la tuya y marca lo que termines en la entrada de tu sesión. A Adriana solo se le reparten tareas ligeras (ver «El ordenador de Adriana», al principio de este archivo).
+**Reparto de las próximas sesiones (sesión 12):** Adriana se encarga de estética y usabilidad (ramas `view-`) y Aleix de jugabilidad (ramas `game-`). La lista de tareas de cada uno está en `TODO.md` (antes, en `DIARIO.md`, sesión 12): al empezar, mira la tuya y marca allí lo que termines. A Adriana solo se le reparten tareas ligeras (ver «El ordenador de Adriana», al principio de este archivo).
 
 Ideas sin decidir (no las empieces sin que el usuario lo pida y concrete):
 
