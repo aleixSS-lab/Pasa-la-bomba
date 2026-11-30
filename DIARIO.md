@@ -8,7 +8,7 @@ Registro de cómo se ha construido el juego con agentes de IA. Tiene dos partes:
 
 # Resumen para la presentación
 
-*Última actualización: sesión 28, 30-11-2026.*
+*Última actualización: sesión 29, 30-11-2026.*
 
 ## Estado actual
 
@@ -57,6 +57,7 @@ Registro de cómo se ha construido el juego con agentes de IA. Tiene dos partes:
 | 26 | 30-11 | Series al mejor de 3 y al mejor de 5 | Selector de formato en la sala (antes de jugar y al volver), rondas con marcador y ganador de la serie; reaplicado sobre el `main` nuevo con modos |
 | 27 | 30-11 | Comandos para que los agentes trabajen sin pedir permisos sueltos | `scripts/agente.js`, comandos `/` y permisos preaprobados con un seguro contra commits en `main` |
 | 28 | 30-11 | Bots | El máster añade y quita bots en la sala; persiguen, huyen y recogen monedas con las mismas reglas que una persona; probados con partidas enteras de bots |
+| 29 | 30-11 | Verificación de las fusiones | Se anotan las comprobaciones posteriores a fusionar las series y los bots en `main` (GitHub y Render) |
 
 ## 1. Herramientas de IA
 
@@ -1211,3 +1212,23 @@ La IA eligió y explicó las tecnologías, pero el alumno tiene que poder defend
 **Pendiente de investigar por el alumno:** qué es una búsqueda en anchura y por qué da el camino más corto en una cuadrícula; por qué la IA solo toca el `input` del bot; qué cambia en el equilibrio del juego si se suben `BOT_MISTAKE_CHANCE` o `BOT_THINK_SECONDS`.
 
 **Siguiente paso:** el alumno juega contra los bots (una persona y uno o varios bots, en bomba y en Coin Rush) y ajusta los tres valores de `config.js` si son demasiado fáciles o difíciles; después se fusiona `game-bots` según `FUSION.md`.
+
+## Sesión 29 — 2026-11-30 — Verificación de las fusiones de series y bots
+
+**Autor:** Aleix.
+**Herramienta:** Claude Code (Claude Sonnet 5.5).
+**Qué se pidió:** «Sí, fusiona en main» (series), «probado, sube» y «Sí, fusiona en main» (bots).
+**Qué se hizo:** se registran las comprobaciones posteriores a fusionar que pide `FUSION.md`, sección 4.
+
+- **Series (`game-mejor-de-3`):** fusionadas en `main`; en la web de Render el `i18n.js` servido ya traía las claves de la serie. Quedó sin anotar hasta ahora.
+- **Bots (`game-bots`):** fusionados el 30-11 con el pull request #21 (`3d3a552`), 4 commits: los bots, la puesta al día con `main`, el arreglo de una prueba intermitente y su nota. GitHub: `main` contiene la rama. Render: el `i18n.js` publicado contiene `add_bot`, `remove_bot` y `bot_note` («Añadir bot»).
+
+**Decisiones y por qué:** la fusión de los bots la hizo el alumno desde GitHub, porque la petición `.fusionar-main` que dejó la IA estaba en el entorno de la IA y no en el portátil, donde la lee la tarea de Windows. La IA no tocó `main`.
+**Qué falló y cómo se arregló:**
+
+- Quien probó los bots en Render no veía los botones: Render solo publica `main` y los bots aún no estaban fusionados. No era un fallo de código.
+- Antes de fusionar, la IA no puso `--navegador-ok` hasta que el alumno probó la rama a mano, porque no podía arrancar el servidor real desde su entorno.
+- Aún no se ha comprobado en la web real que, al crear una sala, aparezcan los botones de bots: se comprobó solo el archivo de textos publicado.
+
+**Pendiente de investigar por el alumno:** diferencia entre fusionar con avance rápido y con un commit de fusión (el pull request #21 creó un commit de fusión, `FUSION.md` pide avance rápido); por qué el entorno de la IA no puede dejar archivos en el portátil.
+**Siguiente paso:** crear una sala en Render y probar un par de bots; avisar a Adriana de que haga `git pull`.
