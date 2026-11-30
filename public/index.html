@@ -27,6 +27,12 @@
           <label class="map-option ruins-option"><input type="radio" name="theme" value="ruins"><span data-i18n="map_ruins"></span></label>
         </fieldset>
 
+        <fieldset class="mode-picker">
+          <legend data-i18n="mode_title"></legend>
+          <label class="mode-option"><input type="radio" name="mode" value="bomb" checked><span class="mode-copy"><strong data-i18n="mode_bomb"></strong><small data-i18n="mode_bomb_desc"></small></span></label>
+          <label class="mode-option"><input type="radio" name="mode" value="coinRush"><span class="mode-copy"><strong data-i18n="mode_coin_rush"></strong><small data-i18n="mode_coin_rush_desc"></small></span></label>
+        </fieldset>
+
         <button type="button" id="btn-create" class="primary" data-i18n="create_room"></button>
 
         <p class="separator" data-i18n="or_join"></p>
@@ -43,6 +49,7 @@
       <ul class="how">
         <li data-i18n="how_1"></li>
         <li data-i18n="how_2"></li>
+        <li data-i18n="how_bomb_types"></li>
         <li>
           <span data-i18n="how_3"></span>
           <ul class="legend">
@@ -52,6 +59,7 @@
           </ul>
         </li>
         <li data-i18n="how_4"></li>
+        <li data-i18n="how_5"></li>
       </ul>
     </section>
 
@@ -60,6 +68,36 @@
       <h1 id="lobby-title" tabindex="-1" data-i18n="lobby_title"></h1>
       <p class="code-line"><span data-i18n="room_code"></span> <strong id="lobby-code"></strong></p>
       <p class="room-theme"><span data-i18n="room_map"></span> <strong id="lobby-theme"></strong></p>
+
+      <fieldset id="lobby-map-picker" class="map-picker lobby-map-picker">
+        <legend data-i18n="map_lobby_title"></legend>
+        <label class="map-option forest-option"><input type="radio" name="lobby-theme" value="forest"><span data-i18n="map_forest"></span></label>
+        <label class="map-option desert-option"><input type="radio" name="lobby-theme" value="desert"><span data-i18n="map_desert"></span></label>
+        <label class="map-option ruins-option"><input type="radio" name="lobby-theme" value="ruins"><span data-i18n="map_ruins"></span></label>
+      </fieldset>
+
+      <fieldset id="lobby-mode-picker" class="mode-picker">
+        <legend data-i18n="mode_lobby_title"></legend>
+        <label class="mode-option"><input type="radio" name="lobby-mode" value="bomb"><span class="mode-copy"><strong data-i18n="mode_bomb"></strong><small data-i18n="mode_bomb_desc"></small></span></label>
+        <label class="mode-option"><input type="radio" name="lobby-mode" value="coinRush"><span class="mode-copy"><strong data-i18n="mode_coin_rush"></strong><small data-i18n="mode_coin_rush_desc"></small></span></label>
+      </fieldset>
+
+      <fieldset class="skin-picker">
+        <legend data-i18n="skin_title"></legend>
+        <label for="lobby-shape" data-i18n="skin_shape_label"></label>
+        <select id="lobby-shape">
+          <option value="circle" data-i18n="shape_circle"></option>
+          <option value="square" data-i18n="shape_square"></option>
+          <option value="triangle" data-i18n="shape_triangle"></option>
+          <option value="diamond" data-i18n="shape_diamond"></option>
+          <option value="star" data-i18n="shape_star"></option>
+          <option value="hexagon" data-i18n="shape_hexagon"></option>
+          <option value="cross" data-i18n="shape_cross"></option>
+          <option value="pentagon" data-i18n="shape_pentagon"></option>
+        </select>
+        <label for="lobby-color" data-i18n="skin_color_label"></label>
+        <input id="lobby-color" type="color" value="#ff6b6b">
+      </fieldset>
 
       <label for="share-url" data-i18n="share_label"></label>
       <div class="row">
@@ -96,6 +134,7 @@
           <li><img data-icon="trap" alt=""><span data-i18n="gadget_trap"></span></li>
           <li><img data-icon="gum" alt=""><span data-i18n="gadget_gum"></span></li>
           <li><img data-icon="boost" alt=""><span data-i18n="gadget_boost"></span></li>
+          <li><span class="pond-swatch" aria-hidden="true"></span><span data-i18n="pond_legend"></span></li>
         </ul>
       </div>
     </section>
@@ -103,6 +142,10 @@
     <!-- Resultados -->
     <section id="screen-results" class="card" aria-labelledby="results-title" hidden>
       <h1 id="results-title" tabindex="-1"></h1>
+      <h2 data-i18n="results_stats_title"></h2>
+      <ul id="result-stats" class="players results-stats"></ul>
+      <h2 data-i18n="awards_title"></h2>
+      <ul id="result-awards" class="award-list"></ul>
       <h2 data-i18n="ranking"></h2>
       <ol id="ranking" class="players"></ol>
       <p><a id="api-link" target="_blank" rel="noopener" data-i18n="api_link"></a></p>

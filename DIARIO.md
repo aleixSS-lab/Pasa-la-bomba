@@ -8,14 +8,14 @@ Registro de cómo se ha construido el juego con agentes de IA. Tiene dos partes:
 
 # Resumen para la presentación
 
-*Última actualización: sesión 22, 30-11-2026.*
+*Última actualización: sesión 26, 30-11-2026.*
 
 ## Estado actual
 
 - **Publicado:** https://pasa-la-bomba-0db0.onrender.com (Render, gratis). Se actualiza solo con cada fusión en `main`.
-- **Funciona:** salas con código, tres mapas pixelados elegibles por quien crea la sala, obstáculos y puntos de interés temáticos, más cactus en el desierto, bomba, gadgets, esprint con recarga y el resto de la partida. Las ramas se integraron en `main` por avance directo y las referencias remotas quedaron en el mismo commit.
-- **Para los agentes (sesión 22):** `npm run agente -- estado | rama | subir | fusionar | diario` y, en Claude Code, comandos `/` y permisos preaprobados en `.claude/`; el «sí» del usuario sigue siendo obligatorio.
-- **Pendiente para Adriana:** al terminar una partida y volver a la sala de espera, no aparece el selector de mapas.
+- **Funciona:** salas con código, selector de mapa y modo, cinco estanques teletransportadores de varias formas y tamaños por mapa, skins personalizables, Coin Rush, cuatro tipos de bomba, gadgets, esprint y resultados detallados. Todo el trabajo de `game-modos-bombas-estadisticas` está integrado en `main` (`ae024f8`); Render ya sirve esa versión.
+- **Para los agentes (sesión 26):** `npm run agente -- estado | rama | subir | fusionar | diario` y, en Claude Code, comandos `/` y permisos preaprobados en `.claude/`; el «sí» del usuario sigue siendo obligatorio.
+- **Pendiente conocido:** al terminar una partida y volver a la sala de espera, puede no aparecer el selector de mapas (fallo observado en la sesión 21 de Aleix).
 - **No funciona todavía:** el enlace de invitación sigue diciendo `localhost` si el máster entra así (el arreglo de la sesión 3 no llegó a guardarse; ver sesión 5).
 - **Sin probar:** una partida real entre personas en PC distintos (ya basta con la web de Render). `start.bat` y el túnel quedan como plan B.
 - **Fase:** 4 de 5 (red real y ajuste jugando).
@@ -47,8 +47,12 @@ Registro de cómo se ha construido el juego con agentes de IA. Tiene dos partes:
 | 18 | 18-11 | Laguna, oasis y fuente central | Un punto de interés decorativo en cada tema |
 | 19 | 18-11 | Más cactus en el desierto | Más grupos de obstáculos y mayor presencia de cactus |
 | 20 | 23-11 | Integrar mapas temáticos con la rama de esprint | Rama visual puesta al día con `game-esprint`; conflictos resueltos conservando ambos cambios |
-| 21 | 23-11 | Integración de ramas y comprobación de mapas | `main` y las ramas quedaron en el mismo commit; bug del selector al volver a la sala anotado para Adriana |
-| 22 | 30-11 | Comandos para que los agentes trabajen sin pedir permisos sueltos | `scripts/agente.js`, comandos `/` y permisos preaprobados con un seguro contra commits en `main` |
+| 21 | 23-11 | Integración de ramas y comprobación de mapas (Aleix) | `main` avanzó con mapas; selector ausente al volver a la sala anotado para Adriana |
+| 22 | 23-11 | Estanques con teletransporte y skins personalizables | El máster cambia el mapa en la sala; cada jugador elige forma y color |
+| 23 | 23-11 | Interfaz cian angular para la sala | Paneles grafito, líneas técnicas cian y entradas oscuras |
+| 24 | 23–24-11 | Coin Rush, tipos de bomba, resultados e integración | `npm test` y partida local de dos jugadores pasan; sesiones de ambos autores preservadas |
+| 25 | 24-11 | Verificación de GitHub y Render | `main` en `ae024f8`; sala publicada comprobada con modos, mapas y skins |
+| 26 | 30-11 | Comandos para que los agentes trabajen sin pedir permisos sueltos | `scripts/agente.js`, comandos `/` y permisos preaprobados con un seguro contra commits en `main` |
 
 ## 1. Herramientas de IA
 
@@ -87,6 +91,12 @@ Registro de cómo se ha construido el juego con agentes de IA. Tiene dos partes:
 | «Los bloques no tienen por qué ser bloques; adapta los obstáculos a cada mapa» | Árboles, cactus y rocas, columnas rotas y suelos propios |
 | «¿Podrías añadir algún elemento así bonito que pueda ayudar a destacar?» | Laguna, oasis y fuente central |
 | «Cambia el de desierto, hay mucho espacio sin bloques (cactus)» | Más grupos de obstáculos y cactus en el desierto |
+| «Haz que al entrar en el estanque aparezcas en otra parte, pon más estanques de distintas formas y tamaños, deja elegir el mapa en la sala y personalizar forma y color del jugador» | Cinco estanques interactivos por mapa, cambio de mapa en la sala de espera y ocho formas con color a elección |
+| «Cambia los colores de las entradas y haz el fondo como las referencias»; luego «no me gusta rosa ni las formas ovaladas, probemos la segunda foto» | Interfaz de paneles grafito con bordes geométricos, líneas cian y controles oscuros |
+| «Añade Coin Rush, tipos de bomba y estadísticas al acabar cada partida» | Segundo modo, cuatro variantes de bomba y pantalla final con métricas y premios |
+| «En modo coin no funciona y los mapas son muy feos, no se parecen a la foto» | Se descubre que el servidor local era anterior al modo nuevo; se aclaran las monedas y se ensaya una estética nueva del bosque, luego revertida a petición de Adriana |
+| «No me gusta nada la estética del mapa; prefiero la anterior» | Se revierten los senderos y el aumento reciente de densidad y textura, conservando las mecánicas de juego |
+| «Está igual el mapa; cámbialo, hazlo mejor o devuélvelo al de antes» | La reversión anterior no había quitado el rediseño inicial; se restauran los dibujos y colores del mapa desde la rama base |
 
 ## 4. Qué tuvo que investigar el alumno
 
@@ -104,6 +114,8 @@ La IA eligió y explicó las tecnologías, pero el alumno tiene que poder defend
 - Hosting: servidor persistente (Render) frente a funciones *serverless* (Vercel), y qué es un servicio *realtime* como Supabase.
 - Cómo el servidor transmite el tema elegido y cómo Canvas dibuja siluetas pixeladas, texturas y puntos de interés.
 - Cómo reservar zonas decorativas en un mapa aleatorio y ajustar la densidad de obstáculos sin cerrar rutas.
+- Cómo el servidor detecta la entrada en una zona interactiva y transmite cambios de apariencia a todos los clientes.
+- Cómo crear fondos técnicos con gradientes lineales CSS y mantener el contraste de los campos de formulario.
 
 ## 5. Qué no funcionó a la primera
 
@@ -944,7 +956,134 @@ La IA eligió y explicó las tecnologías, pero el alumno tiene que poder defend
 
 ---
 
-## Sesión 22 — 2026-11-30 — Comandos para que los agentes trabajen sin pedir permisos sueltos
+## Sesión 22 — 2026-11-23 — Estanques con teletransporte y skins personalizables
+
+**Autor:** Adriana.
+**Herramienta:** Codex (OpenAI), agente GPT-6.
+
+**Qué se pidió:** añadir estanques que teletransporten al jugador a otra zona, más estanques de distintas formas y tamaños, selector de mapa en la sala de espera y personalización de la forma y el color del jugador.
+
+**Qué se hizo:**
+
+- Rama `game-estanques-personalizacion`, basada en `view-mapas-tematicos` para aprovechar los mapas y su selección existentes.
+- Cada tema genera cinco estanques: el punto de interés central y cuatro charcas adicionales. Varían en tamaño y silueta; sus zonas se reservan del generador de muros, gadgets y apariciones.
+- El servidor teletransporta a una zona lejana y libre al jugador que entra en el agua, emite el evento `teleport` y aplica una pausa ajustable en `server/config.js` para evitar saltos encadenados.
+- En la sala de espera, el máster puede cambiar el mapa antes de empezar; el cambio se transmite a todos y se valida en el servidor.
+- Cada jugador puede elegir una de ocho formas (círculo, cuadrado, triángulo, rombo, estrella, hexágono, cruz o pentágono) y cualquier color. La sala comparte y valida las elecciones; el juego las dibuja en el mapa, el minimapa, el marcador y la clasificación.
+- `README.md` y `CLAUDE.md` actualizados; `test/smoke.js` cubre estanques transitables, teletransporte lejano, mapas sincronizados, skins sincronizadas y validación de eventos.
+- `npm test` terminó con «Todo correcto»; `git diff --check` y `node --check` en los JavaScript modificados no detectaron errores.
+
+**Qué falló y cómo se arregló:**
+
+- La comprobación visual rápida no se pudo completar: la herramienta de captura del navegador agotó el tiempo dos veces. Se detuvo el servidor local; la revisión visual queda pendiente y no se detectó un fallo del juego en las pruebas automáticas.
+
+**Decisiones y por qué:**
+
+- Se mantiene un solo PR para la petición y la rama sale de `view-mapas-tematicos`, porque los estanques y el selector dependen del modelo de mapa nuevo. La rama no se ha subido todavía.
+- Solo el máster cambia el mapa; cada participante cambia únicamente su propia skin y solo mientras la sala está esperando.
+- Las formas conservan un borde oscuro y otro claro para que se distingan con colores personalizados de brillo distinto.
+
+**Siguiente paso:** dejar la revisión visual en una pestaña pendiente y preguntar si se sube la rama `game-estanques-personalizacion` a GitHub.
+
+---
+
+## Sesión 23 — 2026-11-23 — Interfaz cian angular para la sala
+
+**Autor:** Adriana.
+**Herramienta:** Codex (OpenAI), agente GPT-6.
+
+**Qué se pidió:** cambiar los colores de las entradas y la pantalla de espera siguiendo las referencias. Tras probar el fondo rosa de la primera imagen, Adriana indicó que no pegaba y pidió probar el estilo de la segunda imagen.
+
+**Qué se hizo:**
+
+- Rama `view-sala-neon`, basada en `game-estanques-personalizacion`, que aporta la sala de espera y las skins personalizables.
+- Se retiró el fondo rosa con formas ovaladas, que no encajaba con la referencia que prefería Adriana.
+- Fondo grafito con cuadrícula tenue y trazos geométricos cian hechos con gradientes lineales CSS; paneles angulosos, bordes metálicos y botones cian.
+- Campos de texto y selectores oscuros con borde cian y foco a juego; las tarjetas de mapas conservan sus ilustraciones temáticas.
+- `npm test` pasó después de los cambios y `git diff --check` no encontró errores.
+- Se abrió la página de inicio y se creó una sala local para revisar la sala de espera: el fondo, paneles y controles se muestran con el nuevo estilo. En una captura estrecha el selector de mapas sobresalía, así que se añadieron reglas adaptables para que sus tres opciones puedan encogerse y envolver el texto.
+
+**Decisiones y por qué:**
+
+- Se sigue la segunda referencia: estructura rectangular, esquinas recortadas, metal oscuro y acentos cian; sin formas ovaladas ni rosa.
+- Los cambios se limitan a las pantallas fuera de la partida; el canvas y sus colores no cambian.
+
+**Siguiente paso:** preguntar si se sube `view-sala-neon` a GitHub.
+
+---
+
+## Sesión 24 — 2026-11-24 — Coin Rush, bombas, resultados e integración en main
+
+**Autor:** Adriana.
+**Herramienta:** Codex (OpenAI), agente GPT-6.
+
+**Qué se pidió:** que cada mapa tuviera una estética propia siguiendo una referencia de bosque cenital; añadir Coin Rush como segundo modo; introducir bombas estándar, congeladas, explosivas y misteriosas; y mostrar estadísticas y premios al final. Después Adriana avisó que Coin Rush no funcionaba y que los mapas seguían sin parecerse a la referencia.
+
+**Qué se hizo:**
+
+- Rama `game-modos-bombas-estadisticas`, basada en `view-sala-neon` para conservar el diseño de la sala de espera.
+- Se añadió el selector del modo de juego al crear sala y a la sala de espera. Coin Rush reparte y repone monedas, suma la puntuación y decide el resultado tras 90 segundos.
+- La bomba se asigna con una variante aleatoria por ronda: la congelada ralentiza a jugadores cercanos, la explosiva tiene radio mayor y la misteriosa revela su efecto al detonar.
+- Resultados por jugador: supervivencia, aceleradores, teletransportes, trampas, eliminaciones, bombas pasadas/recibidas, distancia, monedas y victorias; premios por rapidez, aceleradores, supervivencia, teletransporte, trampas, bombas recibidas y mala suerte.
+- Se probó una versión del bosque con senderos, más relieve y mayor densidad; tras el comentario de Adriana se retiraron esos cambios y se restauró la estética anterior. Las monedas vuelven a su tamaño previo.
+- `README.md` y `CLAUDE.md` actualizados con modos, eventos, estadísticas y API.
+- Una simulación aislada del módulo confirmó 44 monedas iniciales, recogida y fin de Coin Rush a los 90 segundos. La comprobación multijugador se hizo después para preparar la fusión.
+- Para preparar la fusión, se actualizó la prueba de eventos de bomba y se añadieron comprobaciones de Coin Rush y bombas de área. `npm test` terminó con «Todo correcto».
+- La prueba local en dos pestañas creó y unió a dos jugadores, inició la partida, mostró la bomba congelada, una eliminación y la pantalla de estadísticas.
+- `git diff --check` no encontró errores de espacios.
+
+**Qué falló y cómo se arregló:**
+
+- La sala local abierta en `localhost:3000` mostraba el selector de mapas y skins, pero no el selector de modo. Eso confirmó que el proceso Node activo era de una versión anterior a esta rama. Para conservar esa sala, no se detuvo: se arrancó la versión actualizada en `localhost:3001`.
+- La primera ejecución de `npm test` esperaba un evento `pass` antiguo sin `bombType`; se ajustó la prueba al formato nuevo y se fijaron bombas estándar en la simulación de red para evitar aleatoriedad, manteniendo casos dirigidos para los efectos especiales.
+- La primera versión de las métricas usaba claves que no coincidían con las traducciones; se enlazaron explícitamente con las etiquetas existentes.
+- La primera composición del sendero se insertó en la función de obstáculos por error; se movió a la capa de terreno para dibujarlo una sola vez.
+- Adriana prefirió el mapa anterior a la propuesta de senderos; se restauraron los parámetros y dibujos de antes de esa prueba.
+- Al volver a señalar que el mapa seguía igual, se detectó que solo se habían revertido los retoques más recientes. Se restauraron también desde la rama base las paletas y funciones originales de dibujo del suelo y obstáculos, sin tocar las monedas ni los iconos de bombas.
+
+**Decisiones y por qué:**
+
+- Los valores del modo Coin Rush se dejan ajustables en `server/config.js` y se usa empate si varios jugadores terminan con el mismo máximo de monedas.
+- La interfaz de juego sigue usando el modo y el estado que envía el servidor; no se añadió una base de datos, así que las victorias solo cuentan dentro de la sala en memoria.
+
+**Qué investigar por el alumno:** servidor autoritativo, eventos Socket.IO, estadísticas acumuladas en memoria y diferencias entre `game_event` y `state`.
+
+**Qué se corrigió durante la integración:** se conservó completa la sesión 21 de Aleix y se renumeraron las sesiones de Adriana como 22–24. El único conflicto estaba en este diario; el código no tuvo conflictos. La prueba de Coin Rush se hizo determinista para evitar empates por monedas generadas al azar.
+
+**Siguiente paso:** verificar el avance de `main` en GitHub, revisar la publicación de Render y pedir a Aleix que actualice su copia con `git pull`.
+
+---
+
+## Sesión 25 — 2026-11-24 — Verificación tras integrar en main
+
+**Autor:** Adriana.
+**Herramienta:** Codex (OpenAI), agente GPT-6.
+
+**Qué se pidió:** «arreglalo, subelo ya», en referencia a integrar todos los cambios en `main` y resolver la numeración duplicada del diario.
+
+**Qué se hizo:**
+
+- `git ls-remote` confirmó que `main` apunta a `ae024f8`; la rama de trabajo quedó subida y sincronizada.
+- `npm test` terminó con «Todo correcto» después de integrar los dos commits nuevos de `main`.
+- Se abrió la versión publicada en Render, se creó una sala y se comprobó el selector de mapas y modos, las opciones de bomba y la personalización de forma y color. Luego se salió para cerrar la sala temporal.
+- Se mantuvo la sesión 21 de Aleix; las sesiones de Adriana quedaron numeradas como 22–24.
+- GitHub creó el PR #17 al subir la rama. La punta de `main` ya contiene el commit de ese PR, aunque GitHub todavía lo muestra abierto.
+
+**Decisiones y por qué:**
+
+- Se avanzó `main` directamente al commit de la rama según `FUSION.md`; la rama incluye todo el historial y los dos commits que Aleix añadió a `main`.
+
+**Qué falló y cómo se arregló:**
+
+- El único conflicto fue `DIARIO.md`; se preservaron ambas entradas y se renumeraron las de Adriana. La primera prueba de Coin Rush podía empatar por la colocación aleatoria; se aisló una moneda para hacerla determinista.
+
+**Pendiente de investigar por el alumno:** por qué a veces no aparece el selector de mapas al volver a la sala de espera, fallo anotado por Aleix en su sesión 21.
+
+**Siguiente paso:** avisar a Aleix de que haga `git pull` antes de continuar.
+
+---
+
+## Sesión 26 — 2026-11-30 — Comandos para que los agentes trabajen sin pedir permisos sueltos
 
 **Autor:** Aleix.
 **Herramienta:** Claude (Cowork), modelo Sonnet 5.5.
@@ -970,3 +1109,5 @@ La IA eligió y explicó las tecnologías, pero el alumno tiene que poder defend
 **Pendiente de investigar por el alumno:** cómo gestiona Codex los permisos (`~/.codex`, reglas de aprobación) para dar a Adriana lo equivalente; qué es un *hook* de Claude Code.
 
 **Siguiente paso:** pedir permiso para subir la rama; después, probar `/subir` en una tarea real y decidir si se fusiona según `FUSION.md`.
+
+**Integración con `main`:** al subir la rama, `main` había avanzado (sesiones 22 a 25 del otro autor: Coin Rush, bombas, skins, estanques). Se hizo `git merge origin/main` en la rama; el único conflicto fue `DIARIO.md` y se conservaron las dos series de sesiones, renumerando esta como 26.
