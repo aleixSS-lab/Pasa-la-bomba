@@ -8,12 +8,12 @@ Registro de cómo se ha construido el juego con agentes de IA. Tiene dos partes:
 
 # Resumen para la presentación
 
-*Última actualización: sesión 32, 30-11-2026.*
+*Última actualización: sesión 36, 30-11-2026.*
 
 ## Estado actual
 
 - **Publicado:** https://pasa-la-bomba-0db0.onrender.com (Render, gratis). Se actualiza solo con cada fusión en `main`.
-- **Funciona:** salas con código, selector de mapa y modo, cinco estanques teletransportadores de varias formas y tamaños por mapa, skins personalizables, Coin Rush, cuatro tipos de bomba, gadgets, esprint y resultados detallados. Todo el trabajo de `game-modos-bombas-estadisticas` está integrado en `main` (`ae024f8`); Render ya sirve esa versión.
+- **Funciona:** salas con código, selector de mapa y modo, cinco estanques teletransportadores de varias formas y tamaños por mapa, ocho figuras geométricas con color personalizable, podio en directo para Coin Rush, cuatro tipos de bomba, gadgets, esprint y resultados detallados. Los mapas tienen fondos, suelo y elementos decorativos temáticos. Todo el trabajo de `game-modos-bombas-estadisticas` está integrado en `main` (`ae024f8`); Render ya sirve esa versión.
 - **Nuevo, en la rama `game-mejor-de-3` (sin fusionar):** el máster elige en la sala de espera partida única, al mejor de 3 o al mejor de 5, tanto antes de empezar como al volver a la sala tras jugar; vale para los dos modos.
 - **Nuevo, en la rama `game-bots` (sin fusionar):** el máster añade y quita bots en la sala de espera; juegan solos con las mismas reglas, en los dos modos y en series, y cuentan como jugadores (basta una persona y un bot para jugar).
 - **Para los agentes (sesión 27):** `npm run agente -- estado | probar | start | rama | subir | fusionar | diario`, atajos con palabras («ejecutar subir» = `/subir`) y, en Claude Code, comandos `/` y permisos preaprobados en `.claude/`; el «sí» del usuario sigue siendo obligatorio. Desde la ampliación 2 de la sesión 27, antes de subir una rama se comprueba que no choca con `main` (`FUSION.md`, sección 0). Desde la ampliación 3, todas las ramas salen de `main` actualizado.
@@ -63,6 +63,10 @@ Registro de cómo se ha construido el juego con agentes de IA. Tiene dos partes:
 | 30 | 30-11 | Revisión del README tras un conflicto | Sin restos de conflicto; corregidas cinco cosas desfasadas. Al ir a subir, `main` había avanzado y la rama chocaba en el diario: se rehízo encima |
 | 31 | 30-11 | Verificación de las fusiones | Se anotan las comprobaciones posteriores a fusionar las series y los bots en `main` (GitHub y Render). Numerada 29 en su rama; renumerada al resolver el conflicto |
 | 32 | 30-11 | Gadgets nuevos: hielo, escudo y reloj | Hielo (patinar con inercia, en los dos modos); escudo y reloj solo en Pasa la bomba; probados con pruebas nuevas y captura de los iconos |
+| 32 | 30-11 | Podio de Coin Rush, instrucciones por modo y miniskins | Rama `game-podios-miniskins`; podio dinámico, ocho atuendos y ambientación temática mejorada |
+| 33 | 30-11 | Fondos de bosque lluvioso y ruinas fantásticas | Ilustraciones SVG de referencia; el bosque fue el preferido por Adriana |
+| 34 | 30-11 | Fondo de bosque pixelado en todos los mapas | El mismo paisaje y césped de bosque queda en los tres mapas; se conservan sus obstáculos temáticos |
+| 35 | 30-11 | Volver a figuras geométricas y colores | Ocho figuras y selector de color restaurados para cada jugador |
 | 36 | 30-11 | Lista de pendientes `TODO.md` | Recoge lo pendiente de las sesiones 4, 5, 12, 14 y 28 y el ajuste nuevo de la descripción por modo; los agentes la marcan al terminar |
 
 ## 1. Herramientas de IA
@@ -1071,7 +1075,7 @@ La IA eligió y explicó las tecnologías, pero el alumno tiene que poder defend
 
 **Qué se corrigió durante la integración:** se conservó completa la sesión 21 de Aleix y se renumeraron las sesiones de Adriana como 22–24. El único conflicto estaba en este diario; el código no tuvo conflictos. La prueba de Coin Rush se hizo determinista para evitar empates por monedas generadas al azar.
 
-**Siguiente paso:** verificar el avance de `main` en GitHub, revisar la publicación de Render y pedir a Aleix que actualice su copia con `git pull`.
+**Siguiente paso:** Adriana puede revisar `game-podios-miniskins` en la página local; cuando lo apruebe, subir la rama para abrir el pull request.
 
 ---
 
@@ -1232,6 +1236,29 @@ La IA eligió y explicó las tecnologías, pero el alumno tiene que poder defend
 **Qué falló y cómo se arregló:** un `git stash` accidental durante la prueba escondió los cambios sin commit; se recuperaron con `git stash pop` sin perder nada.
 
 **Siguiente paso:** subir esta rama y fusionarla según `FUSION.md`.
+
+
+### Ampliación 4 de la sesión 27 — repaso de lo de hoy y llegada a producción
+
+**Qué se pidió:** «Verifica que todo lo de hoy esté bien y subido: comprueba todo lo que se ha subido hoy a GitHub, verifica algún conflicto, arréglalo y deja todo lo de hoy subido a producción para mañana».
+
+**Qué se hizo** (rama `fix-integracion-dia`, desde `main`):
+
+- Repaso de GitHub: de las 33 ramas, las que tenían trabajo de hoy sin fusionar eran `docs-ramas-desde-main`, `docs-readme-revision`, `docs-todo`, `docs-verificacion-fusiones`, `game-gadgets-nuevos` y `game-podios-miniskins`. Una simulación en un clon aparte, rama por rama, mostró dos choques: `docs-todo` y `game-podios-miniskins`, ambos en `DIARIO.md` y `CLAUDE.md`.
+- Mientras tanto, otra conversación fusionó `game-gadgets-nuevos` y `docs-ramas-desde-main` en `main` (pull requests 31 y 32). Se esperó a que acabara y se integró lo que quedaba encima del `main` nuevo: `docs-readme-revision`, `docs-todo` y `game-podios-miniskins`.
+- Conflictos resueltos **a mano y sin perder nada de nadie**: en `DIARIO.md`, las sesiones de las dos ramas y la tabla ordenada; en `CLAUDE.md`, los eventos de red con el efecto de los gadgets nuevos (lupa, imán, hielo, escudo) **y** con figura y color de los jugadores (podios), y la lista de iconos con hielo, escudo y reloj.
+- `npm test` pasa con todo junto; prueba en el navegador con dos jugadores sobre el resultado.
+
+**Decisiones y por qué:**
+
+- **Una sola rama de integración** en vez de ir arreglando cada rama: las demás ramas siguen intactas como foto de lo que se hizo, y los pull requests se cierran solos al llegar sus commits a `main`.
+- **Se esperó** a que la otra conversación terminara su fusión para no pisarla.
+- **Dos números de sesión repetidos** (hay dos «sesión 28» y dos «sesión 32», de conversaciones paralelas): no se renumeraron, para no tocar entradas ajenas; se apunta aquí.
+- La rama suelta `tmp-conf` (copia de una prueba mía) no se borra: las ramas no se borran.
+
+**Qué falló y cómo se arregló:** el portátil no ve las ramas nuevas de GitHub hasta que la tarea de Windows hace un `fetch`, así que al principio trabajaba con un `main` antiguo; se forzó un ciclo de la tarea con una petición de subida para ponerlo al día antes de integrar.
+
+**Siguiente paso:** fusionar `fix-integracion-dia` según `FUSION.md`, comprobar Render y avisar a Adriana de que haga `git pull`.
 
 ---
 
@@ -1445,6 +1472,114 @@ La IA eligió y explicó las tecnologías, pero el alumno tiene que poder defend
 
 **Pendiente de investigar por el alumno:** qué es la inercia en un juego (la velocidad cambia poco a poco hacia la deseada, en vez de saltar de golpe) y por qué `1 - exp(-k·dt)` da el mismo resultado a cualquier frecuencia de servidor.
 **Siguiente paso:** el alumno prueba los tres gadgets jugando con otra persona (sobre todo el hielo, que es lo más difícil de equilibrar) y ajusta `ICE_GRIP`, las cantidades y los tiempos; después se fusiona `docs-verificacion-fusiones` y esta rama según `FUSION.md`.
+
+---
+
+## Sesión 32 — 2026-11-30 — Podio de Coin Rush y miniskins
+
+*(En su rama se numeró 26; se renumeró a 32 al resolver el conflicto con `main`, donde las sesiones 26 a 31 ya existen.)*
+
+**Autor:** Adriana.
+**Herramienta:** Codex (OpenAI), agente GPT-6.
+
+**Qué se pidió:** que el marcador de Coin Rush cambie el orden en directo según las monedas, que los fondos de la sala y de la partida reflejen el mapa, reemplazar formas y colores por minipersonajes con atuendos, corregir las instrucciones incorrectas en Coin Rush y mejorar mucho la ambientación de los mapas.
+
+**Qué se hizo:**
+
+- El HUD ordena en cada actualización a los jugadores de Coin Rush por monedas, muestra su puesto y destaca a quien lidera; los empates comparten puesto.
+- La portada muestra instrucciones propias del modo Coin Rush o del modo bomba.
+- Se añadieron ocho miniskins con cabeza grande y detalles de explorador, vaquero, alienígena, falda roja, astronauta, pirata, dinosaurio y payaso; la sala de espera ofrece selector y vista previa. El servidor valida el identificador.
+- El fondo de las pantallas y el color ambiental de la partida siguen el mapa seleccionado. Se añadieron detalles temáticos al suelo, obstáculos y puntos de interés de bosque, desierto y ruinas.
+- Se actualizó `README.md` y `CLAUDE.md` para describir la personalización y el comportamiento nuevo.
+- Se creó la rama local `game-podios-miniskins` desde `origin/main`.
+
+**Comprobaciones:** `git diff --check` y `node --check` de los archivos JavaScript modificados no mostraron errores. No se ejecutó la suite de pruebas. El proyecto queda abierto en `http://localhost:3000/`.
+
+**Siguiente paso:** revisar visualmente las miniskins y los mapas, y decidir si subir la rama a GitHub.
+
+## Sesión 33 — 2026-11-30 — Fondos de bosque lluvioso y ruinas fantásticas
+
+*(En su rama se numeró 27; se renumeró a 33 al resolver el conflicto con `main`, donde las sesiones 26 a 31 ya existen.)*
+
+**Autor:** Adriana.
+**Herramienta:** Codex (OpenAI), agente GPT-6.
+
+**Qué se pidió:** adaptar los fondos del juego a las dos referencias enviadas: un paisaje verde y lluvioso de pixel art y un bosque fantástico oscuro con flora violeta y luminosa.
+
+**Qué se hizo:**
+
+- Se dibujaron dos fondos SVG propios para la portada y la sala de espera: el bosque tiene cielo nublado, lluvia, montañas, un árbol grande y vegetación; las ruinas tienen troncos oscuros, setas rosas y flora azul brillante. Se usan como referencias de ambiente sin incluir personajes de las imágenes.
+- Se ajustaron colores y detalles del suelo, árboles, rocas, fuente y estanques en el juego para que los temas de bosque y ruinas compartan esas paletas.
+- La vista local confirmó que al escoger bosque o ruinas cambia el fondo.
+
+**Comprobaciones:** `git diff --check` y `node --check public/js/game.js` terminaron sin errores. No se ejecutó la suite de pruebas ni una partida completa.
+
+**Siguiente paso:** revisar los fondos en el navegador y decidir si subir la rama.
+
+## Sesión 34 — 2026-11-30 — Fondo de bosque pixelado en todos los mapas
+
+*(En su rama se numeró 28; se renumeró a 34 al resolver el conflicto con `main`, donde las sesiones 26 a 31 ya existen.)*
+
+**Autor:** Adriana.
+**Herramienta:** Codex (OpenAI), agente GPT-6.
+
+**Qué se pidió:** usar en todos los mapas el fondo de bosque pixelado porque fue el que más gustó.
+
+**Qué se hizo:**
+
+- El fondo ilustrado de bosque lluvioso ahora se muestra al elegir cualquiera de los tres mapas, también en la sala de espera.
+- Los tres mapas usan césped pixelado en el tablero y el minimapa; sus obstáculos conservan los elementos de bosque, cactus y ruinas.
+- Se retiró el fondo violeta que ya no se usa.
+
+**Comprobaciones:** `git diff --check` y `node --check public/js/game.js` terminaron sin errores.
+
+**Siguiente paso:** revisar el mismo fondo cambiando entre los tres mapas y decidir si subir la rama.
+
+## Sesión 35 — 2026-11-30 — Volver a figuras geométricas y colores
+
+*(En su rama se numeró 29; se renumeró a 35 al resolver el conflicto con `main`, donde las sesiones 26 a 31 ya existen.)*
+
+**Autor:** Adriana.
+**Herramienta:** Codex (OpenAI), agente GPT-6.
+
+**Qué se pidió:** quitar las skins de personajes y volver a escoger figuras geométricas y colores.
+
+**Qué se hizo:**
+
+- Se restauraron ocho figuras (círculo, cuadrado, triángulo, rombo, estrella, hexágono, cruz y pentágono) y el selector de color libre en la sala de espera.
+- La figura y el color se comparten con la sala y se dibujan en el tablero, minimapa, lista de jugadores y podio.
+- Se eliminaron los atuendos del estado de los jugadores y del evento de personalización.
+- Se actualizaron `README.md` y `CLAUDE.md`.
+
+**Comprobaciones:** `npm test` terminó correctamente, con las pruebas de reglas y partida por red; `git diff --check` tampoco mostró errores.
+
+**Siguiente paso:** revisar el pull request que se abrirá al subir `game-podios-miniskins`.
+
+---
+
+### Ampliación de la sesión 30 — Conflictos de las ramas pendientes
+
+**Qué se pidió:** «Antes de nada, arregla los conflictos».
+
+**Qué se hizo:**
+
+- Simulación de todas las fusiones pendientes (contra `main` y entre ellas) con `git merge-tree`, sin tocar la carpeta del portátil, que estaba en uso por otra conversación.
+- **`docs-verificacion-fusiones`** (otra conversación de Claude): chocaba con `main` en el diario. Se le fusionó `main` (a través de `docs-readme-revision`) y su sesión pasó de 29 a 31.
+- **`game-podios-miniskins`** (Adriana): chocaba con `main` en `README.md`, `CLAUDE.md`, `public/js/i18n.js` y el diario. Se le fusionó `main` (a través de `docs-verificacion-fusiones`) conservando las dos partes: series, bots y mensajes nuevos de `main`, con la «figura geométrica» de Adriana. Sus sesiones 26 a 29 pasan a 32 a 35, con una nota en cada una.
+- Las tres ramas quedan **encadenadas** (`docs-readme-revision` → `docs-verificacion-fusiones` → `game-podios-miniskins`): fusionándolas en ese orden, ninguna choca. Resultado final: 0 conflictos contra `main` y entre todas las ramas pendientes, incluida `docs-norma-conflictos`.
+- `npm test` correcto en la rama de Adriana después de la fusión, y todos los archivos JavaScript compilan.
+
+**Decisiones y por qué:**
+
+- **No se tocó `docs-norma-conflictos`**, porque otra conversación estaba trabajando en ella. Para que no chocara con la de Adriana, en el resumen del diario solo se tomó la línea «Funciona» de Adriana y se dejó el resto como en `main`.
+- **Renumerar las sesiones** fue la única forma de que el diario no tuviera dos sesiones 26 a 29; el contenido de las entradas no cambia.
+
+**Qué falló y cómo se arregló:**
+
+- La primera resolución del diario de Adriana reescribía varias líneas del resumen y chocaba con `docs-norma-conflictos`. Se rehízo tocando solo la línea necesaria.
+- **Falta la prueba en el navegador de la rama de Adriana:** git combinó solo los cambios de `public/js/game.js` y `main.js` (los de Adriana y los de bots, lupa y minimapa), y `npm test` no prueba el dibujo. Es obligatoria antes de fusionarla (`FUSION.md`).
+
+**Siguiente paso:** subir `docs-verificacion-fusiones` y `game-podios-miniskins`; avisar a Adriana de que haga `git pull` antes de seguir con su rama.
 
 ---
 

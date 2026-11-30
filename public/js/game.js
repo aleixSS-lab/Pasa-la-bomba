@@ -3,7 +3,7 @@
 // No decide nada: solo muestra lo que manda el servidor y le envía las teclas pulsadas.
 
 const Game = (() => {
-  // Cada jugador tiene un color y además una forma distinta (no depender solo del color).
+  // Cada jugador conserva una silueta y un color propios.
   const COLORS = ['#ff6b6b', '#4dabf7', '#69db7c', '#f783ac', '#da77f2', '#ff922b', '#38d9a9', '#f1f3f5'];
   const SHAPES = ['circle', 'square', 'triangle', 'diamond', 'star', 'hexagon', 'cross', 'pentagon'];
   const SYMBOLS = ['●', '■', '▲', '◆', '★', '⬢', '✚', '⬟'];
@@ -11,9 +11,9 @@ const Game = (() => {
   // i = hielo, h = escudo (el esprint, s, no tiene icono).
   const EFFECTS = { t: 'trap', g: 'gum', b: 'boost', l: 'lens', m: 'magnet', i: 'ice', h: 'shield' };
   const THEMES = {
-    forest: { floor: '#82bd68', detail: '#a1cf75', shade: '#639d59', obstacle: '#286044' },
-    desert: { floor: '#e7ca83', detail: '#f0d999', shade: '#c7a965', obstacle: '#8c573a' },
-    ruins: { floor: '#8a9691', detail: '#a5aaa0', shade: '#737f7c', obstacle: '#484d5c' },
+    forest: { floor: '#75cf7a', detail: '#a4e584', shade: '#55ad6c', obstacle: '#207353' },
+    desert: { floor: '#75cf7a', detail: '#a4e584', shade: '#55ad6c', obstacle: '#8c573a' },
+    ruins: { floor: '#75cf7a', detail: '#a4e584', shade: '#55ad6c', obstacle: '#373552' },
   };
   const DARK = '#0d101a';
   const DANGER = '#ff6b6b';
@@ -260,7 +260,7 @@ const Game = (() => {
         ctx.stroke();
       }
       shapePath(ctx, p.shape, p.drawX, p.drawY, map.radius);
-      ctx.fillStyle = p.color || COLORS[p.index % 8];
+      ctx.fillStyle = p.color || COLORS[p.index % COLORS.length];
       ctx.fill();
       ctx.lineWidth = 4;
       ctx.strokeStyle = DARK;
@@ -349,26 +349,40 @@ const Game = (() => {
     const y1 = Math.min(Math.ceil(mapH / tile), Math.floor((camY + h) / tile) + 1);
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
       const n = noise(x, y, 3);
-      const px = x * tile + 5 + noise(x, y, 4) * (tile - 12);
-      const py = y * tile + 5 + noise(x, y, 5) * (tile - 12);
-      if (theme === 'forest') {
-        // Briznas pequeñas e irregulares: el suelo parece hierba, no un tablero cuadriculado.
-        c.fillStyle = n > 0.55 ? '#619f58' : '#aad279';
-        c.fillRect(px, py, 2, 5);
-        c.fillRect(px + 3, py + 2, 2, 3);
-        if (n > 0.91) { c.fillStyle = '#f3d886'; c.fillRect(px + 7, py + 1, 3, 3); }
+      const px = x * tile + 5 + noise(x, y, 4) * (tile - 14);
+      const py = y * tile + 5 + noise(x, y, 5) * (tile - 14);
+      if (theme === 'forest' || theme === 'desert' || theme === 'ruins') {
+        // Fondo de césped pixelado común a los tres mapas, con lluvia, flores y setas.
+        c.strokeStyle = n > 0.55 ? '#4e9256' : '#b5d97b'; c.lineWidth = 1.8; c.lineCap = 'round';
+        c.beginPath(); c.moveTo(px, py + 7); c.quadraticCurveTo(px + 2, py + 2, px + 4, py + 4); c.moveTo(px + 5, py + 8); c.quadraticCurveTo(px + 8, py + 1, px + 10, py + 5); c.stroke();
+        if (n > 0.82) {
+          c.fillStyle = n > 0.94 ? '#f4a9c2' : '#f6df87';
+          c.beginPath(); c.arc(px + 13, py + 10, 2.4, 0, Math.PI * 2); c.fill();
+          c.fillStyle = '#fff4c0'; c.beginPath(); c.arc(px + 13, py + 10, 0.9, 0, Math.PI * 2); c.fill();
+        }
+        if (n < 0.035) {
+          c.fillStyle = '#c88662'; c.beginPath(); c.ellipse(px + 17, py + 17, 3.5, 2.3, 0, Math.PI, Math.PI * 2); c.fill();
+          c.fillStyle = '#fff0d3'; c.fillRect(px + 15, py + 17, 4, 3);
+        }
+        if (noise(x, y, 23) > 0.68) {
+          c.strokeStyle = 'rgba(217, 250, 255, 0.55)'; c.lineWidth = 1.4;
+          c.beginPath(); c.moveTo(px + 8, py - 1); c.lineTo(px + 6, py + 5); c.moveTo(px + 19, py + 4); c.lineTo(px + 17, py + 10); c.stroke();
+        }
       } else if (theme === 'desert') {
-        // Marcas de viento y piedrecillas dispersas sobre arena continua.
-        c.fillStyle = n > 0.5 ? '#d4b875' : '#f3dda0';
-        c.fillRect(px, py, 9 + n * 9, 2);
-        c.fillRect(px + 3, py + 4, 5 + n * 5, 2);
-        if (n > 0.82) { c.fillStyle = '#a77b52'; c.fillRect(px + 16, py + 8, 4, 3); }
+        // Dunas finas, huellas, huesitos y flores del desierto sobre arena cálida.
+        c.strokeStyle = n > 0.5 ? '#d4b875' : '#f6dfa2'; c.lineWidth = 1.5; c.lineCap = 'round';
+        c.beginPath(); c.moveTo(px, py + 3); c.quadraticCurveTo(px + 7, py - 1, px + 15, py + 3); c.moveTo(px + 4, py + 8); c.quadraticCurveTo(px + 10, py + 5, px + 18, py + 8); c.stroke();
+        if (n > 0.88) {
+          c.fillStyle = n > 0.96 ? '#db7085' : '#a77b52';
+          if (n > 0.96) { c.beginPath(); c.arc(px + 16, py + 16, 2.2, 0, Math.PI * 2); c.fill(); c.fillStyle = '#f4d782'; c.beginPath(); c.arc(px + 16, py + 16, 0.8, 0, Math.PI * 2); c.fill(); }
+          else { c.lineWidth = 2; c.beginPath(); c.moveTo(px + 11, py + 16); c.lineTo(px + 18, py + 16); c.moveTo(px + 11, py + 14); c.lineTo(px + 11, py + 18); c.moveTo(px + 18, py + 14); c.lineTo(px + 18, py + 18); c.stroke(); }
+        }
       } else {
-        // Grietas finas y manchas de piedra gastada, sin cuadrícula repetitiva.
-        c.strokeStyle = n > 0.5 ? '#727f7c' : '#b2b3a7';
-        c.lineWidth = 1.5;
-        c.beginPath(); c.moveTo(px, py); c.lineTo(px + 5, py + 2); c.lineTo(px + 8, py + 7); c.stroke();
-        if (n > 0.72) { c.fillStyle = '#737b78'; c.fillRect(px + 12, py + 9, 4, 2); }
+        // Baldosas rotas, pequeñas runas y brotes entre las ruinas antiguas.
+        c.strokeStyle = n > 0.5 ? '#727f7c' : '#c0b8a4'; c.lineWidth = 1.4;
+        c.beginPath(); c.moveTo(px, py + 1); c.lineTo(px + 5, py + 4); c.lineTo(px + 3, py + 8); c.moveTo(px + 10, py + 2); c.lineTo(px + 14, py + 5); c.stroke();
+        if (n > 0.85) { c.fillStyle = '#6f9b69'; c.beginPath(); c.ellipse(px + 17, py + 15, 3.5, 1.8, -0.6, 0, Math.PI * 2); c.fill(); c.beginPath(); c.ellipse(px + 19, py + 12, 2.8, 1.6, 0.5, 0, Math.PI * 2); c.fill(); }
+        if (n < 0.08) { c.fillStyle = '#d9bf79'; c.beginPath(); c.arc(px + 16, py + 16, 1.6, 0, Math.PI * 2); c.fill(); }
       }
     }
   }
@@ -377,62 +391,58 @@ const Game = (() => {
     const n = noise(gx, gy, 8);
     c.save();
     if (theme === 'forest') {
-      // Árbol visto desde arriba: sombra, tronco corto y copa redondeada a píxeles.
-      c.fillStyle = 'rgba(31, 68, 48, 0.28)';
-      c.beginPath(); c.ellipse(x + size / 2 + 3, y + size / 2 + 5, 16, 11, 0, 0, Math.PI * 2); c.fill();
-      c.fillStyle = '#79543b'; c.fillRect(x + 16, y + 22, 9, 12);
-      const pattern = ['0011100', '0111110', '1111111', '1111111', '1111111', '0111110', '0011100'];
-      const greens = n > 0.66 ? ['#174b3b', '#236044', '#32734b', '#4b8953'] : ['#1d573f', '#286b46', '#3b804d', '#579653'];
-      pattern.forEach((row, ry) => [...row].forEach((cell, rx) => {
-        if (cell !== '1') return;
-        const colorIndex = noise(gx * 7 + rx, gy * 7 + ry, 2) > 0.72 ? 3 : (noise(gx * 7 + rx, gy * 7 + ry, 1) > 0.48 ? 2 : 1);
-        c.fillStyle = greens[colorIndex];
-        c.fillRect(x + 2 + rx * 5, y + 2 + ry * 5, 5, 5);
-      }));
-      c.fillStyle = '#b1d76b';
-      c.fillRect(x + (n > 0.5 ? 12 : 22), y + 9, 5, 4);
-      c.fillRect(x + (n > 0.5 ? 22 : 10), y + 24, 4, 4);
-    } else if (theme === 'desert' && n > 0.35) {
-      // Cactus pixelado: silueta fácil de reconocer sobre la arena.
-      c.fillStyle = 'rgba(85, 62, 38, 0.25)';
-      c.beginPath(); c.ellipse(x + 22, y + 33, 13, 5, 0, 0, Math.PI * 2); c.fill();
-      c.fillStyle = '#24674d'; c.fillRect(x + 16, y + 8, 9, 25);
-      c.fillStyle = '#39835b'; c.fillRect(x + 18, y + 8, 5, 23);
-      c.fillRect(x + 9, y + 15, 7, 5); c.fillRect(x + 9, y + 12, 5, 7);
-      c.fillRect(x + 25, y + 20, 7, 5); c.fillRect(x + 27, y + 16, 5, 8);
-      c.fillStyle = '#a9c975'; c.fillRect(x + 19, y + 10, 2, 14);
-    } else if (theme === 'desert') {
-      // Rocas redondeadas en vez de muros rectangulares.
-      const rows = ['0011100', '0111110', '1111111', '1111111', '0111110'];
-      const rockColors = n > 0.5 ? ['#875136', '#ad7046', '#c08a58'] : ['#9a5b3d', '#bd7a4d', '#d19a61'];
-      c.fillStyle = 'rgba(99, 68, 42, 0.23)';
-      c.beginPath(); c.ellipse(x + 21, y + 32, 17, 5, 0, 0, Math.PI * 2); c.fill();
-      rows.forEach((row, ry) => [...row].forEach((cell, rx) => {
-        if (cell !== '1') return;
-        c.fillStyle = rockColors[(rx + ry + Math.floor(n * 3)) % rockColors.length];
-        c.fillRect(x + 2 + rx * 5, y + 8 + ry * 5, 5, 5);
-      }));
-      c.fillStyle = '#e1b77d'; c.fillRect(x + 12, y + 12, 7, 3);
-    } else {
-      // Restos de columnas y sillares rotos, con grietas oscuras.
-      c.fillStyle = 'rgba(42, 45, 54, 0.3)';
-      c.beginPath(); c.ellipse(x + 23, y + 33, 17, 5, 0, 0, Math.PI * 2); c.fill();
-      if (n > 0.65) {
-        c.fillStyle = '#57596a'; c.fillRect(x + 9, y + 5, 22, 29);
-        c.fillStyle = '#aaa7a0'; c.fillRect(x + 7, y + 5, 25, 7);
-        c.fillStyle = '#77798a'; c.fillRect(x + 12, y + 14, 16, 16);
-        c.fillStyle = '#4e5061'; c.fillRect(x + 9, y + 30, 22, 5);
-        c.fillStyle = '#c2bba9'; c.fillRect(x + 12, y + 7, 5, 3);
-        c.strokeStyle = '#383c49'; c.lineWidth = 2;
-        c.beginPath(); c.moveTo(x + 23, y + 12); c.lineTo(x + 19, y + 19); c.lineTo(x + 23, y + 23); c.stroke();
-      } else {
-        c.fillStyle = '#6a6c7b'; c.fillRect(x + 6, y + 14, 28, 15);
-        c.fillStyle = '#99999b'; c.fillRect(x + 8, y + 11, 13, 8);
-        c.fillStyle = '#4c505e'; c.fillRect(x + 22, y + 21, 11, 10);
-        c.fillStyle = '#b0aa9b'; c.fillRect(x + 12, y + 13, 7, 3);
-        c.strokeStyle = '#414550'; c.lineWidth = 2;
-        c.beginPath(); c.moveTo(x + 18, y + 15); c.lineTo(x + 22, y + 20); c.lineTo(x + 18, y + 27); c.stroke();
+      // Copa redonda y frondosa con hojas en varios tonos: los grupos contiguos se funden visualmente.
+      const cx = x + size / 2 + (n - 0.5) * 4;
+      const cy = y + size / 2 + 1;
+      c.fillStyle = 'rgba(29, 69, 47, 0.3)'; c.beginPath(); c.ellipse(cx + 3, cy + 8, 19, 12, 0, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#775238'; c.beginPath(); c.ellipse(cx + 1, cy + 8, 5, 7, 0, 0, Math.PI * 2); c.fill();
+      const dark = n > 0.5 ? '#176344' : '#15563f';
+      c.fillStyle = dark; c.beginPath(); c.ellipse(cx, cy, 19, 17, 0, 0, Math.PI * 2); c.fill();
+      const gradient = c.createRadialGradient(cx - 7, cy - 9, 2, cx, cy, 22);
+      gradient.addColorStop(0, n > 0.5 ? '#a7ee62' : '#72dc61');
+      gradient.addColorStop(0.48, n > 0.5 ? '#36ae58' : '#25954c');
+      gradient.addColorStop(1, dark);
+      c.fillStyle = gradient; c.beginPath(); c.ellipse(cx, cy - 2, 16.5, 15, 0, 0, Math.PI * 2); c.fill();
+      for (const [dx, dy, r] of [[-9, -4, 5], [0, -9, 5.8], [9, -4, 4.8], [-5, 5, 5.3], [5, 5, 5]]) {
+        c.fillStyle = noise(gx + dx, gy + dy, 14) > 0.5 ? '#4e9850' : '#6eae58';
+        c.beginPath(); c.ellipse(cx + dx, cy + dy, r, r * 0.75, dx * 0.04, 0, Math.PI * 2); c.fill();
+        c.fillStyle = 'rgba(208, 236, 133, 0.62)'; c.beginPath(); c.ellipse(cx + dx - 1.4, cy + dy - 1.8, 1.8, 1, -0.4, 0, Math.PI * 2); c.fill();
       }
+    } else if (theme === 'desert' && n > 0.18) {
+      // Cactus de varias ramas con maceta de arena, espinas suaves y flor coral.
+      const cx = x + 20 + (n - 0.5) * 4;
+      c.fillStyle = 'rgba(96, 65, 39, 0.26)'; c.beginPath(); c.ellipse(cx + 3, y + 34, 15, 5, 0, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#247051'; c.beginPath(); c.ellipse(cx, y + 20, 11, 13, 0, 0, Math.PI * 2); c.fill();
+      c.fillStyle = n > 0.58 ? '#63a964' : '#4e9b62'; c.beginPath(); c.ellipse(cx - 2, y + 18, 7, 11, -0.1, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#39815a'; roundedRect(c, cx - 14, y + 17, 8, 4, 2); c.fill(); roundedRect(c, cx - 14, y + 9, 4, 12, 2); c.fill();
+      roundedRect(c, cx + 7, y + 22, 8, 4, 2); c.fill(); roundedRect(c, cx + 11, y + 14, 4, 12, 2); c.fill();
+      c.strokeStyle = '#c7e09a'; c.lineWidth = 1;
+      for (let i = 0; i < 4; i++) { const py = y + 13 + i * 5; c.beginPath(); c.moveTo(cx - 7, py); c.lineTo(cx - 9, py - 1); c.moveTo(cx + 6, py + 1); c.lineTo(cx + 8, py); c.stroke(); }
+      if (n > 0.7) { c.fillStyle = '#f28a9c'; c.beginPath(); c.arc(cx, y + 6, 3.2, 0, Math.PI * 2); c.fill(); c.fillStyle = '#ffe08a'; c.beginPath(); c.arc(cx, y + 6, 1.1, 0, Math.PI * 2); c.fill(); }
+    } else if (theme === 'desert') {
+      // Afloramiento de roca erosionado, cálido y redondeado.
+      c.fillStyle = 'rgba(105, 73, 48, 0.24)'; c.beginPath(); c.ellipse(x + 22, y + 33, 18, 5, 0, 0, Math.PI * 2); c.fill();
+      c.fillStyle = n > 0.5 ? '#8d573f' : '#a66749';
+      c.beginPath(); c.moveTo(x + 4, y + 25); c.quadraticCurveTo(x + 7, y + 15, x + 13, y + 14); c.quadraticCurveTo(x + 18, y + 4, x + 26, y + 11); c.quadraticCurveTo(x + 36, y + 13, x + 37, y + 25); c.quadraticCurveTo(x + 30, y + 34, x + 19, y + 31); c.quadraticCurveTo(x + 8, y + 35, x + 4, y + 25); c.fill();
+      c.fillStyle = '#d9a46c'; c.beginPath(); c.ellipse(x + 19, y + 17, 8, 4, -0.35, Math.PI, Math.PI * 2); c.fill();
+      c.fillStyle = '#f0cb83'; c.beginPath(); c.ellipse(x + 29, y + 24, 3, 1.7, 0.2, 0, Math.PI * 2); c.fill();
+    } else {
+      // Columna antigua o montículo de sillares con cantos redondos, musgo y un mosaico.
+      c.fillStyle = 'rgba(31, 24, 58, 0.34)'; c.beginPath(); c.ellipse(x + 23, y + 34, 18, 5, 0, 0, Math.PI * 2); c.fill();
+      if (n > 0.52) {
+        c.fillStyle = '#393654'; c.beginPath(); c.ellipse(x + 20, y + 21, 12, 15, 0, 0, Math.PI * 2); c.fill();
+        c.fillStyle = '#66618f'; c.beginPath(); c.ellipse(x + 19, y + 17, 11, 11, 0, 0, Math.PI * 2); c.fill();
+        c.fillStyle = '#aaa0ca'; c.beginPath(); c.ellipse(x + 20, y + 10, 14, 5, 0, 0, Math.PI * 2); c.fill();
+        c.fillStyle = '#e0d6fa'; c.beginPath(); c.ellipse(x + 15, y + 8, 4, 2, -0.4, 0, Math.PI * 2); c.fill();
+        c.strokeStyle = '#48456e'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(x + 23, y + 13); c.lineTo(x + 18, y + 20); c.lineTo(x + 22, y + 24); c.stroke();
+      } else {
+        for (const [dx, dy, rx, ry, color] of [[8, 19, 9, 7, '#736d9f'], [21, 15, 11, 8, '#9990bb'], [28, 24, 8, 7, '#555477'], [15, 28, 10, 5, '#64628c']]) {
+          c.fillStyle = color; c.beginPath(); c.ellipse(x + dx, y + dy, rx, ry, (dx - dy) * 0.03, 0, Math.PI * 2); c.fill();
+        }
+        c.fillStyle = '#d4c8ed'; c.beginPath(); c.ellipse(x + 13, y + 16, 4, 2, -0.3, 0, Math.PI * 2); c.fill();
+      }
+      c.fillStyle = '#55c5b5'; c.beginPath(); c.ellipse(x + (n > 0.5 ? 10 : 30), y + 28, 5, 2.5, -0.5, 0, Math.PI * 2); c.fill();
+      if (n > 0.82) { c.fillStyle = '#e778df'; c.beginPath(); c.arc(x + 31, y + 13, 3.5, 0, Math.PI * 2); c.fill(); c.fillStyle = '#f8c6ff'; c.beginPath(); c.arc(x + 31, y + 13, 1.2, 0, Math.PI * 2); c.fill(); }
     }
     c.restore();
   }
@@ -453,6 +463,16 @@ const Game = (() => {
         c.fillStyle = '#f783ac'; c.fillRect(x + dx - 2, y + dy - 5, 4, 4);
         c.fillStyle = '#ffd43b'; c.fillRect(x + dx - 1, y + dy - 4, 2, 2);
       }
+      for (const [dx, dy, r] of [[-84, -16, 7], [-72, 52, 5], [78, 28, 8], [56, -58, 5]]) {
+        c.fillStyle = 'rgba(41, 68, 46, 0.22)'; c.beginPath(); c.ellipse(x + dx + 2, y + dy + 3, r + 2, r * 0.7, 0, 0, Math.PI * 2); c.fill();
+        c.fillStyle = '#b5b6a1'; c.beginPath(); c.ellipse(x + dx, y + dy, r, r * 0.65, -0.2, 0, Math.PI * 2); c.fill();
+        c.fillStyle = '#e0d8b4'; c.beginPath(); c.ellipse(x + dx - 2, y + dy - 1, r * 0.38, r * 0.2, -0.2, 0, Math.PI * 2); c.fill();
+      }
+      for (const [dx, dy] of [[-100, 28], [94, -22], [-47, 65]]) {
+        c.fillStyle = '#416e48'; c.beginPath(); c.ellipse(x + dx, y + dy, 8, 4, -0.4, 0, Math.PI * 2); c.fill();
+        c.fillStyle = '#e4ab67'; c.beginPath(); c.arc(x + dx + 2, y + dy - 3, 3, Math.PI, Math.PI * 2); c.fill();
+        c.fillStyle = '#f7ead0'; c.fillRect(x + dx + 1, y + dy - 3, 2, 4);
+      }
     } else if (theme === 'desert') {
       // Oasis azul verdosa, con una orilla dorada y dos palmeras.
       c.fillStyle = 'rgba(93, 68, 39, 0.2)'; c.beginPath(); c.ellipse(x, y + 14, 82, 49, 0, 0, Math.PI * 2); c.fill();
@@ -470,17 +490,43 @@ const Game = (() => {
           c.stroke();
         }
       }
+      // Una pequeña tienda de campaña y cestas de dátiles hacen que el oasis parezca habitado.
+      c.fillStyle = 'rgba(91, 63, 39, 0.24)'; c.beginPath(); c.ellipse(x - 102, y + 48, 19, 6, 0, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#a95449'; c.beginPath(); c.moveTo(x - 120, y + 47); c.lineTo(x - 102, y + 23); c.lineTo(x - 84, y + 47); c.closePath(); c.fill();
+      c.fillStyle = '#e5bd78'; c.beginPath(); c.moveTo(x - 102, y + 47); c.lineTo(x - 102, y + 25); c.lineTo(x - 88, y + 47); c.closePath(); c.fill();
+      c.strokeStyle = '#69482f'; c.lineWidth = 2; c.beginPath(); c.moveTo(x - 122, y + 48); c.lineTo(x - 102, y + 23); c.lineTo(x - 82, y + 48); c.stroke();
+      c.fillStyle = '#704832'; c.beginPath(); c.ellipse(x + 99, y + 42, 8, 6, 0, 0, Math.PI * 2); c.fill();
+      for (let i = 0; i < 4; i++) { c.fillStyle = i % 2 ? '#e3a743' : '#c77e35'; c.beginPath(); c.arc(x + 94 + i * 4, y + 37 - (i % 2) * 3, 3, 0, Math.PI * 2); c.fill(); }
     } else {
       // Fuente antigua con borde de piedra, agua y un pedestal central agrietado.
       c.fillStyle = 'rgba(48, 51, 61, 0.25)'; c.beginPath(); c.ellipse(x, y + 9, 79, 57, 0, 0, Math.PI * 2); c.fill();
-      c.fillStyle = '#777a83'; c.beginPath(); c.ellipse(x, y, 76, 54, 0, 0, Math.PI * 2); c.fill();
-      c.fillStyle = '#b1aa98'; c.beginPath(); c.ellipse(x, y - 4, 68, 47, 0, 0, Math.PI * 2); c.fill();
-      c.fillStyle = '#438f91'; c.beginPath(); c.ellipse(x, y - 5, 57, 37, 0, 0, Math.PI * 2); c.fill();
-      c.strokeStyle = '#d0c5ad'; c.lineWidth = 3; c.beginPath(); c.ellipse(x, y - 5, 60, 40, 0, 0, Math.PI * 2); c.stroke();
+      c.fillStyle = '#494568'; c.beginPath(); c.ellipse(x, y, 76, 54, 0, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#8982ad'; c.beginPath(); c.ellipse(x, y - 4, 68, 47, 0, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#49a9c2'; c.beginPath(); c.ellipse(x, y - 5, 57, 37, 0, 0, Math.PI * 2); c.fill();
+      c.strokeStyle = '#d3b8f1'; c.lineWidth = 3; c.beginPath(); c.ellipse(x, y - 5, 60, 40, 0, 0, Math.PI * 2); c.stroke();
       c.fillStyle = '#696d7a'; c.fillRect(x - 11, y - 18, 22, 30);
       c.fillStyle = '#aaa797'; c.fillRect(x - 16, y - 22, 32, 7);
       c.fillStyle = '#d3c8b2'; c.fillRect(x - 7, y - 19, 5, 18);
-      c.fillStyle = '#8bd0bd'; c.fillRect(x - 38, y + 2, 18, 3); c.fillRect(x + 21, y - 13, 22, 3);
+      c.fillStyle = '#a0f2ee'; c.fillRect(x - 38, y + 2, 18, 3); c.fillRect(x + 21, y - 13, 22, 3);
+      // Columnas caídas, mosaicos rotos y un par de antorchas distinguen el patio antiguo.
+      for (const [dx, dy, rot] of [[-94, -38, -0.35], [91, 43, 0.6], [73, -64, -0.2]]) {
+        c.save(); c.translate(x + dx, y + dy); c.rotate(rot);
+        c.fillStyle = 'rgba(38, 41, 50, 0.24)'; c.beginPath(); c.ellipse(3, 5, 20, 8, 0, 0, Math.PI * 2); c.fill();
+        c.fillStyle = '#56517e'; c.beginPath(); c.ellipse(0, 0, 18, 7, 0, 0, Math.PI * 2); c.fill();
+        c.fillStyle = '#a79aca'; c.beginPath(); c.ellipse(-2, -1, 11, 4, 0, 0, Math.PI * 2); c.fill();
+        c.strokeStyle = '#d9cafa'; c.lineWidth = 1; c.beginPath(); c.moveTo(-8, -2); c.lineTo(2, 1); c.stroke();
+        c.restore();
+      }
+      for (const [dx, dy] of [[-83, 55], [88, -24], [-67, -68], [62, 67]]) {
+        c.fillStyle = '#ad9d78'; c.beginPath(); c.arc(x + dx, y + dy, 3, 0, Math.PI * 2); c.fill();
+        c.fillStyle = '#6e9a69'; c.beginPath(); c.ellipse(x + dx + 5, y + dy + 2, 5, 2, -0.4, 0, Math.PI * 2); c.fill();
+      }
+      for (const dx of [-112, 112]) {
+        c.fillStyle = 'rgba(41, 34, 30, 0.25)'; c.beginPath(); c.ellipse(x + dx, y + 16, 8, 4, 0, 0, Math.PI * 2); c.fill();
+        c.fillStyle = '#66636b'; c.fillRect(x + dx - 5, y + 5, 10, 13);
+        c.fillStyle = '#b2a58d'; c.beginPath(); c.ellipse(x + dx, y + 5, 8, 3, 0, 0, Math.PI * 2); c.fill();
+        c.fillStyle = '#e6ad55'; c.beginPath(); c.arc(x + dx, y + 1, 3, 0, Math.PI * 2); c.fill();
+      }
     }
     c.restore();
   }
@@ -517,8 +563,8 @@ const Game = (() => {
   }
 
   function drawPonds(c, ponds, theme) {
-    const bank = theme === 'desert' ? '#bd9759' : (theme === 'ruins' ? '#737f7c' : '#639d59');
-    const water = theme === 'desert' ? '#43a99d' : '#4ba7a0';
+    const bank = theme === 'desert' ? '#bd9759' : (theme === 'ruins' ? '#655d8b' : '#55ad6c');
+    const water = theme === 'desert' ? '#43a99d' : (theme === 'ruins' ? '#55c7dd' : '#4bbfc2');
     for (const pond of ponds) {
       if (pond.landmark) continue;
       c.save();
@@ -894,7 +940,17 @@ const Game = (() => {
     return iconCache[key];
   }
 
-  // Forma de cada jugador según su índice.
+  function roundedRect(c, x, y, w, h, r) {
+    c.beginPath();
+    c.moveTo(x + r, y);
+    c.arcTo(x + w, y, x + w, y + h, r);
+    c.arcTo(x + w, y + h, x, y + h, r);
+    c.arcTo(x, y + h, x, y, r);
+    c.arcTo(x, y, x + w, y, r);
+    c.closePath();
+  }
+
+  // Forma elegida por cada jugador: círculo, cuadrado, triángulo, rombo, estrella y más.
   function shapePath(c, shape, x, y, r) {
     const poly = (n, rot, rr) => {
       for (let i = 0; i < n; i++) {
@@ -906,11 +962,11 @@ const Game = (() => {
     c.beginPath();
     const index = SHAPES.indexOf(shape);
     switch (index < 0 ? 0 : index) {
-      case 0: c.arc(x, y, r, 0, Math.PI * 2); break;              // círculo
-      case 1: poly(4, Math.PI / 4, r * 1.3); break;               // cuadrado
-      case 2: poly(3, -Math.PI / 2, r * 1.35); break;             // triángulo
-      case 3: poly(4, 0, r * 1.3); break;                         // rombo
-      case 4:                                                     // estrella
+      case 0: c.arc(x, y, r, 0, Math.PI * 2); break;
+      case 1: poly(4, Math.PI / 4, r * 1.3); break;
+      case 2: poly(3, -Math.PI / 2, r * 1.35); break;
+      case 3: poly(4, 0, r * 1.3); break;
+      case 4:
         for (let i = 0; i < 10; i++) {
           const a = -Math.PI / 2 + (i * Math.PI) / 5;
           const rr = i % 2 ? r * 0.6 : r * 1.4;
@@ -918,8 +974,8 @@ const Game = (() => {
         }
         c.closePath();
         break;
-      case 5: poly(6, 0, r * 1.15); break;                        // hexágono
-      case 6: {                                                   // cruz
+      case 5: poly(6, 0, r * 1.15); break;
+      case 6: {
         const a = r * 0.45;
         const b = r * 1.2;
         [[-a, -b], [a, -b], [a, -a], [b, -a], [b, a], [a, a], [a, b], [-a, b], [-a, a], [-b, a], [-b, -a], [-a, -a]]
@@ -927,7 +983,7 @@ const Game = (() => {
         c.closePath();
         break;
       }
-      default: poly(5, -Math.PI / 2, r * 1.25);                   // pentágono
+      default: poly(5, -Math.PI / 2, r * 1.25);
     }
   }
 
@@ -941,7 +997,7 @@ const Game = (() => {
     off.height = map.rows * MINI;
     const c = off.getContext('2d');
     const colors = THEMES[map.theme] || THEMES.forest;
-    c.fillStyle = 'rgba(13, 16, 26, 0.85)';
+    c.fillStyle = colors.floor;
     c.fillRect(0, 0, off.width, off.height);
     c.fillStyle = colors.obstacle;
     map.walls.forEach((row, y) => {
@@ -985,16 +1041,12 @@ const Game = (() => {
       const size = p.id === myId ? 7 : 5;
       const px = ox + p.drawX * s;
       const py = oy + p.drawY * s;
-      ctx.fillStyle = p.color || COLORS[p.index % 8];
-      ctx.fillRect(px - size / 2, py - size / 2, size, size);
+      shapePath(ctx, p.shape, px, py, size / 2);
+      ctx.fillStyle = p.color || COLORS[p.index % COLORS.length];
+      ctx.fill();
       ctx.strokeStyle = '#f1f3f5';
       ctx.lineWidth = 1;
-      ctx.strokeRect(px - size / 2, py - size / 2, size, size);
-      if (p.id === myId) {
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 1;
-        ctx.strokeRect(px - size / 2, py - size / 2, size, size);
-      }
+      ctx.stroke();
       if (p.id === holderId) {  // la bomba se marca con un anillo
         ctx.strokeStyle = DANGER;
         ctx.lineWidth = 2;
