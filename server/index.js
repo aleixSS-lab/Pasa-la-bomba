@@ -233,6 +233,7 @@ function startGame(room) {
     series: room.series,
     round: room.round,
     modeSeconds: CONFIG.COIN_RUSH_SECONDS,
+    magnetRadius: CONFIG.MAGNET_RADIUS * game.TILE, // para dibujar el alcance del imán
     coins: [...room.game.coins.values()],
     landmark: room.game.landmark,
     ponds: room.game.ponds,

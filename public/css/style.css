@@ -306,6 +306,13 @@ body.playing main { padding: 0; display: block; height: 100%; }
   font-size: 0.9rem;
 }
 
+/* Si un jugador pasa por debajo de un panel, el panel se aclara para no taparlo */
+#screen-game .banner, #screen-game .hud, #screen-game .toast, #screen-game .sprint, #screen-game .hint { transition: opacity 0.2s; }
+#screen-game .see-through { opacity: 0.3; }
+@media (prefers-reduced-motion: reduce) {
+  #screen-game .banner, #screen-game .hud, #screen-game .toast, #screen-game .sprint, #screen-game .hint { transition: none; }
+}
+
 /* Texto solo para lectores de pantalla */
 .sr-only {
   position: absolute;
