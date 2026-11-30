@@ -135,11 +135,12 @@ function addGadget(game, type, pos) {
 }
 
 // Gadgets de la partida: los tres de siempre en los dos modos y, según el modo, su objeto propio
-// (la lupa en Pasa la bomba).
+// (la lupa en Pasa la bomba y el imán en Coin Rush).
 function gadgetList(mode) {
   const list = [];
   for (let i = 0; i < CONFIG.GADGETS_PER_TYPE; i++) list.push(...GADGET_TYPES);
   if (mode === 'bomb') for (let i = 0; i < CONFIG.LENS_GADGETS; i++) list.push('lens');
+  if (mode === 'coinRush') for (let i = 0; i < CONFIG.MAGNET_GADGETS; i++) list.push('magnet');
   return list;
 }
 
@@ -202,7 +203,7 @@ function createGame(playerList, theme = 'forest', mode = 'bomb') {
       color: /^#[0-9a-fA-F]{6}$/.test(info.color || '') ? info.color.toLowerCase() : SKIN_COLORS[info.index % SKIN_COLORS.length],
       x: best.x, y: best.y,
       alive: true, outOrder: 0, inPond: false, teleportReadyAt: 0, // eliminación y salto de estanque
-      frozenUntil: 0, slowUntil: 0, boostUntil: 0, immuneUntil: 0, lensUntil: 0,
+      frozenUntil: 0, slowUntil: 0, boostUntil: 0, immuneUntil: 0, lensUntil: 0, magnetUntil: 0,
       sprintUntil: 0, sprintReadyAt: 0,   // esprint: hasta cuándo dura y desde cuándo se puede repetir
       coins: 0,
       wins: Number.isInteger(info.wins) ? info.wins : 0,
@@ -329,6 +330,7 @@ function useGadgets(game, p, events) {
     if (g.type === 'gum') p.slowUntil = game.time + CONFIG.GUM_SECONDS;
     if (g.type === 'boost') p.boostUntil = game.time + CONFIG.BOOST_SECONDS;
     if (g.type === 'lens') p.lensUntil = game.time + CONFIG.LENS_SECONDS;
+    if (g.type === 'magnet') p.magnetUntil = game.time + CONFIG.MAGNET_SECONDS;
     if (g.type === 'boost') p.stats.boosts++;
     if (g.type === 'trap') p.stats.traps++;
     events.push({ type: 'gadget', kind: g.type, by: p.id, removed: g.id, added: respawnGadget(game, g.type) });
@@ -400,14 +402,17 @@ function updateCoins(game, events) {
   game.pendingCoins = pending;
 
   for (const p of alivePlayers(game)) {
+    // Con el imán se recogen todas las monedas a MAGNET_RADIUS casillas; sin él, una al tocarla.
+    const magnet = game.time < p.magnetUntil;
+    const reach = magnet ? CONFIG.MAGNET_RADIUS * TILE : RADIUS + 10;
     for (const coin of game.coins.values()) {
-      if (Math.hypot(coin.x - p.x, coin.y - p.y) > RADIUS + 10) continue;
+      if (Math.hypot(coin.x - p.x, coin.y - p.y) > reach) continue;
       game.coins.delete(coin.id);
       p.coins++;
       p.stats.coins++;
       game.pendingCoins.push({ id: coin.id, at: game.time + CONFIG.COIN_RESPAWN_SECONDS });
-      events.push({ type: 'coin', by: p.id, id: coin.id, x: coin.x, y: coin.y });
-      break;
+      events.push({ type: 'coin', by: p.id, id: coin.id, x: coin.x, y: coin.y, magnet });
+      if (!magnet) break;
     }
   }
 }
@@ -494,10 +499,10 @@ function findWinner(game) {
 }
 
 // Efectos activos de un jugador, para que el cliente los dibuje: t = trampa, g = chicle, b = acelerador, s = esprint,
-// l = lupa.
+// l = lupa, m = imán.
 function effectsOf(game, p) {
   return (game.time < p.frozenUntil ? 't' : '') + (game.time < p.slowUntil ? 'g' : '') + (game.time < p.boostUntil ? 'b' : '')
-    + (game.time < p.sprintUntil ? 's' : '') + (game.time < p.lensUntil ? 'l' : '');
+    + (game.time < p.sprintUntil ? 's' : '') + (game.time < p.lensUntil ? 'l' : '') + (game.time < p.magnetUntil ? 'm' : '');
 }
 
 // Segundos que faltan para poder volver a esprintar (0 = listo).

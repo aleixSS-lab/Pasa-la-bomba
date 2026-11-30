@@ -230,6 +230,36 @@ function testRules() {
   assert.deepStrictEqual(r.winnerIds, ['A']);
   CONFIG.COIN_RUSH_SECONDS = duration;
   ok('Coin Rush: monedas iniciales, recogida, puntuación y victoria por tiempo');
+
+  // Imán: solo en Coin Rush; durante MAGNET_SECONDS recoge todas las monedas a MAGNET_RADIUS casillas.
+  assert.strictEqual(types('coinRush').filter((x) => x === 'magnet').length, CONFIG.MAGNET_GADGETS);
+  assert.strictEqual(types('bomb').filter((x) => x === 'magnet').length, 0);
+  g = game.createGame([{ id: 'A', name: 'A', index: 0 }, { id: 'B', name: 'B', index: 1 }], 'forest', 'coinRush');
+  g.walls = g.walls.map((row, y) => row.map((_, x) => x === 0 || y === 0 || x === game.COLS - 1 || y === game.ROWS - 1));
+  g.gadgets.clear();
+  g.coins.clear();
+  const holder = g.players.get('A');
+  Object.assign(holder, { x: 400, y: 400 });
+  Object.assign(g.players.get('B'), { x: 1200, y: 1000 });
+  g.gadgets.set(999, { id: 999, type: 'magnet', x: holder.x, y: holder.y });
+  game.step(g, 0.05);
+  g.gadgets.clear();
+  assert.ok(game.effectsOf(g, holder).includes('m'), 'con el imán recién cogido, efecto «m»');
+  const reach = CONFIG.MAGNET_RADIUS * game.TILE;
+  for (const [dx, dy] of [[reach - 5, 0], [0, -(reach - 8)], [-(reach * 0.6), reach * 0.6]]) {
+    const c = { id: g.nextCoinId++, x: holder.x + dx, y: holder.y + dy };
+    g.coins.set(c.id, c);
+  }
+  const far = { id: g.nextCoinId++, x: holder.x + reach + 15, y: holder.y };
+  g.coins.set(far.id, far);
+  const before = holder.coins;
+  r = game.step(g, 0.05);
+  assert.strictEqual(holder.coins - before, 3, 'el imán recoge las tres monedas cercanas a la vez');
+  assert.ok(g.coins.has(far.id), 'la moneda de más allá del alcance se queda');
+  assert.ok(r.events.filter((e) => e.type === 'coin').every((e) => e.magnet));
+  run(g, CONFIG.MAGNET_SECONDS);
+  assert.ok(!game.effectsOf(g, holder).includes('m'), 'el imán se acaba a los MAGNET_SECONDS');
+  ok(`imán: solo en Coin Rush, ${CONFIG.MAGNET_GADGETS} en el mapa, ${CONFIG.MAGNET_SECONDS} s recogiendo monedas a ${CONFIG.MAGNET_RADIUS} casillas`);
 }
 
 // ---------- B) Partida completa por red ----------
@@ -322,7 +352,8 @@ async function testNetwork() {
   assert.strictEqual((await ask(ana, 'set_theme', { theme: 'forest' })).error, 'game_in_progress');
   assert.strictEqual((await ask(luis, 'customize_player', { shape: 'circle', color: '#123456' })).error, 'game_in_progress');
   const lenses = map.mode === 'bomb' ? CONFIG.LENS_GADGETS : 0;
-  assert.strictEqual(map.gadgets.length, 3 * CONFIG.GADGETS_PER_TYPE + lenses);
+  const magnets = map.mode === 'coinRush' ? CONFIG.MAGNET_GADGETS : 0;
+  assert.strictEqual(map.gadgets.length, 3 * CONFIG.GADGETS_PER_TYPE + lenses + magnets);
   for (const type of ['trap', 'gum', 'boost']) {
     assert.strictEqual(map.gadgets.filter((g) => g.type === type).length, CONFIG.GADGETS_PER_TYPE);
   }

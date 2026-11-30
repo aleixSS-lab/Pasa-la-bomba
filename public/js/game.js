@@ -8,7 +8,7 @@ const Game = (() => {
   const SHAPES = ['circle', 'square', 'triangle', 'diamond', 'star', 'hexagon', 'cross', 'pentagon'];
   const SYMBOLS = ['●', '■', '▲', '◆', '★', '⬢', '✚', '⬟'];
   // Efectos activos que envía el servidor para cada jugador: t = trampa, g = chicle, b = acelerador.
-  const EFFECTS = { t: 'trap', g: 'gum', b: 'boost', l: 'lens' };
+  const EFFECTS = { t: 'trap', g: 'gum', b: 'boost', l: 'lens', m: 'magnet' };
   const THEMES = {
     forest: { floor: '#82bd68', detail: '#a1cf75', shade: '#639d59', obstacle: '#286044' },
     desert: { floor: '#e7ca83', detail: '#f0d999', shade: '#c7a965', obstacle: '#8c573a' },
@@ -28,6 +28,7 @@ const Game = (() => {
   let running = false;
   let lastTime = 0;
   let blasts = [];                  // explosiones que se están dibujando
+  let pulled = [];                  // monedas que el imán está atrayendo (solo animación)
   let overlays = [];                // paneles de la interfaz que flotan sobre el mapa
   const spectator = { x: 0, y: 0 }; // cámara libre cuando estás eliminado
   const input = { up: false, down: false, left: false, right: false };
@@ -41,6 +42,7 @@ const Game = (() => {
     holderId = null;
     bombType = 'standard';
     blasts = [];
+    pulled = [];
     gadgets = new Map(data.gadgets.map((g) => [g.id, g]));
     coins = new Map((data.coins || []).map((coin) => [coin.id, coin]));
     players = new Map(data.players.map((p) => [p.id, { ...p, drawX: p.x, drawY: p.y }]));
@@ -90,6 +92,7 @@ const Game = (() => {
       if (event.id === myId) Object.assign(spectator, { x: event.x, y: event.y });
     } else if (event.type === 'coin') {
       coins.delete(event.id);
+      if (event.magnet) pulled.push({ x: event.x, y: event.y, by: event.by, start: performance.now() });
     } else if (event.type === 'coin_spawn') {
       coins.set(event.coin.id, event.coin);
     }
@@ -191,6 +194,13 @@ const Game = (() => {
     drawPonds(ctx, map.ponds || [], map.theme);
 
     for (const coin of coins.values()) drawCoin(ctx, coin.x, coin.y, map.tile * 0.22);
+    // Monedas atraídas por un imán: vuelan hacia el jugador y se encogen en un cuarto de segundo.
+    pulled = pulled.filter((c) => now - c.start < 250 && players.has(c.by));
+    for (const c of pulled) {
+      const k = (now - c.start) / 250;
+      const p = players.get(c.by);
+      drawCoin(ctx, c.x + (p.drawX - c.x) * k, c.y + (p.drawY - c.y) * k, map.tile * 0.22 * (1 - k * 0.6));
+    }
 
     // Gadgets: cada uno dibujado como lo que es, sobre una sombra para que destaque del suelo.
     ctx.textAlign = 'center';
@@ -214,6 +224,19 @@ const Game = (() => {
         ctx.lineWidth = 2.5;
         ctx.beginPath();
         ctx.arc(p.drawX, p.drawY, map.radius + (hasBomb ? 14 : 8), 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+      if (p.fx.includes('m') && map.magnetRadius) {   // imán: círculo discontinuo con su alcance
+        ctx.save();
+        ctx.setLineDash([8, 6]);
+        ctx.lineDashOffset = now / 60;
+        ctx.fillStyle = 'rgba(255, 135, 135, 0.12)';
+        ctx.strokeStyle = '#ff8787';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(p.drawX, p.drawY, map.magnetRadius, 0, Math.PI * 2);
+        ctx.fill();
         ctx.stroke();
         ctx.restore();
       }
@@ -663,6 +686,36 @@ const Game = (() => {
     c.fill();
   }
 
+  // Imán de herradura: rojo con las puntas plateadas, abierto hacia arriba.
+  function drawMagnet(c, x, y, s) {
+    const r = s * 0.5;
+    const top = y - s * 0.62;
+    const cy = y + s * 0.08;
+    const path = () => {
+      c.beginPath();
+      c.moveTo(x - r, top);
+      c.lineTo(x - r, cy);
+      c.arc(x, cy, r, Math.PI, 0, true);
+      c.lineTo(x + r, top);
+    };
+    c.lineCap = 'butt';
+    path();
+    c.strokeStyle = DARK;                         // contorno
+    c.lineWidth = s * 0.58;
+    c.stroke();
+    path();
+    c.strokeStyle = '#e03131';
+    c.lineWidth = s * 0.4;
+    c.stroke();
+    c.strokeStyle = '#dee2e6';                    // puntas plateadas
+    for (const side of [-1, 1]) {
+      c.beginPath();
+      c.moveTo(x + side * r, top);
+      c.lineTo(x + side * r, top + s * 0.3);
+      c.stroke();
+    }
+  }
+
   // Bomba clásica: esfera negra con borde claro, boquilla, mecha y chispa.
   function drawBombIcon(c, x, y, s, variant = 'standard') {
     const bx = x - s * 0.1;
@@ -713,7 +766,7 @@ const Game = (() => {
     c.fill();
   }
 
-  const ICONS = { trap: drawTrap, gum: drawGum, boost: drawBoost, lens: drawLens, bomb: drawBombIcon };
+  const ICONS = { trap: drawTrap, gum: drawGum, boost: drawBoost, lens: drawLens, magnet: drawMagnet, bomb: drawBombIcon };
 
   function drawIcon(c, type, x, y, s, variant) {
     c.save();

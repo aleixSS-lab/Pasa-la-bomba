@@ -16,6 +16,7 @@ Registro de cómo se ha construido el juego con agentes de IA. Tiene dos partes:
 - **Funciona:** salas con código, selector de mapa y modo, cinco estanques teletransportadores de varias formas y tamaños por mapa, skins personalizables, Coin Rush, cuatro tipos de bomba, gadgets, esprint y resultados detallados. Todo el trabajo de `game-modos-bombas-estadisticas` está integrado en `main` (`ae024f8`); Render ya sirve esa versión.
 - **Nuevo, en la rama `game-mejor-de-3` (sin fusionar):** el máster elige en la sala de espera partida única, al mejor de 3 o al mejor de 5, tanto antes de empezar como al volver a la sala tras jugar; vale para los dos modos.
 - **Para los agentes (sesión 27):** `npm run agente -- estado | probar | start | rama | subir | fusionar | diario`, atajos con palabras («ejecutar subir» = `/subir`) y, en Claude Code, comandos `/` y permisos preaprobados en `.claude/`; el «sí» del usuario sigue siendo obligatorio.
+- **Nuevo, en las ramas de la sesión 28 (sin fusionar, encadenadas hasta `game-iman`):** la interfaz se aclara si un jugador pasa por debajo; quien lleva la bomba no ve el minimapa; lupa en Pasa la bomba (flechas hacia los jugadores y minimapa unos segundos) e imán en Coin Rush (recoge solas las monedas cercanas).
 - **Pendiente conocido:** al terminar una partida y volver a la sala de espera, puede no aparecer el selector de mapas (fallo observado en la sesión 21 de Aleix).
 - **No funciona todavía:** el enlace de invitación sigue diciendo `localhost` si el máster entra así (el arreglo de la sesión 3 no llegó a guardarse; ver sesión 5).
 - **Sin probar:** una partida real entre personas en PC distintos (ya basta con la web de Render). `start.bat` y el túnel quedan como plan B.
@@ -89,6 +90,7 @@ Registro de cómo se ha construido el juego con agentes de IA. Tiene dos partes:
 | «Vamos a hacer de mi parte jugabilidad el esprint con tiempo de recarga» | Primera tarea del reparto; los valores los propuso la IA y quedan en `config.js` para ajustarlos jugando |
 | «Mira a ver si nos vendría bien Vercel y Supabase» | La IA leyó su documentación y los descartó; propuso Render, que no obliga a cambiar el código |
 | «Las demás ramas tienen commits behind, arréglalo y si es mejor crear otra función para arreglarse automáticamente hazlo» | La IA vio que «behind» en una rama ya fusionada no es un fallo y preguntó; se automatizó solo lo útil: poner al día las ramas sin fusionar |
+| «Si el jugador tiene la bomba no podrá ver el minimapa… una lupa… un imán…» | Antes de programar, la IA preguntó lo ambiguo (¿el imán dura o es instantáneo?, ¿la lupa es para todos?); cuatro ramas encadenadas, una por función |
 | «Vamos a hacer una lluvia de ideas para añadir funciones y mejoras» | Lista de mejoras por temas con esfuerzo y rama; el alumno la convirtió en el plan de trabajo de las dos últimas semanas |
 | «Antes de hacer nada, que lean el repositorio» y «si hay una rama que puedan aprovechar, que salgan de ella» | Varias conversaciones y dos agentes a la vez sin pisarse: cada uno lee lo nuevo y construye encima |
 | «Clóname este repositorio… quiero dos o tres mapas de este estilo y que se pueda elegir la sala» | Selector de mapas pixelados temáticos compartidos por la sala |
@@ -1233,3 +1235,28 @@ La IA eligió y explicó las tecnologías, pero el alumno tiene que poder defend
 **Qué falló y cómo se arregló:** la primera prueba automática fallaba por redondeo: tras 3 s exactos la lupa seguía activa por una centésima. Se espera 0,1 s más en la prueba.
 
 **Prueba:** `npm test` correcto. En el navegador (en la copia de prueba de la IA se llenó el mapa de lupas para cogerla seguro): el portador con la lupa ve el minimapa con borde amarillo y una flecha hacia el otro jugador con su apodo; el otro, sin lupa, no ve flechas.
+
+### Rama `game-iman`
+
+**Qué se hizo:**
+
+- Gadget nuevo, el **imán**, solo en Coin Rush: 4 en el mapa (`MAGNET_GADGETS`), 5 s de efecto (`MAGNET_SECONDS`) y 1,75 casillas de alcance (`MAGNET_RADIUS`), en `config.js`.
+- Mientras dura, el servidor recoge **todas** las monedas que haya a esa distancia en cada actualización (sin imán se sigue cogiendo una al tocarla).
+- En pantalla: círculo discontinuo rojo con el alcance alrededor del jugador, y las monedas atraídas vuelan hacia él antes de desaparecer.
+- Icono dibujado de imán de herradura (rojo con puntas plateadas), en el mapa, la leyenda (solo en Coin Rush) y las instrucciones; aviso al cogerlo.
+- Prueba automática: solo hay imanes en Coin Rush; con imán se recogen a la vez tres monedas dentro del alcance y no la que está fuera; el efecto se acaba a su tiempo.
+
+**Decisiones y por qué:**
+
+- **Dura 5 s en vez de ser instantáneo** (decisión del alumno en el test): instantáneo solo cogía las 1 o 2 monedas que hubiera en ese momento.
+- **Se dibuja el alcance**: sin el círculo, el jugador no sabe hasta dónde llega el imán.
+- **La animación de las monedas es solo visual**: la moneda ya se ha sumado en el servidor (servidor autoritativo).
+
+**Qué falló y cómo se arregló:** en la primera prueba en el navegador no se veía el círculo del alcance. La IA había añadido el dato `magnetRadius` en el resultado de la API (`GET /api/games/:id`) en vez de en el mensaje `game_start`, porque buscó un texto que aparecía en los dos sitios y el primero era el de la API. Se movió al sitio correcto y en la segunda prueba se vio bien.
+
+**Prueba:** `npm test` correcto. En el navegador, en Coin Rush, el jugador con imán recoge las monedas de alrededor (16 en dos segundos, con el mapa lleno de monedas en la copia de prueba), la leyenda muestra el imán y no la lupa.
+
+**Pendiente de investigar por el alumno:** cómo se calcula el punto del borde de la pantalla hacia el que apunta cada flecha de la lupa (dirección desde el centro de la pantalla, `Math.atan2`); `getBoundingClientRect()` para saber si un jugador está debajo de un panel; por qué ocultar algo solo en el navegador se puede saltar y ocultarlo en el servidor no.
+
+**Siguiente paso:** fusionar en orden `docs-comandos-atajos` (sesión 27) y después `game-iman`, que contiene las cuatro ramas de esta sesión; jugar una partida real para ajustar cuántas lupas e imanes hay y cuánto duran.
+

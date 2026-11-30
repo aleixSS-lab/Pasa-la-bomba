@@ -30,6 +30,7 @@ Gadgets repartidos por el mapa (al pisarlos se gastan y reaparecen en otro sitio
 | Trampa de oso | Te deja inmóvil un momento |
 | Chicle | Te frena a la mitad de velocidad durante unos segundos |
 | Acelerador | Te hace más rápido durante unos segundos |
+| Imán (solo Coin Rush) | Unos segundos recogiendo solas todas las monedas que tengas cerca (a 1,75 casillas) |
 | Lupa (solo Pasa la bomba) | Unos segundos viendo dónde están todos: flechas en el borde de la pantalla y minimapa, aunque lleves la bomba |
 
 Los tiempos y multiplicadores exactos están en [`server/config.js`](server/config.js) y se pueden ajustar.

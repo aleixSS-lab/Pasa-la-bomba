@@ -61,7 +61,7 @@ Reglas del juego:
 - Cuando explota, el portador queda eliminado y pasa a ser espectador. Tras una pausa, la bomba siguiente va a otro jugador vivo al azar.
 - Gana el último jugador vivo.
 - **Series:** el máster elige en la sala de espera el formato: partida única (por defecto), al mejor de 3 o al mejor de 5. Cada ronda se juega con las reglas de siempre, en cualquiera de los dos modos; quien la gana suma una victoria de serie (todos los que empaten, si es el caso) y la serie es para quien llegue a 2 (al mejor de 3) o a 3 (al mejor de 5). Entre rondas el máster pulsa «Siguiente ronda». Volver a la sala cierra la serie (las victorias de serie se borran, el formato se mantiene) y permite cambiarlo.
-- Por el suelo hay gadgets que afectan a quien los pisa: **trampa de oso** (inmóvil 1,5 s), **chicle** (mitad de velocidad 3 s) y **acelerador** (velocidad ×1,5 durante 3 s). En Pasa la bomba hay además **lupas** (3 s viendo a todos con flechas y en el minimapa). Al usarse reaparecen en otro sitio.
+- Por el suelo hay gadgets que afectan a quien los pisa: **trampa de oso** (inmóvil 1,5 s), **chicle** (mitad de velocidad 3 s) y **acelerador** (velocidad ×1,5 durante 3 s). En Pasa la bomba hay además **lupas** (3 s viendo a todos con flechas y en el minimapa) y en Coin Rush **imanes** (5 s recogiendo solas las monedas a 1,75 casillas). Al usarse reaparecen en otro sitio.
 - Quien lleva la bomba no ve el minimapa (salvo con la lupa).
 - **Esprint** con la tecla Espacio: velocidad ×1,6 durante 1,5 s y después 6 s de recarga. Se suma a los demás efectos, no funciona dentro de una trampa y mantener la tecla no lo repite. Valores en `config.js` (`SPRINT_*`).
 
