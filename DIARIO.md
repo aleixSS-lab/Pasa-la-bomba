@@ -16,7 +16,7 @@ Registro de cómo se ha construido el juego con agentes de IA. Tiene dos partes:
 - **Funciona:** salas con código, selector de mapa y modo, cinco estanques teletransportadores de varias formas y tamaños por mapa, skins personalizables, Coin Rush, cuatro tipos de bomba, gadgets, esprint y resultados detallados. Todo el trabajo de `game-modos-bombas-estadisticas` está integrado en `main` (`ae024f8`); Render ya sirve esa versión.
 - **Nuevo, en la rama `game-mejor-de-3` (sin fusionar):** el máster elige en la sala de espera partida única, al mejor de 3 o al mejor de 5, tanto antes de empezar como al volver a la sala tras jugar; vale para los dos modos.
 - **Nuevo, en la rama `game-bots` (sin fusionar):** el máster añade y quita bots en la sala de espera; juegan solos con las mismas reglas, en los dos modos y en series, y cuentan como jugadores (basta una persona y un bot para jugar).
-- **Para los agentes (sesión 27):** `npm run agente -- estado | probar | start | rama | subir | fusionar | diario`, atajos con palabras («ejecutar subir» = `/subir`) y, en Claude Code, comandos `/` y permisos preaprobados en `.claude/`; el «sí» del usuario sigue siendo obligatorio. Desde la ampliación 2 de la sesión 27, antes de subir una rama se comprueba que no choca con `main` (`FUSION.md`, sección 0).
+- **Para los agentes (sesión 27):** `npm run agente -- estado | probar | start | rama | subir | fusionar | diario`, atajos con palabras («ejecutar subir» = `/subir`) y, en Claude Code, comandos `/` y permisos preaprobados en `.claude/`; el «sí» del usuario sigue siendo obligatorio. Desde la ampliación 2 de la sesión 27, antes de subir una rama se comprueba que no choca con `main` (`FUSION.md`, sección 0). Desde la ampliación 3, todas las ramas salen de `main` actualizado.
 - **Nuevo, en las ramas de la sesión 28 (sin fusionar, encadenadas hasta `game-iman`):** la interfaz se aclara si un jugador pasa por debajo; quien lleva la bomba no ve el minimapa; lupa en Pasa la bomba (flechas hacia los jugadores y minimapa unos segundos) e imán en Coin Rush (recoge solas las monedas cercanas).
 - **Pendiente conocido:** al terminar una partida y volver a la sala de espera, puede no aparecer el selector de mapas (fallo observado en la sesión 21 de Aleix).
 - **No funciona todavía:** el enlace de invitación sigue diciendo `localhost` si el máster entra así (el arreglo de la sesión 3 no llegó a guardarse; ver sesión 5).
@@ -91,6 +91,7 @@ Registro de cómo se ha construido el juego con agentes de IA. Tiene dos partes:
 | «Mejorar el informe para los agentes, creando comandos para que hagan cosas sin permisos» | La IA lo concretó con un test (comandos `/` + permisos preaprobados) y puso `--si` en subir y fusionar para no saltarse el «sí» |
 | «Haz que probar, subir y start sean comandos: `/subir` o «ejecutar subir» hacen lo mismo» | La IA añadió `probar` y `start` al script, `/start`, y una regla escrita para que cualquier agente entienda las frases; decir «ejecutar subir» cuenta como el «sí» |
 | «Antes de subir nada, el agente tiene que verificar que no hay conflictos en main; añade la norma en FUSION.md» | Nueva sección 0 de `FUSION.md` y orden `conflictos` en el script; `subir` se niega si hay choque |
+| «A partir de ahora todas las ramas deben estar mediante main» | Se quita la norma de encadenar ramas: todas salen de `main` actualizado; si hace falta algo de otra rama, primero se fusiona esa |
 | «Vamos a hacer de mi parte jugabilidad el esprint con tiempo de recarga» | Primera tarea del reparto; los valores los propuso la IA y quedan en `config.js` para ajustarlos jugando |
 | «Mira a ver si nos vendría bien Vercel y Supabase» | La IA leyó su documentación y los descartó; propuso Render, que no obliga a cambiar el código |
 | «Las demás ramas tienen commits behind, arréglalo y si es mejor crear otra función para arreglarse automáticamente hazlo» | La IA vio que «behind» en una rama ya fusionada no es un fallo y preguntó; se automatizó solo lo útil: poner al día las ramas sin fusionar |
@@ -1207,6 +1208,26 @@ La IA eligió y explicó las tecnologías, pero el alumno tiene que poder defend
 **Pendiente de investigar por el alumno:** qué hace `git merge-tree` y por qué una fusión de prueba no cambia el disco.
 
 **Siguiente paso:** subir esta rama (sale de `main`, no depende de otra) y fusionarla según `FUSION.md`.
+
+
+### Ampliación 3 de la sesión 27 — todas las ramas salen de `main`
+
+**Qué se pidió:** «A partir de ahora todas las ramas deben de estar mediante main». Se interpretó como que cada rama nace de `main` actualizado, sin encadenar ramas sin fusionar. Antes, `CLAUDE.md` mandaba partir de la rama sin fusionar más avanzada si servía.
+
+**Qué se hizo** (rama `docs-ramas-desde-main`, desde `main`):
+
+- `CLAUDE.md` (secciones 0 y 6.3 y tabla de comandos), `AGENTS.md`, `FUSION.md` y los comandos `/empezar`, `/rama` y `/diario` actualizados: la rama sale siempre de `main`. Si hace falta algo de una rama sin fusionar, se pregunta al usuario y primero se fusiona esa.
+- `scripts/agente.js`: `rama` ya no admite otra base, trae `main` y crea la rama desde `origin/main`. Probado: se niega con otra base y crea la rama sin llevarse commits de una rama vieja.
+
+**Decisiones y por qué:**
+
+- **Cada pull request lleva solo lo suyo**, y fusionar una rama no obliga a fusionar otras antes. El encadenado de las sesiones 14 a 21 creó pull requests mezclados y conflictos de numeración en el diario.
+- **Se sigue mirando qué hay sin fusionar**, pero para no duplicar trabajo, no para construir encima.
+- **Coste:** si dos tareas dependen una de otra, hay que fusionar la primera antes de empezar la segunda.
+
+**Qué falló y cómo se arregló:** un `git stash` accidental durante la prueba escondió los cambios sin commit; se recuperaron con `git stash pop` sin perder nada.
+
+**Siguiente paso:** subir esta rama y fusionarla según `FUSION.md`.
 
 ---
 
