@@ -16,7 +16,7 @@ Registro de cómo se ha construido el juego con agentes de IA. Tiene dos partes:
 - **Funciona:** salas con código, selector de mapa y modo, cinco estanques teletransportadores de varias formas y tamaños por mapa, skins personalizables, Coin Rush, cuatro tipos de bomba, gadgets, esprint y resultados detallados. Todo el trabajo de `game-modos-bombas-estadisticas` está integrado en `main` (`ae024f8`); Render ya sirve esa versión.
 - **Nuevo, en la rama `game-mejor-de-3` (sin fusionar):** el máster elige en la sala de espera partida única, al mejor de 3 o al mejor de 5, tanto antes de empezar como al volver a la sala tras jugar; vale para los dos modos.
 - **Nuevo, en la rama `game-bots` (sin fusionar):** el máster añade y quita bots en la sala de espera; juegan solos con las mismas reglas, en los dos modos y en series, y cuentan como jugadores (basta una persona y un bot para jugar).
-- **Para los agentes (sesión 27):** `npm run agente -- estado | probar | start | rama | subir | fusionar | diario`, atajos con palabras («ejecutar subir» = `/subir`) y, en Claude Code, comandos `/` y permisos preaprobados en `.claude/`; el «sí» del usuario sigue siendo obligatorio.
+- **Para los agentes (sesión 27):** `npm run agente -- estado | probar | start | rama | subir | fusionar | diario`, atajos con palabras («ejecutar subir» = `/subir`) y, en Claude Code, comandos `/` y permisos preaprobados en `.claude/`; el «sí» del usuario sigue siendo obligatorio. Desde la ampliación 2 de la sesión 27, antes de subir una rama se comprueba que no choca con `main` (`FUSION.md`, sección 0).
 - **Nuevo, en las ramas de la sesión 28 (sin fusionar, encadenadas hasta `game-iman`):** la interfaz se aclara si un jugador pasa por debajo; quien lleva la bomba no ve el minimapa; lupa en Pasa la bomba (flechas hacia los jugadores y minimapa unos segundos) e imán en Coin Rush (recoge solas las monedas cercanas).
 - **Pendiente conocido:** al terminar una partida y volver a la sala de espera, puede no aparecer el selector de mapas (fallo observado en la sesión 21 de Aleix).
 - **No funciona todavía:** el enlace de invitación sigue diciendo `localhost` si el máster entra así (el arreglo de la sesión 3 no llegó a guardarse; ver sesión 5).
@@ -90,6 +90,7 @@ Registro de cómo se ha construido el juego con agentes de IA. Tiene dos partes:
 | «Haz un nuevo documento que haga el rol de normas… verificar un número x de cosas que podemos establecer tú y yo mediante un test» | `FUSION.md`: qué comprobar antes y después de fusionar en `main`, decidido con preguntas tipo test |
 | «Mejorar el informe para los agentes, creando comandos para que hagan cosas sin permisos» | La IA lo concretó con un test (comandos `/` + permisos preaprobados) y puso `--si` en subir y fusionar para no saltarse el «sí» |
 | «Haz que probar, subir y start sean comandos: `/subir` o «ejecutar subir» hacen lo mismo» | La IA añadió `probar` y `start` al script, `/start`, y una regla escrita para que cualquier agente entienda las frases; decir «ejecutar subir» cuenta como el «sí» |
+| «Antes de subir nada, el agente tiene que verificar que no hay conflictos en main; añade la norma en FUSION.md» | Nueva sección 0 de `FUSION.md` y orden `conflictos` en el script; `subir` se niega si hay choque |
 | «Vamos a hacer de mi parte jugabilidad el esprint con tiempo de recarga» | Primera tarea del reparto; los valores los propuso la IA y quedan en `config.js` para ajustarlos jugando |
 | «Mira a ver si nos vendría bien Vercel y Supabase» | La IA leyó su documentación y los descartó; propuso Render, que no obliga a cambiar el código |
 | «Las demás ramas tienen commits behind, arréglalo y si es mejor crear otra función para arreglarse automáticamente hazlo» | La IA vio que «behind» en una rama ya fusionada no es un fallo y preguntó; se automatizó solo lo útil: poner al día las ramas sin fusionar |
@@ -1182,6 +1183,32 @@ La IA eligió y explicó las tecnologías, pero el alumno tiene que poder defend
 **Siguiente paso:** subir esta rama (con «ejecutar subir», ya vale) y fusionar las dos ramas de comandos según `FUSION.md`.
 
 
+### Ampliación 2 de la sesión 27 — sin conflictos con `main` antes de subir
+
+**Qué se pidió:** «Hay que añadir una nueva función para los agentes: antes de subir nada tiene que verificar que no haya conflictos en main; añade esa norma en `FUSION.md`».
+
+**Qué se hizo** (rama `docs-norma-conflictos`, desde `origin/main`):
+
+- `FUSION.md`: nueva sección 0, «Antes de subir cualquier rama: sin conflictos con `main`». La comprobación 4 de la sección 2 remite a ella.
+- `scripts/agente.js`: orden nueva `conflictos` (trae `main` y, si la rama no lo contiene, hace una fusión de prueba que no toca el disco); `subir` la ejecuta antes de crear `.subir-ahora` y se niega si hay choque.
+- `CLAUDE.md` (6.3, paso nuevo antes de subir; 9 bis), `AGENTS.md` y `/subir` actualizados.
+
+**Decisiones y por qué:**
+
+- **La norma está en el script y en el texto.** Escrita sola, un agente con prisa podría saltársela; en el script, `subir` no crea la marca si hay conflicto. El texto cubre a los agentes que suben con su propio `git push`.
+- **Solo bloquean los conflictos**, no que `main` haya avanzado sin chocar: eso se pone al día antes de fusionar (sección 2).
+- **Dos métodos de fusión de prueba** porque el Git de algunos entornos es antiguo (2.34, sin `merge-tree --write-tree`): con el viejo no lista los archivos que chocan, solo avisa.
+- **Si no se puede comprobar, no se sube:** se pide un `git pull` en vez de suponer que está bien.
+
+**Qué falló y cómo se arregló:** la primera prueba con un clon dio «al día» por error, porque `git fetch` dentro del script reponía el `main` verdadero; se rehízo con un repositorio de prueba aparte y los tres casos (choca, `main` avanza sin chocar, al día) salieron bien. Además, `main` avanzó otra vez durante la sesión, así que la rama sale de `origin/main`.
+
+**Comprobaciones posteriores de la fusión de `docs-comandos-atajos` (ampliación 1):** `main` en GitHub y la rama en el mismo commit (`36963bd`); la web de Render creó sala y mostraba las series y los iconos; queda avisar a Adriana de que haga `git pull`.
+
+**Pendiente de investigar por el alumno:** qué hace `git merge-tree` y por qué una fusión de prueba no cambia el disco.
+
+**Siguiente paso:** subir esta rama (sale de `main`, no depende de otra) y fusionarla según `FUSION.md`.
+
+---
 
 ## Sesión 28 — 2026-11-30 — Interfaz transparente, minimapa oculto al portador, lupa e imán
 
