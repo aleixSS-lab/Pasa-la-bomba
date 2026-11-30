@@ -299,6 +299,7 @@ body.playing main { padding: 0; display: block; height: 100%; }
   position: absolute;
   left: 12px;
   bottom: 12px;
+  max-width: calc(50% - 130px);   /* no llega al indicador del esprint, que está centrado */
   margin: 0;
   padding: 4px 10px;
   background: rgba(13, 16, 26, 0.88);

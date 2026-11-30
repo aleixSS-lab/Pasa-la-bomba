@@ -32,6 +32,9 @@ Gadgets repartidos por el mapa (al pisarlos se gastan y reaparecen en otro sitio
 | Acelerador | Te hace más rápido durante unos segundos |
 | Imán (solo Coin Rush) | Unos segundos recogiendo solas todas las monedas que tengas cerca (a 1,75 casillas) |
 | Lupa (solo Pasa la bomba) | Unos segundos viendo dónde están todos: flechas en el borde de la pantalla y minimapa, aunque lleves la bomba |
+| Hielo | Unos segundos patinando: sigues deslizándote al soltar las teclas y cuesta girar y frenar |
+| Escudo (solo Pasa la bomba) | Unos segundos en los que nadie puede pasarte la bomba (tú sí puedes pasarla) |
+| Reloj (solo Pasa la bomba) | Si lo pisa quien lleva la bomba, esta tarda 2,5 s más en explotar; si lo pisa otro jugador, explota 0,5 s antes |
 
 Los tiempos y multiplicadores exactos están en [`server/config.js`](server/config.js) y se pueden ajustar.
 

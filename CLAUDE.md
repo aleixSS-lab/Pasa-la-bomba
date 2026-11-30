@@ -61,7 +61,7 @@ Reglas del juego:
 - Cuando explota, el portador queda eliminado y pasa a ser espectador. Tras una pausa, la bomba siguiente va a otro jugador vivo al azar.
 - Gana el último jugador vivo.
 - **Series:** el máster elige en la sala de espera el formato: partida única (por defecto), al mejor de 3 o al mejor de 5. Cada ronda se juega con las reglas de siempre, en cualquiera de los dos modos; quien la gana suma una victoria de serie (todos los que empaten, si es el caso) y la serie es para quien llegue a 2 (al mejor de 3) o a 3 (al mejor de 5). Entre rondas el máster pulsa «Siguiente ronda». Volver a la sala cierra la serie (las victorias de serie se borran, el formato se mantiene) y permite cambiarlo.
-- Por el suelo hay gadgets que afectan a quien los pisa: **trampa de oso** (inmóvil 1,5 s), **chicle** (mitad de velocidad 3 s) y **acelerador** (velocidad ×1,5 durante 3 s). En Pasa la bomba hay además **lupas** (3 s viendo a todos con flechas y en el minimapa) y en Coin Rush **imanes** (5 s recogiendo solas las monedas a 1,75 casillas). Al usarse reaparecen en otro sitio.
+- Por el suelo hay gadgets que afectan a quien los pisa: **trampa de oso** (inmóvil 1,5 s), **chicle** (mitad de velocidad 3 s) y **acelerador** (velocidad ×1,5 durante 3 s). Hay además **hielo** (3 s patinando con inercia, en los dos modos); en Pasa la bomba, **lupas** (3 s viendo a todos con flechas y en el minimapa), **escudos** (3 s en los que nadie puede pasarte la bomba; tú sí puedes pasarla) y **relojes** (+2,5 s a la bomba si los pisa su portador, −0,5 s si los pisa otro; sin bomba en juego no hacen nada); y en Coin Rush, **imanes** (5 s recogiendo solas las monedas a 1,75 casillas). Al usarse reaparecen en otro sitio. Cantidades y tiempos, en `config.js` (`ICE_*`, `SHIELD_*`, `CLOCK_*`).
 - Quien lleva la bomba no ve el minimapa (salvo con la lupa).
 - **Esprint** con la tecla Espacio: velocidad ×1,6 durante 1,5 s y después 6 s de recarga. Se suma a los demás efectos, no funciona dentro de una trampa y mantener la tecla no lo repite. Valores en `config.js` (`SPRINT_*`).
 
@@ -180,8 +180,8 @@ Eventos de Socket.IO (no cambies nombres ni datos sin preguntar):
 | cliente → servidor | `customize_player` | cada jugador actualiza su forma y color mientras está en la sala de espera |
 | cliente → servidor | `input` | teclas pulsadas (`up`, `down`, `left`, `right`) y `sprint: true` en el mensaje de la pulsación de Espacio |
 | servidor → cliente | `room_update` | estado de la sala de espera, mapa, formato de la serie y skins de los jugadores |
-| servidor → cliente | `game_start`, `state`, `game_over` | partida: mapa inicial (con estanques, monedas si corresponde y `sprintCooldown`), modo, `series` y `round`, posiciones, efectos (`fx`: `t`, `g`, `b`, `s` = esprint), segundos para el próximo esprint (`sw`), puntuación y bomba 20 veces por segundo; `game_over` añade clasificación, estadísticas, premios y el estado de la serie (`series`) |
-| servidor → cliente | `game_event` | sucesos: `bomb` (incluye tipo), `pass`, `explosion` (efecto, radio, afectados), `gadget`, `sprint`, `teleport`, `coin` o `coin_spawn` |
+| servidor → cliente | `game_start`, `state`, `game_over` | partida: mapa inicial (con estanques, monedas si corresponde y `sprintCooldown`), modo, `series` y `round`, posiciones, efectos (`fx`: `t`, `g`, `b`, `s` = esprint, `l` lupa, `m` imán, `i` hielo, `h` escudo), segundos para el próximo esprint (`sw`), puntuación y bomba 20 veces por segundo; `game_over` añade clasificación, estadísticas, premios y el estado de la serie (`series`) |
+| servidor → cliente | `game_event` | sucesos: `bomb` (incluye tipo), `pass`, `explosion` (efecto, radio, afectados), `gadget` (en el reloj lleva `delta`: segundos sumados o restados a la bomba), `sprint`, `teleport`, `coin` o `coin_spawn` |
 
 ## 6. Normas de trabajo
 
@@ -263,7 +263,7 @@ Si algo no se ha podido probar, dilo claramente al usuario y anótalo en el diar
 
 Todo cambio de interfaz debe cumplir estos cinco puntos:
 
-- **No depender solo del color.** Cada jugador se distingue por color y además por forma, y su apodo es visible. Los gadgets y la bomba se dibujan como lo que son (trampa de oso con dientes y muelles, chicle rosa, acelerador con rayo, bomba con mecha) con las funciones de iconos de `public/js/game.js`, y siempre van acompañados de su nombre en la leyenda; el portador de la bomba lleva además un anillo y el texto «bomba» en el marcador.
+- **No depender solo del color.** Cada jugador se distingue por color y además por forma, y su apodo es visible. Los gadgets y la bomba se dibujan como lo que son (trampa de oso con dientes y muelles, chicle rosa, acelerador con rayo, hielo con copo de nieve, escudo azul, reloj con agujas, bomba con mecha) con las funciones de iconos de `public/js/game.js`, y siempre van acompañados de su nombre en la leyenda; el portador de la bomba lleva además un anillo y el texto «bomba» en el marcador.
 - **Contraste** mínimo de 4,5:1 en textos y 3:1 en elementos gráficos importantes.
 - **Teclado.** Menús y sala de espera se usan enteros con Tab y Enter, con el foco siempre visible. El juego se controla con WASD y con las flechas.
 - **HTML semántico**: botones que son `<button>`, campos con `<label>`, encabezados ordenados.

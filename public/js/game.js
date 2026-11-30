@@ -7,8 +7,9 @@ const Game = (() => {
   const COLORS = ['#ff6b6b', '#4dabf7', '#69db7c', '#f783ac', '#da77f2', '#ff922b', '#38d9a9', '#f1f3f5'];
   const SHAPES = ['circle', 'square', 'triangle', 'diamond', 'star', 'hexagon', 'cross', 'pentagon'];
   const SYMBOLS = ['●', '■', '▲', '◆', '★', '⬢', '✚', '⬟'];
-  // Efectos activos que envía el servidor para cada jugador: t = trampa, g = chicle, b = acelerador.
-  const EFFECTS = { t: 'trap', g: 'gum', b: 'boost', l: 'lens', m: 'magnet' };
+  // Efectos activos que envía el servidor para cada jugador: t = trampa, g = chicle, b = acelerador, l = lupa, m = imán,
+  // i = hielo, h = escudo (el esprint, s, no tiene icono).
+  const EFFECTS = { t: 'trap', g: 'gum', b: 'boost', l: 'lens', m: 'magnet', i: 'ice', h: 'shield' };
   const THEMES = {
     forest: { floor: '#82bd68', detail: '#a1cf75', shade: '#639d59', obstacle: '#286044' },
     desert: { floor: '#e7ca83', detail: '#f0d999', shade: '#c7a965', obstacle: '#8c573a' },
@@ -236,6 +237,17 @@ const Game = (() => {
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.arc(p.drawX, p.drawY, map.magnetRadius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+      if (p.fx.includes('h')) {                       // escudo: burbuja azul alrededor del jugador
+        ctx.save();
+        ctx.fillStyle = 'rgba(116, 192, 252, 0.28)';
+        ctx.strokeStyle = '#74c0fc';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(p.drawX, p.drawY, map.radius + 7, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
         ctx.restore();
@@ -686,6 +698,100 @@ const Game = (() => {
     c.fill();
   }
 
+  // Hielo: bloque azul claro con un copo de nieve.
+  function drawIce(c, x, y, s) {
+    circle(c, x, y, s * 0.95);
+    c.fillStyle = '#d0ebff';
+    c.fill();
+    c.strokeStyle = DARK;
+    c.lineWidth = s * 0.12;
+    c.stroke();
+    c.strokeStyle = '#1864ab';
+    c.lineWidth = s * 0.12;
+    c.lineCap = 'round';
+    for (let i = 0; i < 3; i++) {                 // tres ejes que forman el copo
+      const a = (i * Math.PI) / 3;
+      const dx = Math.cos(a) * s * 0.68;
+      const dy = Math.sin(a) * s * 0.68;
+      c.beginPath();
+      c.moveTo(x - dx, y - dy);
+      c.lineTo(x + dx, y + dy);
+      c.stroke();
+      for (const sign of [-1, 1]) {               // puntas en V al final de cada eje
+        const ex = x + sign * dx;
+        const ey = y + sign * dy;
+        for (const turn of [-0.7, 0.7]) {
+          c.beginPath();
+          c.moveTo(ex, ey);
+          c.lineTo(ex - sign * Math.cos(a + turn) * s * 0.22, ey - sign * Math.sin(a + turn) * s * 0.22);
+          c.stroke();
+        }
+      }
+    }
+    c.lineCap = 'butt';
+  }
+
+  // Escudo: blasón azul con borde claro y una franja central.
+  function drawShield(c, x, y, s) {
+    const path = (k) => {
+      c.beginPath();
+      c.moveTo(x - s * 0.82 * k, y - s * 0.85 * k);
+      c.lineTo(x + s * 0.82 * k, y - s * 0.85 * k);
+      c.lineTo(x + s * 0.82 * k, y + s * 0.05 * k);
+      c.quadraticCurveTo(x + s * 0.82 * k, y + s * 0.65 * k, x, y + s * 1.0 * k);
+      c.quadraticCurveTo(x - s * 0.82 * k, y + s * 0.65 * k, x - s * 0.82 * k, y + s * 0.05 * k);
+      c.closePath();
+    };
+    path(1);
+    c.fillStyle = '#1c7ed6';
+    c.fill();
+    c.strokeStyle = DARK;
+    c.lineWidth = s * 0.14;
+    c.lineJoin = 'round';
+    c.stroke();
+    path(0.72);
+    c.strokeStyle = '#a5d8ff';
+    c.lineWidth = s * 0.1;
+    c.stroke();
+    c.beginPath();                                // franja vertical
+    c.moveTo(x, y - s * 0.55);
+    c.lineTo(x, y + s * 0.6);
+    c.strokeStyle = '#e7f5ff';
+    c.lineWidth = s * 0.16;
+    c.stroke();
+    c.lineJoin = 'miter';
+  }
+
+  // Reloj: esfera blanca con aro naranja y las agujas.
+  function drawClock(c, x, y, s) {
+    circle(c, x, y, s * 0.95);
+    c.fillStyle = '#f8f9fa';
+    c.fill();
+    c.strokeStyle = DARK;
+    c.lineWidth = s * 0.34;
+    c.stroke();
+    c.strokeStyle = '#e8590c';
+    c.lineWidth = s * 0.2;
+    c.stroke();
+    c.strokeStyle = DARK;
+    c.lineCap = 'round';
+    c.lineWidth = s * 0.1;
+    for (let i = 0; i < 4; i++) {                 // marcas de las 12, 3, 6 y 9
+      const a = (i * Math.PI) / 2;
+      c.beginPath();
+      c.moveTo(x + Math.cos(a) * s * 0.58, y + Math.sin(a) * s * 0.58);
+      c.lineTo(x + Math.cos(a) * s * 0.7, y + Math.sin(a) * s * 0.7);
+      c.stroke();
+    }
+    c.lineWidth = s * 0.14;
+    c.beginPath();                                // agujas: minutero hacia arriba y horario hacia la derecha
+    c.moveTo(x + s * 0.4, y);
+    c.lineTo(x, y);
+    c.lineTo(x, y - s * 0.52);
+    c.stroke();
+    c.lineCap = 'butt';
+  }
+
   // Imán de herradura: rojo con las puntas plateadas, abierto hacia arriba.
   function drawMagnet(c, x, y, s) {
     const r = s * 0.5;
@@ -766,7 +872,7 @@ const Game = (() => {
     c.fill();
   }
 
-  const ICONS = { trap: drawTrap, gum: drawGum, boost: drawBoost, lens: drawLens, magnet: drawMagnet, bomb: drawBombIcon };
+  const ICONS = { trap: drawTrap, gum: drawGum, boost: drawBoost, lens: drawLens, magnet: drawMagnet, ice: drawIce, shield: drawShield, clock: drawClock, bomb: drawBombIcon };
 
   function drawIcon(c, type, x, y, s, variant) {
     c.save();

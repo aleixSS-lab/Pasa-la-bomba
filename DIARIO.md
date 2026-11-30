@@ -8,7 +8,7 @@ Registro de cómo se ha construido el juego con agentes de IA. Tiene dos partes:
 
 # Resumen para la presentación
 
-*Última actualización: sesión 30, 30-11-2026.*
+*Última actualización: sesión 31, 30-11-2026.*
 
 ## Estado actual
 
@@ -60,6 +60,7 @@ Registro de cómo se ha construido el juego con agentes de IA. Tiene dos partes:
 | 28 | 30-11 | Interfaz transparente, minimapa oculto con bomba, lupa e imán | Cuatro ramas encadenadas; dudas del imán y la lupa resueltas con un test antes de programar |
 | 29 | 30-11 | Bots | El máster añade y quita bots en la sala; persiguen, huyen y recogen monedas con las mismas reglas que una persona; probados con partidas enteras de bots |
 | 30 | 30-11 | Verificación de las fusiones | Se anotan las comprobaciones posteriores a fusionar las series y los bots en `main` (GitHub y Render) |
+| 31 | 30-11 | Gadgets nuevos: hielo, escudo y reloj | Hielo (patinar con inercia, en los dos modos); escudo y reloj solo en Pasa la bomba; probados con pruebas nuevas y captura de los iconos |
 
 ## 1. Herramientas de IA
 
@@ -1348,3 +1349,31 @@ La IA eligió y explicó las tecnologías, pero el alumno tiene que poder defend
 
 **Pendiente de investigar por el alumno:** diferencia entre fusionar con avance rápido y con un commit de fusión (el pull request #21 creó un commit de fusión, `FUSION.md` pide avance rápido); por qué el entorno de la IA no puede dejar archivos en el portátil.
 **Siguiente paso:** crear una sala en Render y probar un par de bots; avisar a Adriana de que haga `git pull`.
+
+## Sesión 31 — 2026-11-30 — Gadgets nuevos: hielo, escudo y reloj
+
+**Autor:** Aleix.
+**Herramienta:** Claude Code (Claude Sonnet 5.5).
+**Qué se pidió:** «vamos a hacer dos gafjets nuevos, hielo: hace que patines en el mapa. Escudo: con el puedes estar 3 segundos con un escudo que no te pueden pasar la bomba. Un reloj: sirve para augmentar 2,5 segundos el cronometro. Los gafjets iran todos en el de pasa la bomba y el unico que se podra utilizar en coin rush es el de hielo.»
+**Qué se hizo:**
+
+- Servidor (`config.js`, `game.js`): tres gadgets nuevos. **Hielo** (`ICE_*`): durante 3 s la velocidad del jugador se acerca despacio a la que piden las teclas, así que se sigue deslizando al soltarlas y cuesta girar; en los dos modos, 8 en el mapa. **Escudo** (`SHIELD_*`): 3 s sin poder recibir la bomba; solo en Pasa la bomba, 4 en el mapa. **Reloj** (`CLOCK_*`): solo en Pasa la bomba, 4 en el mapa.
+- Cliente: tres iconos nuevos dibujados en el canvas (copo de nieve, escudo, reloj), burbuja azul alrededor de quien tiene escudo, leyenda y textos, y avisos para lector de pantalla.
+- Pruebas (`test/smoke.js`): hielo (patina y se acaba), escudo (no se puede recibir la bomba, el portador sí puede pasarla, se acaba), reloj (suma, resta y no hace nada sin bomba) y recuento de gadgets por modo.
+- Documentación: `README.md` y `CLAUDE.md` (reglas, eventos y accesibilidad).
+
+**Decisiones y por qué:**
+
+- Decidió el alumno al responder a las preguntas de la IA: el hielo es inercia durante 3 s (descartados 5 s y suelo helado fijo); en el reloj, si lo pisa el portador suma 2,5 s y **si lo pisa otro jugador resta 0,5 s** (la IA proponía que sumara a la bomba lo pisara quien lo pisara); el escudo solo protege de recibir la bomba; cantidades 8 de hielo y 4 de escudo y reloj (recomendación de la IA aceptada).
+- La IA decidió que el reloj sin bomba en juego se gasta sin efecto, que la resta no baja de cero (explotaría al instante) y los detalles de la inercia (`ICE_GRIP`).
+- Rama `game-gadgets-nuevos`, que sale de `docs-verificacion-fusiones` (que toca el mismo diario): fusionar después de ella.
+
+**Qué falló y cómo se arregló:**
+
+- La primera prueba del escudo dio el escudo al portador, no al jugador al que iba dirigido: el gadget quedaba a menos de 25 píxeles del portador, que lo cogía antes. Se colocó al segundo jugador a 25,5 píxeles (toca al portador pero queda fuera del alcance de su recogida).
+- Con ocho elementos, la leyenda de la partida se hacía más ancha y tapaba el indicador del esprint, que está centrado. Se vio en la captura ampliada; se le puso un ancho máximo para que no llegue al centro.
+- Un fallo latente de los bots (sesión de los bots, fila 29 de la tabla): esquivaban todo gadget salvo el acelerador, lo que desde la lupa y el imán incluía gadgets inofensivos. Ahora esquivan solo trampa, chicle y hielo (`BOT_AVOIDS`). Es un cambio pequeño en lo que escribimos antes, pero no estaba en lo pedido.
+- Aún no se ha probado el hielo con personas reales en el navegador ni el equilibrio (3 s de inercia y `ICE_GRIP`): se ajusta jugando con los valores de `config.js`.
+
+**Pendiente de investigar por el alumno:** qué es la inercia en un juego (la velocidad cambia poco a poco hacia la deseada, en vez de saltar de golpe) y por qué `1 - exp(-k·dt)` da el mismo resultado a cualquier frecuencia de servidor.
+**Siguiente paso:** el alumno prueba los tres gadgets jugando con otra persona (sobre todo el hielo, que es lo más difícil de equilibrar) y ajusta `ICE_GRIP`, las cantidades y los tiempos; después se fusiona `docs-verificacion-fusiones` y esta rama según `FUSION.md`.
