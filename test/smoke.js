@@ -80,6 +80,21 @@ function testRules() {
   assert.ok(a.x > trappedAt + 20, 'después de la trampa debe volver a moverse');
   ok(`trampa de oso: ${CONFIG.TRAP_SECONDS} s sin moverse`);
 
+  // Lupa: solo en Pasa la bomba; da el efecto «l» durante LENS_SECONDS y reaparece en otro sitio.
+  const types = (mode) => [...game.createGame([{ id: 'A', name: 'A', index: 0 }], 'forest', mode).gadgets.values()].map((x) => x.type);
+  assert.strictEqual(types('bomb').filter((x) => x === 'lens').length, CONFIG.LENS_GADGETS);
+  assert.strictEqual(types('coinRush').filter((x) => x === 'lens').length, 0);
+  g = arena(['A', 'B']);
+  const seer = g.players.get('A');
+  g.gadgets.set(999, { id: 999, type: 'lens', x: seer.x, y: seer.y });
+  let lensEvents = run(g, 0.05).events;
+  assert.ok(lensEvents.some((e) => e.type === 'gadget' && e.kind === 'lens' && e.added.type === 'lens'));
+  g.gadgets.clear();
+  assert.ok(game.effectsOf(g, seer).includes('l'), 'con la lupa recién cogida, efecto «l»');
+  run(g, CONFIG.LENS_SECONDS + 0.1);
+  assert.ok(!game.effectsOf(g, seer).includes('l'), 'la lupa se acaba a los LENS_SECONDS');
+  ok(`lupa: solo en Pasa la bomba, ${CONFIG.LENS_GADGETS} en el mapa y ${CONFIG.LENS_SECONDS} s de efecto`);
+
   // Esprint: más rápido durante SPRINT_SECONDS y después recarga; mantener la tecla no lo repite.
   g = arena(['A', 'B']);
   const s = g.players.get('A');
@@ -217,6 +232,36 @@ function testRules() {
   assert.deepStrictEqual(r.winnerIds, ['A']);
   CONFIG.COIN_RUSH_SECONDS = duration;
   ok('Coin Rush: monedas iniciales, recogida, puntuación y victoria por tiempo');
+
+  // Imán: solo en Coin Rush; durante MAGNET_SECONDS recoge todas las monedas a MAGNET_RADIUS casillas.
+  assert.strictEqual(types('coinRush').filter((x) => x === 'magnet').length, CONFIG.MAGNET_GADGETS);
+  assert.strictEqual(types('bomb').filter((x) => x === 'magnet').length, 0);
+  g = game.createGame([{ id: 'A', name: 'A', index: 0 }, { id: 'B', name: 'B', index: 1 }], 'forest', 'coinRush');
+  g.walls = g.walls.map((row, y) => row.map((_, x) => x === 0 || y === 0 || x === game.COLS - 1 || y === game.ROWS - 1));
+  g.gadgets.clear();
+  g.coins.clear();
+  const holder = g.players.get('A');
+  Object.assign(holder, { x: 400, y: 400 });
+  Object.assign(g.players.get('B'), { x: 1200, y: 1000 });
+  g.gadgets.set(999, { id: 999, type: 'magnet', x: holder.x, y: holder.y });
+  game.step(g, 0.05);
+  g.gadgets.clear();
+  assert.ok(game.effectsOf(g, holder).includes('m'), 'con el imán recién cogido, efecto «m»');
+  const reach = CONFIG.MAGNET_RADIUS * game.TILE;
+  for (const [dx, dy] of [[reach - 5, 0], [0, -(reach - 8)], [-(reach * 0.6), reach * 0.6]]) {
+    const c = { id: g.nextCoinId++, x: holder.x + dx, y: holder.y + dy };
+    g.coins.set(c.id, c);
+  }
+  const far = { id: g.nextCoinId++, x: holder.x + reach + 15, y: holder.y };
+  g.coins.set(far.id, far);
+  const before = holder.coins;
+  r = game.step(g, 0.05);
+  assert.strictEqual(holder.coins - before, 3, 'el imán recoge las tres monedas cercanas a la vez');
+  assert.ok(g.coins.has(far.id), 'la moneda de más allá del alcance se queda');
+  assert.ok(r.events.filter((e) => e.type === 'coin').every((e) => e.magnet));
+  run(g, CONFIG.MAGNET_SECONDS);
+  assert.ok(!game.effectsOf(g, holder).includes('m'), 'el imán se acaba a los MAGNET_SECONDS');
+  ok(`imán: solo en Coin Rush, ${CONFIG.MAGNET_GADGETS} en el mapa, ${CONFIG.MAGNET_SECONDS} s recogiendo monedas a ${CONFIG.MAGNET_RADIUS} casillas`);
 }
 
 // Bots: el portador persigue, quien no la lleva huye, en Coin Rush recogen monedas y aguantan partidas enteras.
@@ -377,10 +422,13 @@ async function testNetwork() {
   );
   assert.strictEqual((await ask(ana, 'set_theme', { theme: 'forest' })).error, 'game_in_progress');
   assert.strictEqual((await ask(luis, 'customize_player', { shape: 'circle', color: '#123456' })).error, 'game_in_progress');
-  assert.strictEqual(map.gadgets.length, 3 * CONFIG.GADGETS_PER_TYPE);
+  const lenses = map.mode === 'bomb' ? CONFIG.LENS_GADGETS : 0;
+  const magnets = map.mode === 'coinRush' ? CONFIG.MAGNET_GADGETS : 0;
+  assert.strictEqual(map.gadgets.length, 3 * CONFIG.GADGETS_PER_TYPE + lenses + magnets);
   for (const type of ['trap', 'gum', 'boost']) {
     assert.strictEqual(map.gadgets.filter((g) => g.type === type).length, CONFIG.GADGETS_PER_TYPE);
   }
+  assert.strictEqual(map.gadgets.filter((g) => g.type === 'lens').length, lenses);
   assert.strictEqual(map.players.length, 3);
   assert.strictEqual(new Set(map.players.map((p) => `${p.x},${p.y}`)).size, 3);
   assert.ok(maps.every((m) => JSON.stringify(m.walls) === JSON.stringify(map.walls)));
