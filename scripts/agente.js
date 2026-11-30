@@ -26,6 +26,34 @@ function pedirSi(que) {
   if (!flags.has('--si')) parar(`${que} necesita el «sí» del usuario en esta conversación. Pregunta primero y repite el comando con --si.`);
 }
 
+// Comprueba, sin tocar nada, si la rama actual chocaría con origin/main. Devuelve { estado, archivos }:
+// 'al-dia' (ya contiene main), 'limpio' (main avanzó pero se fusionaría sin conflictos), 'conflicto' o 'desconocido'.
+function conflictosConMain() {
+  try { git('fetch', 'origin', 'main', '--quiet'); } catch { /* sin red: se usa el último origin/main conocido */ }
+  if (!gitOk('rev-parse', '--verify', 'origin/main')) return { estado: 'desconocido', archivos: [] };
+  if (gitOk('merge-base', '--is-ancestor', 'origin/main', 'HEAD')) return { estado: 'al-dia', archivos: [] };
+  // Git >= 2.38: fusión de prueba que no toca el árbol de trabajo (código 1 = conflictos, 129 = no soportado).
+  const nuevo = spawnSync('git', ['merge-tree', '--write-tree', '--name-only', 'HEAD', 'origin/main'], { cwd: ROOT, encoding: 'utf8' });
+  if (nuevo.status === 0) return { estado: 'limpio', archivos: [] };
+  if (nuevo.status === 1) {
+    const lineas = nuevo.stdout.split('\n').slice(1).filter(Boolean);
+    return { estado: 'conflicto', archivos: [...new Set(lineas.filter((l) => !l.startsWith('Auto-merging') && !l.startsWith('CONFLICT')))] };
+  }
+  // Git más antiguo: fusión de prueba clásica; hay conflicto si aparecen marcas.
+  const base = git('merge-base', 'HEAD', 'origin/main');
+  const viejo = spawnSync('git', ['merge-tree', base, 'HEAD', 'origin/main'], { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  if (viejo.status !== 0) return { estado: 'desconocido', archivos: [] };
+  const hay = /^\+?<<<<<<< /m.test(viejo.stdout);
+  return { estado: hay ? 'conflicto' : 'limpio', archivos: [] };
+}
+
+function exigirSinConflictos() {
+  const c = conflictosConMain();
+  if (c.estado === 'conflicto') parar('esta rama choca con main' + (c.archivos.length ? ' en: ' + c.archivos.join(', ') : '') + '. No se sube. Ponla al día con git merge origin/main, resuelve los conflictos con el usuario y repite (FUSION.md, sección 0).');
+  if (c.estado === 'desconocido') parar('no puedo comprobar si choca con main (no hay origin/main). Pide al usuario un git pull y repite (FUSION.md, sección 0).');
+  console.log(c.estado === 'al-dia' ? 'Sin conflictos: la rama contiene lo último de main.' : 'Sin conflictos, pero main ha avanzado: conviene git merge origin/main antes de fusionar.');
+}
+
 const comandos = {
   estado() {
     try { git('fetch', '--all', '--quiet'); } catch { console.log('(aviso: no se pudo hacer git fetch; pide al alumno un git pull y no supongas que estás al día)'); }
@@ -56,6 +84,7 @@ const comandos = {
     const b = actual();
     if (b === 'main') parar('main nunca se sube desde aquí.');
     if (!limpio()) parar('hay cambios sin commit: haz commit antes de subir.');
+    exigirSinConflictos();
     pedirSi('Subir a GitHub');
     fs.writeFileSync(path.join(ROOT, '.subir-ahora'), '');
     console.log(`Creado .subir-ahora para ${b}. En menos de un minuto debe desaparecer y autosubida.log dirá «Subida ${b}».`);
@@ -80,6 +109,11 @@ const comandos = {
     pedirSi('Fusionar en main');
     fs.writeFileSync(path.join(ROOT, '.fusionar-main'), rama);
     console.log(`\nCreado .fusionar-main con «${rama}». Después: ls-remote, web de Render y avisar al otro coautor (FUSION.md, sección 4).`);
+  },
+
+  // conflictos : ¿choca la rama actual con main? (no cambia nada)
+  conflictos() {
+    exigirSinConflictos();
   },
 
   // probar : npm test
@@ -139,7 +173,7 @@ const comandos = {
 };
 
 if (!comandos[cmd]) {
-  console.log('Uso: node scripts/agente.js <estado | probar | start [--parar] | rama <nombre> [base] | subir --si | fusionar <rama> --si --navegador-ok --docs-ok | diario>');
+  console.log('Uso: node scripts/agente.js <estado | conflictos | probar | start [--parar] | rama <nombre> [base] | subir --si | fusionar <rama> --si --navegador-ok --docs-ok | diario>');
   process.exit(cmd ? 1 : 0);
 }
 Promise.resolve(comandos[cmd]()).catch((e) => parar(e.message));

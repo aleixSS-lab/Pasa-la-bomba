@@ -243,15 +243,16 @@ Si algo no se ha podido probar, dilo claramente al usuario y anótalo en el diar
      - Si varias ramas encadenadas sirven, parte de la más avanzada, la que ya contiene a las demás (`git log --graph --oneline --all`). Si son ramas separadas que se contradicen, pregunta al usuario cuál usar.
      - Si partes de otra rama, apúntalo en el diario y en la descripción del pull request («sale de `<rama>`: fusionar después de ella»), porque tu pull request incluirá también sus commits hasta que esa se fusione.
   2. Trabaja, prueba, **actualiza la documentación (sección 0 bis)** y haz commit en la rama.
-  3. **Subida, siempre preguntando antes.** Al terminar la tarea, con el commit hecho y probado, pregunta al usuario: **«¿Subo los cambios a GitHub?»**. Si dice que no, no subas nada. Si dice que sí:
+  3. **Antes de subir, comprueba que no hay conflictos con `main`** (`FUSION.md`, sección 0): `npm run agente -- conflictos`. Si chocan, no se sube: pon la rama al día con `git merge origin/main` y resuelve los conflictos con el usuario.
+  4. **Subida, siempre preguntando antes.** Al terminar la tarea, con el commit hecho y probado, pregunta al usuario: **«¿Subo los cambios a GitHub?»**. Si dice que no, no subas nada. Si dice que sí:
      - Si tu entorno puede hacer `git push` (por ejemplo, Codex en el PC de Adriana con su sesión de GitHub), haz `git push -u origin <rama>` directamente.
      - Si no puede (Claude en Cowork: su red no llega a GitHub), **crea un archivo vacío `.subir-ahora` en la raíz del proyecto**. La tarea programada `PasaLaBomba-autosubida` del Windows de ese coautor lo ve en menos de un minuto, sube las ramas con commits nuevos (nunca `main`, nunca forzado) con su sesión de GitHub y borra el archivo.
      - (`.fusionar-main` es otra cosa: fusiona una rama en `main`. Solo con las comprobaciones y el «sí» que pide `FUSION.md`.)
      - Comprueba el resultado: el archivo `.subir-ahora` desaparece y `autosubida.log` dice «Subida <rama>». Si en dos minutos sigue ahí, la tarea no está instalada en ese ordenador: díselo al usuario y ofrécele instalarla con doble clic en `instalar-autosubida.bat` (una sola vez por ordenador) o usar `subir.bat`.
-  4. Al llegar la rama a GitHub, **GitHub Actions abre el pull request a `main`** (`.github/workflows/abrir-pull-request.yml`), con la primera línea del último commit como título.
-  5. **Fusionar en `main` sigue [`FUSION.md`](FUSION.md):** cuatro comprobaciones antes, el «sí» de quien está con el agente, avance de `main` sin forzar y tres comprobaciones después. Sin eso, nunca se fusiona.
-  6. Las ramas **no se borran** después de fusionarlas: sirven para la presentación. Que GitHub diga que una rama ya fusionada va «N commits behind» es normal (solo significa que `main` ha avanzado después) y **no se arregla**: la rama se queda como foto de lo que se hizo en ella.
-  7. **Ramas sin fusionar que se quedan atrás.** Si `main` avanza (por ejemplo, el otro coautor fusiona algo), `autosubida.ps1` pone al día con `main` las ramas sin fusionar en cada vuelta con petición: crea un commit «Pone al día `<rama>` con main (automático)» y lo sube sin forzar, sin cambiar de rama en el portátil. No toca la rama abierta en el portátil, las que tienen commits sin subir ni las que chocan con `main`: lo apunta en `autosubida.log` como AVISO. Esas las pone al día el agente con `git merge origin/main` dentro de la rama, y los conflictos se resuelven con el usuario.
+  5. Al llegar la rama a GitHub, **GitHub Actions abre el pull request a `main`** (`.github/workflows/abrir-pull-request.yml`), con la primera línea del último commit como título.
+  6. **Fusionar en `main` sigue [`FUSION.md`](FUSION.md):** cuatro comprobaciones antes, el «sí» de quien está con el agente, avance de `main` sin forzar y tres comprobaciones después. Sin eso, nunca se fusiona.
+  7. Las ramas **no se borran** después de fusionarlas: sirven para la presentación. Que GitHub diga que una rama ya fusionada va «N commits behind» es normal (solo significa que `main` ha avanzado después) y **no se arregla**: la rama se queda como foto de lo que se hizo en ella.
+  8. **Ramas sin fusionar que se quedan atrás.** Si `main` avanza (por ejemplo, el otro coautor fusiona algo), `autosubida.ps1` pone al día con `main` las ramas sin fusionar en cada vuelta con petición: crea un commit «Pone al día `<rama>` con main (automático)» y lo sube sin forzar, sin cambiar de rama en el portátil. No toca la rama abierta en el portátil, las que tienen commits sin subir ni las que chocan con `main`: lo apunta en `autosubida.log` como AVISO. Esas las pone al día el agente con `git merge origin/main` dentro de la rama, y los conflictos se resuelven con el usuario.
 - Nunca crees `.subir-ahora` sin el «sí» del usuario en esa misma conversación, y nunca hagas commit en `main`.
 - Si `autosubida.log` dice AVISO o ERROR, explícaselo al alumno. Si tienes forma, confirma también con `git ls-remote` que el commit está en GitHub.
 - Plan B si la tarea no está instalada o falla: `subir.bat`, que el agente puede lanzar con un doble clic si el alumno le da acceso al Explorador de archivos. Si no se abre el pull request automático, dale al alumno el título y una descripción de dos o tres líneas para pegarlos en GitHub.
@@ -344,11 +345,12 @@ Las tareas rutinarias de este documento están empaquetadas en **un solo script*
 
 | Orden | Qué hace |
 |---|---|
+| `npm run agente -- conflictos` | Comprueba si la rama actual choca con `main`, sin cambiar nada en el disco. `subir` la ejecuta sola y se niega si hay conflictos. |
 | `npm run agente -- probar` | Ejecuta `npm test`. |
 | `npm run agente -- start [--parar]` | Arranca el servidor en segundo plano en `http://localhost:3000` (plan B; para jugar con otros, Render o `start.bat`). |
 | `npm run agente -- estado` | `git fetch`, rama actual, últimos commits de `main`, ramas sin fusionar y peticiones pendientes (`.subir-ahora`, `.fusionar-main`). Es la sección 0. |
 | `npm run agente -- rama <prefijo-nombre> [base]` | Crea la rama de la tarea (prefijo `view-`, `game-`, `net-`, `fix-`, `docs-` o `test-`), por defecto desde `main`. Se niega si el nombre no vale, ya existe o hay cambios sin commit. |
-| `npm run agente -- subir --si` | Crea `.subir-ahora`. Se niega en `main` y con cambios sin commit. **`--si` solo se pone con el «sí» del usuario a «¿Subo los cambios a GitHub?».** |
+| `npm run agente -- subir --si` | Comprueba que no hay conflictos con `main` y crea `.subir-ahora`. Se niega en `main` y con cambios sin commit. **`--si` solo se pone con el «sí» del usuario a «¿Subo los cambios a GitHub?».** |
 | `npm run agente -- fusionar <rama> --navegador-ok --docs-ok [--si]` | Comprueba la rama subida tal cual, que contiene `main` y que `npm test` pasa; enseña los commits que entrarían. Con `--si` (el «sí» de `FUSION.md`) crea `.fusionar-main`. `--navegador-ok` y `--docs-ok` los pone el agente solo tras hacer esas dos comprobaciones a mano. |
 | `npm run agente -- diario` | Da el número de la siguiente sesión y la plantilla de entrada de `DIARIO.md`. |
 
