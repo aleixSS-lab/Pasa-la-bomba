@@ -1,7 +1,8 @@
 'use strict';
-// Prueba automática. Tiene dos partes:
+// Prueba automática. Tiene tres partes:
 //   A) Reglas del juego, sin red: velocidades, gadgets, pasar la bomba, explosión y ganador.
 //   B) Partida completa por red con 3 jugadores simulados (con la bomba acelerada para no esperar).
+//   C) Series al mejor de 3 y de 5: formato elegido en la sala, rondas, ganador de la serie y vuelta a la sala.
 // Uso: npm test
 
 const assert = require('assert');
@@ -389,11 +390,79 @@ async function testNetwork() {
   ok('el resultado sigue disponible en la API aunque la sala se vacíe');
 }
 
+// Serie al mejor de 3: el máster elige el formato, se juegan rondas hasta que alguien gana 2 y se puede volver a elegir.
+async function testSeries() {
+  const [ana, luis] = await Promise.all([client(), client()]);
+  const code = (await ask(ana, 'create_room', { name: 'Ana' })).code;
+  assert.ok((await ask(luis, 'join_room', { name: 'Luis', code })).ok);
+
+  const lobby = once(luis, 'room_update');
+  assert.strictEqual((await ask(luis, 'set_series', { best: 3 })).error, 'not_host');
+  assert.strictEqual((await ask(ana, 'set_series', { best: 4 })).error, 'invalid_series');
+  assert.strictEqual((await ask(ana, 'next_round')).error, 'no_next_round');
+  assert.ok((await ask(ana, 'set_series', { best: 3 })).ok);
+  assert.strictEqual((await lobby).series, 3);
+  ok('el máster elige al mejor de 3 en la sala; un jugador o un formato inválido se rechazan');
+
+  [ana, luis].forEach(attachBot);
+  const wins = { Ana: 0, Luis: 0 };
+  let round = 0;
+  let last = null;
+  for (;;) {
+    round++;
+    const starts = once(luis, 'game_start');
+    const over = once(luis, 'game_over');
+    assert.ok((await ask(ana, round === 1 ? 'start_game' : 'next_round')).ok);
+    const begin = await starts;
+    assert.strictEqual(begin.series, 3);
+    assert.strictEqual(begin.round, round);
+    last = await over;
+    for (const name of last.winners) wins[name]++;
+    assert.strictEqual(last.series.best, 3);
+    assert.strictEqual(last.series.round, round);
+    assert.strictEqual(last.series.needed, 2);
+    for (const entry of last.series.scores) assert.strictEqual(entry.wins, wins[entry.name]);
+    if (last.series.over) break;
+    assert.ok(round < 4, 'una serie al mejor de 3 con empates puede alargarse, pero no indefinidamente');
+    assert.strictEqual((await ask(luis, 'next_round')).error, 'not_host');
+  }
+  assert.ok(last.series.winners.length >= 1 && last.series.winners.every((name) => wins[name] >= 2));
+  assert.strictEqual(last.series.winner, last.series.winners.join(', '));
+  assert.strictEqual((await ask(ana, 'next_round')).error, 'no_next_round');
+  const api = await (await fetch(`${URL}/api/games/${code}`)).json();
+  assert.strictEqual(api.series.winner, last.series.winner);
+  assert.strictEqual(api.series.over, true);
+  ok(`serie al mejor de 3 terminada en ${round} rondas (Ana ${wins.Ana} - Luis ${wins.Luis}); gana ${last.series.winner}`);
+
+  // Al volver a la sala se conserva el formato pero no las victorias, y se puede cambiar a al mejor de 5.
+  const back = once(luis, 'room_update');
+  ana.emit('back_to_lobby');
+  let room = await back;
+  while (room.status !== 'lobby') room = await once(luis, 'room_update');
+  assert.strictEqual(room.series, 3);
+  const five = once(luis, 'room_update');
+  assert.ok((await ask(ana, 'set_series', { best: 5 })).ok);
+  assert.strictEqual((await five).series, 5);
+  const starts = once(luis, 'game_start');
+  assert.ok((await ask(ana, 'start_game')).ok);
+  const begin = await starts;
+  assert.strictEqual(begin.series, 5);
+  assert.strictEqual(begin.round, 1);
+  assert.strictEqual((await ask(ana, 'set_series', { best: 1 })).error, 'game_in_progress');
+  ok('al volver a la sala se cambia a al mejor de 5, la serie empieza de cero y no se cambia durante la partida');
+
+  ana.close();
+  luis.close();
+  await new Promise((r) => setTimeout(r, 300));
+}
+
 async function main() {
   console.log('Prueba de Pasa la bomba\n\nA) Reglas del juego');
   testRules();
   console.log('\nB) Partida completa por red');
   await testNetwork();
+  console.log('\nC) Series al mejor de 3 y de 5');
+  await testSeries();
   console.log('\nTodo correcto.');
   io.close();
   process.exit(0);

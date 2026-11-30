@@ -8,12 +8,13 @@ Registro de cómo se ha construido el juego con agentes de IA. Tiene dos partes:
 
 # Resumen para la presentación
 
-*Última actualización: sesión 25, 24-11-2026.*
+*Última actualización: sesión 26, 30-11-2026.*
 
 ## Estado actual
 
 - **Publicado:** https://pasa-la-bomba-0db0.onrender.com (Render, gratis). Se actualiza solo con cada fusión en `main`.
 - **Funciona:** salas con código, selector de mapa y modo, cinco estanques teletransportadores de varias formas y tamaños por mapa, skins personalizables, Coin Rush, cuatro tipos de bomba, gadgets, esprint y resultados detallados. Todo el trabajo de `game-modos-bombas-estadisticas` está integrado en `main` (`ae024f8`); Render ya sirve esa versión.
+- **Nuevo, en la rama `game-mejor-de-3` (sin fusionar):** el máster elige en la sala de espera partida única, al mejor de 3 o al mejor de 5, tanto antes de empezar como al volver a la sala tras jugar; vale para los dos modos.
 - **Pendiente conocido:** al terminar una partida y volver a la sala de espera, puede no aparecer el selector de mapas (fallo observado en la sesión 21 de Aleix).
 - **No funciona todavía:** el enlace de invitación sigue diciendo `localhost` si el máster entra así (el arreglo de la sesión 3 no llegó a guardarse; ver sesión 5).
 - **Sin probar:** una partida real entre personas en PC distintos (ya basta con la web de Render). `start.bat` y el túnel quedan como plan B.
@@ -51,6 +52,7 @@ Registro de cómo se ha construido el juego con agentes de IA. Tiene dos partes:
 | 23 | 23-11 | Interfaz cian angular para la sala | Paneles grafito, líneas técnicas cian y entradas oscuras |
 | 24 | 23–24-11 | Coin Rush, tipos de bomba, resultados e integración | `npm test` y partida local de dos jugadores pasan; sesiones de ambos autores preservadas |
 | 25 | 24-11 | Verificación de GitHub y Render | `main` en `ae024f8`; sala publicada comprobada con modos, mapas y skins |
+| 26 | 30-11 | Series al mejor de 3 y al mejor de 5 | Selector de formato en la sala (antes de jugar y al volver), rondas con marcador y ganador de la serie; reaplicado sobre el `main` nuevo con modos |
 
 ## 1. Herramientas de IA
 
@@ -94,6 +96,7 @@ Registro de cómo se ha construido el juego con agentes de IA. Tiene dos partes:
 | «En modo coin no funciona y los mapas son muy feos, no se parecen a la foto» | Se descubre que el servidor local era anterior al modo nuevo; se aclaran las monedas y se ensaya una estética nueva del bosque, luego revertida a petición de Adriana |
 | «No me gusta nada la estética del mapa; prefiero la anterior» | Se revierten los senderos y el aumento reciente de densidad y textura, conservando las mecánicas de juego |
 | «Está igual el mapa; cámbialo, hazlo mejor o devuélvelo al de antes» | La reversión anterior no había quitado el rediseño inicial; se restauran los dibujos y colores del mapa desde la rama base |
+| «Haz la función de al mejor de 3… en la sala, antes de empezar y después de acabar una partida, con la opción de al mejor de 3 y de 5» | Selector de formato en la sala de espera, rondas encadenadas y marcador de victorias |
 
 ## 4. Qué tuvo que investigar el alumno
 
@@ -113,6 +116,7 @@ La IA eligió y explicó las tecnologías, pero el alumno tiene que poder defend
 - Cómo reservar zonas decorativas en un mapa aleatorio y ajustar la densidad de obstáculos sin cerrar rutas.
 - Cómo el servidor detecta la entrada en una zona interactiva y transmite cambios de apariencia a todos los clientes.
 - Cómo crear fondos técnicos con gradientes lineales CSS y mantener el contraste de los campos de formulario.
+- Cómo el servidor guarda el estado de una serie (rondas ganadas por jugador) en la sala y no en la partida, para que sobreviva entre rondas, y por qué solo el máster puede cambiar el formato.
 
 ## 5. Qué no funcionó a la primera
 
@@ -128,6 +132,7 @@ La IA eligió y explicó las tecnologías, pero el alumno tiene que poder defend
 - **Una conversación de la IA trabajaba con copias viejas** de los documentos mientras otras conversaciones avanzaban → la norma de leer el repositorio antes de empezar lo detectó (sesión 9) y no se pisó nada.
 - **Lo que las pruebas automáticas no dicen:** si el juego es divertido o está equilibrado. Hace falta jugar con personas.
 - **Los primeros mapas parecían bloques repetidos y el desierto estaba demasiado vacío** → se redibujaron los obstáculos según cada tema, se añadieron puntos de interés y se aumentó la densidad de cactus.
+- **Series al mejor de 3 y 5:** el primer commit salió de un `main` viejo y, al ir a subirlo, `main` ya llevaba Coin Rush, estanques y skins, con conflictos en servidor, cliente y documentación → se descartó el parche y se reaplicó la función sobre el código nuevo, ahora compatible con los dos modos y con empates.
 
 ---
 
@@ -1077,3 +1082,37 @@ La IA eligió y explicó las tecnologías, pero el alumno tiene que poder defend
 **Pendiente de investigar por el alumno:** por qué a veces no aparece el selector de mapas al volver a la sala de espera, fallo anotado por Aleix en su sesión 21.
 
 **Siguiente paso:** avisar a Aleix de que haga `git pull` antes de continuar.
+
+---
+
+## Sesión 26 — 2026-11-30 — Series al mejor de 3 y al mejor de 5
+
+**Autor:** Aleix.
+**Herramienta:** Claude Code (Anthropic), modelo `claude-sonnet-5-5`.
+
+**Qué se pidió:** «haz la función de al mejor de 3, te la tiene que dar el juego en la sala tanto antes de empezar una partida y después de acabar una partida y querer volver a la sala, ahí te tiene que dar la opción de seleccionar al mejor de 3 y también al mejor de 5». Después, a la pregunta de la IA sobre subir los cambios, dio permiso de subida.
+
+**Qué se hizo:**
+
+- Rama `game-mejor-de-3`, sobre el `main` actual (`0453f5b`).
+- Servidor (`server/index.js`): la sala guarda el formato (`series`: 1, 3 o 5), la ronda y las victorias de serie de cada jugador, separadas de las victorias acumuladas de la sala. Eventos nuevos `set_series` y `next_round`, solo del máster. `game_start` lleva `series` y `round`; `room_update` lleva `series`; la API y `game_over` llevan un objeto `series` (`best`, `round`, `needed`, `over`, `winner`, `winners`, `scores`).
+- Cada ronda ganada suma una victoria a su ganador (o a todos si empatan, como en Coin Rush); la serie acaba cuando alguien llega a 2 (al mejor de 3) o a 3 (al mejor de 5). Vale en los dos modos.
+- Cliente: selector de formato en la sala de espera con el mismo estilo que el de modo; es la misma pantalla antes de la primera partida y al volver tras jugar. Los invitados lo ven desactivado. En los resultados: título «Ronda N: …» o «¡Has ganado la serie!», marcador de rondas, «Siguiente ronda» (solo máster) y «Volver a la sala». En la partida: «Ronda N · formato». Anuncios para lector de pantalla.
+- `test/smoke.js`: nueva parte C con una serie completa al mejor de 3 y el cambio a al mejor de 5.
+
+**Decisiones y por qué:**
+
+- Decidió el alumno: el selector está en la sala de espera y también al volver de una partida. Decidió la IA: volver a la sala cierra la serie y borra las victorias, aunque se conserve el formato; así nadie queda atrapado en una serie a medias. Se descartó una votación entre jugadores para no complicar la sala.
+- Decidió la IA: partida única sigue siendo la opción por defecto, para no cambiar cómo se juega hasta ahora.
+- Decidió la IA: el contador de la serie es nuevo y no reutiliza `wins`, que ya cuenta las victorias de toda la sala y se muestra en las estadísticas.
+- Con permiso del alumno, la IA pidió acceso de escritura al repositorio y subió la rama.
+
+**Qué falló y cómo se arregló:**
+
+- El primer commit salió de un `main` antiguo. Al ir a subirlo, `main` había avanzado (estanques, skins, sala neón, Coin Rush y bombas especiales) y chocaban servidor, cliente, textos y documentación. En vez de resolver los conflictos a ciegas, se anuló la fusión, se leyó el código nuevo y se reaplicó la función encima, teniendo en cuenta los modos y los empates.
+- Primera captura del selector: quedaba en dos columnas porque la regla de la serie iba antes que la del selector de modo y perdía; se movió después. En los resultados, «Salir» se salía de la tarjeta con tres botones; se dejó que pasen a otra línea.
+- No se pudo ejecutar `npm test` con las dependencias reales (este entorno no tiene `express` ni `socket.io` y no puede instalarlas). Se ejecutó la prueba completa (A, B y C) con módulos falsos en memoria hechos solo para eso, y la interfaz con un navegador y un `socket.io` simulado. **Falta lanzar `npm test` de verdad y jugar una serie con dos pestañas.**
+
+**Pendiente de investigar por el alumno:** cómo guarda el servidor el estado de la serie (`seriesWins`, `round`, `seriesOver`) en la sala en vez de en la partida; por qué `next_round` y `set_series` comprueban que quien los envía es el máster; qué es un módulo falso (*stub*) y qué no demuestra.
+
+**Siguiente paso:** el alumno lanza `probar.bat` y prueba con dos pestañas una serie al mejor de 3 y otra al mejor de 5, en bomba y en Coin Rush; si va bien, se fusiona según `FUSION.md`.
