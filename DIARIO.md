@@ -8,7 +8,7 @@ Registro de cómo se ha construido el juego con agentes de IA. Tiene dos partes:
 
 # Resumen para la presentación
 
-*Última actualización: sesión 31, 30-11-2026.*
+*Última actualización: sesión 32, 30-11-2026.*
 
 ## Estado actual
 
@@ -59,8 +59,9 @@ Registro de cómo se ha construido el juego con agentes de IA. Tiene dos partes:
 | 27 | 30-11 | Comandos para que los agentes trabajen sin pedir permisos sueltos | `scripts/agente.js`, comandos `/` y permisos preaprobados con un seguro contra commits en `main` |
 | 28 | 30-11 | Interfaz transparente, minimapa oculto con bomba, lupa e imán | Cuatro ramas encadenadas; dudas del imán y la lupa resueltas con un test antes de programar |
 | 29 | 30-11 | Bots | El máster añade y quita bots en la sala; persiguen, huyen y recogen monedas con las mismas reglas que una persona; probados con partidas enteras de bots |
-| 30 | 30-11 | Verificación de las fusiones | Se anotan las comprobaciones posteriores a fusionar las series y los bots en `main` (GitHub y Render) |
-| 31 | 30-11 | Gadgets nuevos: hielo, escudo y reloj | Hielo (patinar con inercia, en los dos modos); escudo y reloj solo en Pasa la bomba; probados con pruebas nuevas y captura de los iconos |
+| 30 | 30-11 | Revisión del README tras un conflicto | Sin restos de conflicto; corregidas cinco cosas desfasadas. Al ir a subir, `main` había avanzado y la rama chocaba en el diario: se rehízo encima |
+| 31 | 30-11 | Verificación de las fusiones | Se anotan las comprobaciones posteriores a fusionar las series y los bots en `main` (GitHub y Render). Numerada 29 en su rama; renumerada al resolver el conflicto |
+| 32 | 30-11 | Gadgets nuevos: hielo, escudo y reloj | Hielo (patinar con inercia, en los dos modos); escudo y reloj solo en Pasa la bomba; probados con pruebas nuevas y captura de los iconos |
 
 ## 1. Herramientas de IA
 
@@ -1330,7 +1331,50 @@ La IA eligió y explicó las tecnologías, pero el alumno tiene que poder defend
 
 **Siguiente paso:** el alumno juega contra los bots (una persona y uno o varios bots, en bomba y en Coin Rush) y ajusta los tres valores de `config.js` si son demasiado fáciles o difíciles; después se fusiona `game-bots` según `FUSION.md`.
 
-## Sesión 30 — 2026-11-30 — Verificación de las fusiones de series y bots
+---
+
+## Sesión 30 — 2026-11-30 — Revisión del README tras un conflicto
+
+**Autor:** Aleix.
+**Herramienta:** Claude en la aplicación de escritorio, modelo `claude-opus-5-5`. Misma conversación que las sesiones 5, 9 y 13.
+
+**Qué se pidió:**
+
+1. «Sí» (subir la rama de la sesión 13) y «también después verifica que el README.md esté bien, ya que ha habido un conflicto».
+2. «Antes, verifica que no haya conflictos» (antes de subir la revisión).
+
+**Qué se hizo:**
+
+- **Subida de la sesión 13:** `docs-equipo-adriana` ya estaba subida y fusionada en `main` desde otra conversación; no hizo falta nada.
+- **Revisión del `README.md`:** sin marcas de conflicto (`<<<<<<<`, `=======`, `>>>>>>>`) en `main` ni en ninguna rama, y la fusión `36963bd` conservó las dos partes (series y comandos para agentes). Comparado con el código de `main`, se corrigieron cinco cosas desfasadas:
+  - Decía que el proyecto se hizo solo con Claude; también con Codex/ChatGPT.
+  - Decía que «el otro coautor revisa y fusiona»; desde la sesión 11 basta el «sí» de quien trabaja con el agente y las comprobaciones de `FUSION.md`.
+  - A los comandos para agentes les faltaban `probar` y `start` (añadidos hoy en `66615ca`), y no se nombraban los comandos `/`.
+  - Al ejemplo de la API le faltaba el campo `theme` (el mapa), que el servidor sí devuelve.
+  - El imán repetía su radio («a 1,75 casillas»), que es un valor de `config.js`; la norma del `README` es no copiarlos para que no se desfasen.
+- Lo nuevo de los bots, la lupa, el imán, el minimapa oculto y la interfaz transparente se comprobó contra el código y está bien.
+- Rama `docs-readme-revision`, desde `main` (en `7352e04`).
+
+**Decisiones y por qué:**
+
+- **Los commits se hicieron sin cambiar de rama en el portátil** (decisión de la IA): otra conversación estaba usando la carpeta, así que la rama se construyó sobre `main` sin tocar los archivos de trabajo, y `npm test` se pasó en una copia aparte.
+- Solo se corrigió lo que no cuadraba con el código o con las normas.
+
+**Qué falló y cómo se arregló:**
+
+- **La primera versión de la rama chocaba con `main`.** Mientras se revisaba, se fusionaron en GitHub los pull requests #21 (`game-bots`) y #22 (`game-iman`, con la lupa, el minimapa y la interfaz transparente). Al simular la fusión antes de subir (lo pidió el alumno), salió un conflicto en `DIARIO.md`: las dos ramas habían escrito una «sesión 29» y tocaban la tabla del resumen. El `README` se fusionaba bien. Como la rama aún no se había subido, se rehízo encima del `main` nuevo y la entrada pasó a ser la sesión 30.
+- **Incoherencia en el diario de `main`** (no se toca, las entradas no se reescriben): la entrada de los bots se titula «Sesión 28», igual que la de la interfaz, aunque la tabla la cuenta como la 29; y el resumen seguía diciendo «última actualización: sesión 28». El resumen ya está corregido; la entrada de los bots debe leerse como la sesión 29.
+- Sigue sin existir `GET /api/lan` en el servidor (sesión 5); el `README` no lo menciona.
+
+**Pendiente de investigar por el alumno:** cómo se resuelve un conflicto de git; qué es `git merge-tree` (simular una fusión sin tocar los archivos).
+
+**Siguiente paso:** subir `docs-readme-revision` y fusionarla en `main` con las comprobaciones de `FUSION.md`.
+
+---
+
+## Sesión 31 — 2026-11-30 — Verificación de las fusiones de series y bots
+
+*(En su rama se numeró 29; se renumeró a 31 al resolver el conflicto con `main`, donde la 29 ya es la de los bots, y con la sesión 30.)*
 
 **Autor:** Aleix.
 **Herramienta:** Claude Code (Claude Sonnet 5.5).
@@ -1350,7 +1394,7 @@ La IA eligió y explicó las tecnologías, pero el alumno tiene que poder defend
 **Pendiente de investigar por el alumno:** diferencia entre fusionar con avance rápido y con un commit de fusión (el pull request #21 creó un commit de fusión, `FUSION.md` pide avance rápido); por qué el entorno de la IA no puede dejar archivos en el portátil.
 **Siguiente paso:** crear una sala en Render y probar un par de bots; avisar a Adriana de que haga `git pull`.
 
-## Sesión 31 — 2026-11-30 — Gadgets nuevos: hielo, escudo y reloj
+## Sesión 32 — 2026-11-30 — Gadgets nuevos: hielo, escudo y reloj
 
 **Autor:** Aleix.
 **Herramienta:** Claude Code (Claude Sonnet 5.5).
