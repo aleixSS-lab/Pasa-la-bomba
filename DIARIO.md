@@ -18,6 +18,7 @@ Registro de cómo se ha construido el juego con agentes de IA. Tiene dos partes:
 - **Nuevo, en la rama `game-bots` (sin fusionar):** el máster añade y quita bots en la sala de espera; juegan solos con las mismas reglas, en los dos modos y en series, y cuentan como jugadores (basta una persona y un bot para jugar).
 - **Para los agentes (sesión 27):** `npm run agente -- estado | probar | start | rama | subir | fusionar | diario`, atajos con palabras («ejecutar subir» = `/subir`) y, en Claude Code, comandos `/` y permisos preaprobados en `.claude/`; el «sí» del usuario sigue siendo obligatorio. Desde la ampliación 2 de la sesión 27, antes de subir una rama se comprueba que no choca con `main` (`FUSION.md`, sección 0).
 - **Nuevo, en las ramas de la sesión 28 (sin fusionar, encadenadas hasta `game-iman`):** la interfaz se aclara si un jugador pasa por debajo; quien lleva la bomba no ve el minimapa; lupa en Pasa la bomba (flechas hacia los jugadores y minimapa unos segundos) e imán en Coin Rush (recoge solas las monedas cercanas).
+- **Pendientes:** lista completa en `TODO.md` (sesión 36).
 - **Pendiente conocido:** al terminar una partida y volver a la sala de espera, puede no aparecer el selector de mapas (fallo observado en la sesión 21 de Aleix).
 - **No funciona todavía:** el enlace de invitación sigue diciendo `localhost` si el máster entra así (el arreglo de la sesión 3 no llegó a guardarse; ver sesión 5).
 - **Sin probar:** una partida real entre personas en PC distintos (ya basta con la web de Render). `start.bat` y el túnel quedan como plan B.
@@ -59,6 +60,7 @@ Registro de cómo se ha construido el juego con agentes de IA. Tiene dos partes:
 | 27 | 30-11 | Comandos para que los agentes trabajen sin pedir permisos sueltos | `scripts/agente.js`, comandos `/` y permisos preaprobados con un seguro contra commits en `main` |
 | 28 | 30-11 | Interfaz transparente, minimapa oculto con bomba, lupa e imán | Cuatro ramas encadenadas; dudas del imán y la lupa resueltas con un test antes de programar |
 | 29 | 30-11 | Bots | El máster añade y quita bots en la sala; persiguen, huyen y recogen monedas con las mismas reglas que una persona; probados con partidas enteras de bots |
+| 36 | 30-11 | Lista de pendientes `TODO.md` | Recoge lo pendiente de las sesiones 4, 5, 12, 14 y 28 y el ajuste nuevo de la descripción por modo; los agentes la marcan al terminar |
 
 
 ## 1. Herramientas de IA
@@ -1328,4 +1330,32 @@ La IA eligió y explicó las tecnologías, pero el alumno tiene que poder defend
 **Pendiente de investigar por el alumno:** qué es una búsqueda en anchura y por qué da el camino más corto en una cuadrícula; por qué la IA solo toca el `input` del bot; qué cambia en el equilibrio del juego si se suben `BOT_MISTAKE_CHANCE` o `BOT_THINK_SECONDS`.
 
 **Siguiente paso:** el alumno juega contra los bots (una persona y uno o varios bots, en bomba y en Coin Rush) y ajusta los tres valores de `config.js` si son demasiado fáciles o difíciles; después se fusiona `game-bots` según `FUSION.md`.
+
+---
+
+## Sesión 36 — 2026-11-30 — Lista de ajustes pendientes (`TODO.md`)
+
+**Autor:** Aleix.
+**Herramienta:** Claude en la aplicación de escritorio, modelo `claude-opus-5-5`. Misma conversación que las sesiones 12, 14 y 28. Se numera 36 porque otras conversaciones tienen las sesiones 30 a 35 en ramas sin fusionar.
+
+**Qué se pidió:** «Tienes que añadir que en el menú de partida, si seleccionas un modo u otro, la descripción cambie según el juego, pero añádelo en cosas que hacer, en view; este chat será solo para añadir ajustes pendientes de hacer, un TODO». Preguntado dónde guardarlo, el alumno eligió un `TODO.md` nuevo y pidió añadir «todo lo pendiente que tenemos en los otros .md que hemos sacado de este mismo chat».
+
+**Qué se hizo:**
+
+- `TODO.md` nuevo, con secciones por prefijo de rama (`view-`, accesibilidad, `game-`, `net-`, `fix-`, pruebas, opcionales) y una sección «Hecho». Cada tarea dice de qué sesión sale.
+- Ajuste nuevo, en `view-`: que la explicación de «Cómo se juega» cambie según el modo elegido (Pasa la bomba o Coin Rush). **No se ha programado:** solo se apunta.
+- Recogidos los pendientes de la lluvia de ideas (sesión 12), `/api/lan` (sesiones 3 y 5), la partida real desde otro PC y el ajuste de lupas e imanes (sesión 28). Antes de apuntarlos, la IA revisó `main` para no listar como pendiente lo que otras conversaciones ya habían hecho (esprint, mapas, skins, estadísticas, series y bots pasan a «Hecho»).
+- `CLAUDE.md` (secciones 0, 0 bis, 5 y 8) y `AGENTS.md`: leer `TODO.md` al empezar y marcar las tareas al terminarlas.
+
+**Decisiones y por qué:**
+
+- **Archivo propio en vez de dentro del diario** (decisión del alumno): las entradas del diario no se pueden editar una vez escritas, así que no sirven para ir tachando tareas.
+- **Las tareas hechas se marcan, no se borran** (decisión de la IA): así se ve en la presentación qué se pidió y cuándo se terminó.
+- **Se incluye el fallo del selector de mapas** (sesión 21, de otra conversación), porque estaba como «pendiente conocido» en el resumen del diario.
+
+**Qué falló y cómo se arregló:** nada. Una búsqueda rápida por palabras clave daba falsos positivos (por ejemplo, «bot» aparecía dentro de «bottom»); se comprobó cada caso en `config.js` y en el diario antes de marcarlo como hecho.
+
+**Pendiente de investigar por el alumno:** qué es una lista de tareas en Markdown (`- [ ]` y `- [x]`) y cómo la muestra GitHub.
+
+**Siguiente paso:** seguir apuntando ajustes en esta conversación; Adriana empieza por la descripción según el modo.
 

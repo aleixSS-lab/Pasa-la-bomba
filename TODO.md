@@ -1,0 +1,69 @@
+# TODO.md — Ajustes pendientes
+
+Lista de lo que queda por hacer en **Pasa la bomba**. Se amplía desde una conversación de Claude dedicada solo a apuntar ajustes, y recoge también los pendientes que había repartidos por `DIARIO.md` y `CLAUDE.md` (sesiones 4, 5, 12, 14 y 28).
+
+**Cómo se usa** (cualquier agente: Claude, Codex u otro):
+
+- Al empezar una sesión, mira si lo que te piden está aquí y en qué rama tendría que ir.
+- Al terminar una tarea de la lista, márcala con `[x]` y la sesión del diario donde se hizo, en la misma rama y el mismo commit. No la borres: así se ve en la presentación qué se pidió y cuándo se hizo.
+- Cada tarea va en su propia rama con el prefijo de su sección (`CLAUDE.md`, sección 6.3).
+- Reparto (sesión 12): **Adriana** hace estética y usabilidad (`view-`) y **Aleix** jugabilidad (`game-`). Lo demás está sin asignar.
+- Entrega hacia el **2-12-2026**: lo que no sea necesario para entregar va detrás.
+
+## Estética y usabilidad (`view-`, Adriana)
+
+- [ ] **Descripción del modo según lo elegido.** En la pantalla de inicio (y en la sala de espera), al seleccionar Pasa la bomba o Coin Rush, la explicación de «Cómo se juega» cambia para contar las reglas de ese juego (objetivo, gadgets propios: lupa o imán). Hoy solo explica Pasa la bomba. *(Pedido el 30-11.)*
+- [ ] Que los jugadores se distingan mejor en el mapa. *(Sesiones 4 y 12.)*
+- [ ] Flecha en el borde de la pantalla que señale siempre al portador de la bomba (o a ti, si la llevas). Ahora solo hay flechas mientras dura la lupa. *(Sesión 12.)*
+- [ ] Explosión con partículas y un pequeño temblor de pantalla, desactivados con `prefers-reduced-motion`. *(Sesión 12.)*
+- [ ] Mecha que se acorta y parpadea en los últimos 5 segundos. *(Sesión 12.)*
+- [ ] Iconos animados en «Cómo se juega». *(Sesión 12.)*
+
+## Accesibilidad (`view-`, sin asignar)
+
+- [ ] Modo de alto contraste o paleta para daltónicos. *(Sesión 12.)*
+- [ ] Teclas configurables. *(Sesión 12.)*
+- [ ] Opción de texto más grande en el marcador. *(Sesión 12.)*
+
+## Jugabilidad (`game-`, Aleix)
+
+- [ ] Ajustar jugando cuántas lupas e imanes hay y cuánto duran (`LENS_*` y `MAGNET_*` en `config.js`). *(Sesión 28.)*
+- [ ] Gadgets nuevos: escudo (no se puede recibir la bomba 3 s) e hielo (resbalas). Los portales ya los cubren los estanques. *(Sesión 12.)*
+- [ ] Mapa que se encoge en las últimas rondas. *(Sesión 12.)*
+- [ ] Dos bombas a la vez con 6 a 8 jugadores. *(Sesión 12.)*
+
+## Red y salas (`net-`, sin asignar)
+
+- [ ] Reconexión: al refrescar la página, volver a la misma sala. *(Sesión 12.)*
+- [ ] Modo espectador o proyector, para enseñar la partida en la exposición. *(Sesión 12.)*
+- [ ] Indicador de ping junto al apodo. *(Sesión 12.)*
+- [ ] Lista de salas abiertas o «partida rápida». *(Sesión 12.)*
+
+## Fallos (`fix-`)
+
+- [ ] El endpoint `GET /api/lan` no existe en el servidor: el enlace de invitación dice `localhost` si el máster entra así. Solo afecta al plan B del portátil. *(Sesiones 3 y 5.)*
+- [ ] Al volver a la sala de espera tras una partida, a veces no aparece el selector de mapas. *(Sesión 21.)*
+
+## Pruebas
+
+- [ ] Una partida real con otra persona desde otro PC, en la web de Render. *(Sesiones 3, 7 y 12.)*
+- [ ] Probar `start.bat` y el túnel (plan B). *(Sesión 1.)*
+
+## Solo si se pide expresamente (`CLAUDE.md` los excluye)
+
+- [ ] Sonido con la Web Audio API, sin archivos ni dependencias y con botón de silencio. *(Sesión 12.)*
+- [ ] Selector de idiomas con catalán (`i18n.js` ya lo prepara). *(Sesiones 5 y 12.)*
+- [ ] Versión `.exe` además de la web (sin decidir qué incluye; necesita una herramienta de empaquetado). *(Sesión 5.)*
+
+## Hecho (de las listas anteriores)
+
+- [x] Esprint con tiempo de recarga. *(Sesión 15.)*
+- [x] Tipos de mapa: tres mapas temáticos elegibles. *(Sesiones 16 a 19.)*
+- [x] Elegir color y forma en la sala. *(Sesión 22.)*
+- [x] Estadísticas al final de la partida. *(Sesión 24.)*
+- [x] Series al mejor de 3 y al mejor de 5. *(Sesión 26.)*
+- [x] Minimapa. *(Sesión 22 o anterior.)*
+- [x] Aviso para el lector de pantalla a los 5 s de la explosión.
+- [x] Interfaz que se aclara si un jugador pasa por debajo; minimapa oculto al portador; lupa; imán. *(Sesión 28.)*
+- [x] Bots en la sala. *(Sesión 29.)*
+- [x] Botón para volver a jugar con la misma sala.
