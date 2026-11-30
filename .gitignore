@@ -4,3 +4,5 @@ prueba.log
 subir.bat
 .subir-ahora
 .fusionar-main
+
+.servidor.pid
