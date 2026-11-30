@@ -67,16 +67,18 @@ const comandos = {
     if (fs.existsSync(log)) console.log('\nautosubida.log (final):\n' + fs.readFileSync(log, 'utf8').trim().split('\n').slice(-5).join('\n'));
   },
 
-  // rama <prefijo-nombre> [rama-base]   (por defecto, main)
+  // rama <prefijo-nombre>   (siempre desde main actualizado: regla de Aleix, sesión 27)
   rama() {
-    const [nombre, base = 'main'] = pos;
+    const [nombre, otra] = pos;
+    if (otra && otra !== 'main' && otra !== 'origin/main') parar('las ramas salen siempre de main (CLAUDE.md 6.3), no de «' + otra + '». Si necesitas algo de una rama sin fusionar, pregunta al usuario: primero se fusiona en main.');
     const re = new RegExp(`^(${PREFIJOS.join('|')})(-[a-z0-9]+){1,4}$`);
     if (!nombre || !re.test(nombre)) parar(`nombre de rama no válido. Usa prefijo (${PREFIJOS.join(', ')}) + 1 a 4 palabras en minúsculas sin tildes, separadas por guiones.`);
     if (gitOk('rev-parse', '--verify', nombre)) parar(`la rama ${nombre} ya existe.`);
     if (!limpio()) parar('hay cambios sin commit. Avisa al usuario antes de cambiar de rama.');
-    git('checkout', '-b', nombre, base);
+    try { git('fetch', 'origin', 'main', '--quiet'); } catch { console.log('(aviso: no se pudo traer main de GitHub; se usa el último que se conoce)'); }
+    const base = gitOk('rev-parse', '--verify', 'origin/main') ? 'origin/main' : 'main';
+    git('checkout', '--no-track', '-b', nombre, base);
     console.log(`Rama ${nombre} creada a partir de ${base}.`);
-    if (base !== 'main') console.log('Apúntalo en el diario y en el pull request: fusionar después de ' + base + '.');
   },
 
   // subir --si : pide a la tarea de Windows que suba la rama actual
@@ -173,7 +175,7 @@ const comandos = {
 };
 
 if (!comandos[cmd]) {
-  console.log('Uso: node scripts/agente.js <estado | conflictos | probar | start [--parar] | rama <nombre> [base] | subir --si | fusionar <rama> --si --navegador-ok --docs-ok | diario>');
+  console.log('Uso: node scripts/agente.js <estado | conflictos | probar | start [--parar] | rama <nombre> | subir --si | fusionar <rama> --si --navegador-ok --docs-ok | diario>');
   process.exit(cmd ? 1 : 0);
 }
 Promise.resolve(comandos[cmd]()).catch((e) => parar(e.message));

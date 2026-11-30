@@ -26,11 +26,11 @@ Este archivo lo debe leer cualquier agente de IA antes de tocar el proyecto (Cla
 1. **Ponte al día con el repositorio antes de hacer nada nuevo.** Los dos coautores trabajan a la vez con agentes distintos, así que puede haber cambios que no conoces:
    - `git fetch --all` y `git pull` en `main`.
    - `git log --oneline main -10` y `git branch -a`: mira qué se ha fusionado y qué ramas nuevas hay del otro coautor.
-   - **Busca qué puedes aprovechar.** Revisa las ramas sin fusionar (`git log --oneline main..origin/<rama>` y `git diff --stat main...origin/<rama>`) y las últimas entradas del diario: código, normas, scripts o arreglos que sirvan para lo que te piden, o que toquen los mismos archivos. Si los hay, tu rama sale de esa rama y no de `main` (sección 6.3). Dile al usuario en una línea qué has encontrado y de qué rama partes.
+   - **Mira qué hay sin fusionar.** Revisa las ramas sin fusionar (`git log --oneline main..origin/<rama>` y `git diff --stat main...origin/<rama>`) y las últimas entradas del diario: código, normas, scripts o arreglos que sirvan para lo que te piden, o que toquen los mismos archivos. **Tu rama sale siempre de `main` (sección 6.3), nunca de esa rama.** Si necesitas algo de ella, díselo al usuario en una línea: primero se fusiona esa en `main` (con `FUSION.md`) y después empiezas.
    - Si alguien está haciendo justo lo mismo que te piden, no lo dupliques: avisa y pregunta antes de empezar.
    - Si no puedes conectar con GitHub (sección 10), no supongas que estás al día: pide al alumno que haga `git pull` antes de seguir y díselo con esas palabras.
 2. Lee este archivo entero (puede haber cambiado con lo que acabas de traer) y el **resumen** y la **última entrada** de `DIARIO.md`, que dicen en qué punto está el proyecto y qué quedó pendiente.
-3. Ejecuta `git status`. Si hay cambios sin commit de una sesión anterior, avisa al usuario antes de tocar nada. Después crea la rama de la tarea a partir de `main` actualizado o de la rama que vayas a aprovechar (sección 6.3).
+3. Ejecuta `git status`. Si hay cambios sin commit de una sesión anterior, avisa al usuario antes de tocar nada. Después crea la rama de la tarea a partir de `main` actualizado (sección 6.3).
 4. Ejecuta `npm test` para partir de un estado que funciona. Si falla, díselo al usuario antes de empezar lo que te pida.
 5. Lee la sección 10 (limitaciones del entorno de la IA) para no prometer cosas que no puedes hacer.
 
@@ -237,11 +237,9 @@ Si algo no se ha podido probar, dilo claramente al usuario y anótalo en el diar
 - Nombre: prefijo + dos o tres palabras en castellano, en minúsculas, sin tildes y separadas por guiones.
 - Si una petición mezcla temas, usa el prefijo de lo principal. Si son dos cosas independientes, dos ramas.
 - Flujo de cada rama:
-  1. **Elige de dónde parte la rama:**
-     - Por defecto, de `main` actualizado: `git checkout main`, `git pull` y `git checkout -b <prefijo-nombre>`.
-     - **Si una rama sin fusionar tiene algo que te sirve o toca los mismos archivos** (el diario casi siempre), parte de ella: `git checkout -b <prefijo-nombre> origin/<esa-rama>`. No clones el repositorio otra vez: trabaja en la copia que ya tiene el alumno y crea tu rama encima de la otra. Así aprovechas su trabajo y evitas conflictos.
-     - Si varias ramas encadenadas sirven, parte de la más avanzada, la que ya contiene a las demás (`git log --graph --oneline --all`). Si son ramas separadas que se contradicen, pregunta al usuario cuál usar.
-     - Si partes de otra rama, apúntalo en el diario y en la descripción del pull request («sale de `<rama>`: fusionar después de ella»), porque tu pull request incluirá también sus commits hasta que esa se fusione.
+  1. **La rama parte siempre de `main` actualizado** (regla de Aleix, sesión 27): `git checkout main`, `git pull` y `git checkout -b <prefijo-nombre>`, o `npm run agente -- rama <prefijo-nombre>`. Nunca de otra rama sin fusionar, aunque toque los mismos archivos.
+     - **Si necesitas algo de una rama que aún no está en `main`** (código, normas o el diario de otra tarea): no construyas encima de ella. Pregunta al usuario; lo normal es fusionar primero esa rama en `main` con `FUSION.md`, hacer `git pull` y crear la tuya después. Si no se puede esperar, haz tu tarea sin eso y resuelve los conflictos al ponerla al día con `git merge origin/main` (`FUSION.md`, sección 0).
+     - Así cada pull request contiene solo lo suyo, y fusionar una rama no obliga a fusionar otras antes.
   2. Trabaja, prueba, **actualiza la documentación (sección 0 bis)** y haz commit en la rama.
   3. **Antes de subir, comprueba que no hay conflictos con `main`** (`FUSION.md`, sección 0): `npm run agente -- conflictos`. Si chocan, no se sube: pon la rama al día con `git merge origin/main` y resuelve los conflictos con el usuario.
   4. **Subida, siempre preguntando antes.** Al terminar la tarea, con el commit hecho y probado, pregunta al usuario: **«¿Subo los cambios a GitHub?»**. Si dice que no, no subas nada. Si dice que sí:
@@ -349,7 +347,7 @@ Las tareas rutinarias de este documento están empaquetadas en **un solo script*
 | `npm run agente -- probar` | Ejecuta `npm test`. |
 | `npm run agente -- start [--parar]` | Arranca el servidor en segundo plano en `http://localhost:3000` (plan B; para jugar con otros, Render o `start.bat`). |
 | `npm run agente -- estado` | `git fetch`, rama actual, últimos commits de `main`, ramas sin fusionar y peticiones pendientes (`.subir-ahora`, `.fusionar-main`). Es la sección 0. |
-| `npm run agente -- rama <prefijo-nombre> [base]` | Crea la rama de la tarea (prefijo `view-`, `game-`, `net-`, `fix-`, `docs-` o `test-`), por defecto desde `main`. Se niega si el nombre no vale, ya existe o hay cambios sin commit. |
+| `npm run agente -- rama <prefijo-nombre>` | Crea la rama de la tarea (prefijo `view-`, `game-`, `net-`, `fix-`, `docs-` o `test-`) siempre desde `main` actualizado (`origin/main`). Se niega si el nombre no vale, ya existe o hay cambios sin commit. |
 | `npm run agente -- subir --si` | Comprueba que no hay conflictos con `main` y crea `.subir-ahora`. Se niega en `main` y con cambios sin commit. **`--si` solo se pone con el «sí» del usuario a «¿Subo los cambios a GitHub?».** |
 | `npm run agente -- fusionar <rama> --navegador-ok --docs-ok [--si]` | Comprueba la rama subida tal cual, que contiene `main` y que `npm test` pasa; enseña los commits que entrarían. Con `--si` (el «sí» de `FUSION.md`) crea `.fusionar-main`. `--navegador-ok` y `--docs-ok` los pone el agente solo tras hacer esas dos comprobaciones a mano. |
 | `npm run agente -- diario` | Da el número de la siguiente sesión y la plantilla de entrada de `DIARIO.md`. |
