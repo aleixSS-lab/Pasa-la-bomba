@@ -121,6 +121,7 @@ test/     smoke.js (prueba automática)
 | [CLAUDE.md](CLAUDE.md) | Normas que sigue cualquier agente de IA que trabaje en el proyecto. |
 | [AGENTS.md](AGENTS.md) | Entrada para Codex y otros agentes; remite a `CLAUDE.md`. |
 | [FUSION.md](FUSION.md) | Qué se comprueba antes y después de fusionar un cambio en `main` (lo que se publica). |
+| `scripts/agente.js` y `.claude/` | Comandos para agentes (`npm run agente -- estado`, `rama`, `subir`, `fusionar`, `diario`), comandos `/` y permisos de Claude Code. Ver `CLAUDE.md`, sección 9 bis. |
 
 ## Autores
 

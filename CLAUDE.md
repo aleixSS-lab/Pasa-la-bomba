@@ -322,11 +322,32 @@ npm start       arranca el servidor en http://localhost:3000
 npm test        comprueba las reglas y simula una partida completa (tarda unos 10 segundos)
 https://pasa-la-bomba-0db0.onrender.com   el juego publicado (rama main)
 start.bat       plan B: arranca servidor y túnel en el portátil, y muestra la URL para compartir
+npm run agente -- <orden>   comandos para agentes (ver «9 bis»): estado, rama, subir, fusionar, diario
 probar.bat      npm install + npm test con doble clic; deja el resultado en prueba.log
 subir.bat       plan B: sube a GitHub la rama en la que estés, con doble clic
 instalar-autosubida.bat   instala la subida bajo petición en ese ordenador (una vez por coautor)
 quitar-autosubida.bat     la quita
 ```
+
+## 9 bis. Comandos para agentes (sin pedir permisos sueltos)
+
+Las tareas rutinarias de este documento están empaquetadas en **un solo script**, `scripts/agente.js`, que vale para cualquier agente (Claude, Codex u otro) y solo usa Node y git. Así el agente ejecuta un comando conocido y con las comprobaciones puestas, en vez de una cadena de comandos sueltos que piden permiso uno por uno.
+
+| Orden | Qué hace |
+|---|---|
+| `npm run agente -- estado` | `git fetch`, rama actual, últimos commits de `main`, ramas sin fusionar y peticiones pendientes (`.subir-ahora`, `.fusionar-main`). Es la sección 0. |
+| `npm run agente -- rama <prefijo-nombre> [base]` | Crea la rama de la tarea (prefijo `view-`, `game-`, `net-`, `fix-`, `docs-` o `test-`), por defecto desde `main`. Se niega si el nombre no vale, ya existe o hay cambios sin commit. |
+| `npm run agente -- subir --si` | Crea `.subir-ahora`. Se niega en `main` y con cambios sin commit. **`--si` solo se pone con el «sí» del usuario a «¿Subo los cambios a GitHub?».** |
+| `npm run agente -- fusionar <rama> --navegador-ok --docs-ok [--si]` | Comprueba la rama subida tal cual, que contiene `main` y que `npm test` pasa; enseña los commits que entrarían. Con `--si` (el «sí» de `FUSION.md`) crea `.fusionar-main`. `--navegador-ok` y `--docs-ok` los pone el agente solo tras hacer esas dos comprobaciones a mano. |
+| `npm run agente -- diario` | Da el número de la siguiente sesión y la plantilla de entrada de `DIARIO.md`. |
+
+**Para Claude Code (`.claude/`).** El proyecto trae:
+
+- **Comandos `/`:** `/empezar`, `/rama`, `/probar`, `/diario`, `/subir` y `/fusionar` (carpeta `.claude/commands/`). Cada uno es el procedimiento de esta guía, listo para lanzar.
+- **Permisos preaprobados** (`.claude/settings.json`): `npm test`, `npm run agente`, y los comandos de git que no destruyen nada (`status`, `log`, `diff`, `show`, `branch`, `fetch`, `ls-remote`, `merge-base`, `add`, `commit`, `checkout -b`). Prohibidos: `push --force`, `reset --hard`, `rebase` y borrar ramas.
+- **Un seguro** (`scripts/no-commit-en-main.js`, se ejecuta antes de cada comando de terminal): bloquea `git commit` estando en `main` y cualquier `git push` hacia `main` o forzado.
+
+**Lo que no cambia.** Estos comandos quitan permisos *técnicos*, no las normas: el «sí» del usuario sigue siendo obligatorio para subir y fusionar, y nada de esto toca `main` sin `FUSION.md`. Los permisos de `.claude/settings.json` solo los lee Claude Code; Codex y otros agentes siguen las mismas normas leyendo este archivo y `AGENTS.md`, y usan los mismos comandos `npm run agente`.
 
 ## 10. Limitaciones del entorno de la IA
 

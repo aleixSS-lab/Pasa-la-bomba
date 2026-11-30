@@ -8,12 +8,13 @@ Registro de cómo se ha construido el juego con agentes de IA. Tiene dos partes:
 
 # Resumen para la presentación
 
-*Última actualización: sesión 21, 23-11-2026.*
+*Última actualización: sesión 22, 30-11-2026.*
 
 ## Estado actual
 
 - **Publicado:** https://pasa-la-bomba-0db0.onrender.com (Render, gratis). Se actualiza solo con cada fusión en `main`.
 - **Funciona:** salas con código, tres mapas pixelados elegibles por quien crea la sala, obstáculos y puntos de interés temáticos, más cactus en el desierto, bomba, gadgets, esprint con recarga y el resto de la partida. Las ramas se integraron en `main` por avance directo y las referencias remotas quedaron en el mismo commit.
+- **Para los agentes (sesión 22):** `npm run agente -- estado | rama | subir | fusionar | diario` y, en Claude Code, comandos `/` y permisos preaprobados en `.claude/`; el «sí» del usuario sigue siendo obligatorio.
 - **Pendiente para Adriana:** al terminar una partida y volver a la sala de espera, no aparece el selector de mapas.
 - **No funciona todavía:** el enlace de invitación sigue diciendo `localhost` si el máster entra así (el arreglo de la sesión 3 no llegó a guardarse; ver sesión 5).
 - **Sin probar:** una partida real entre personas en PC distintos (ya basta con la web de Render). `start.bat` y el túnel quedan como plan B.
@@ -47,6 +48,7 @@ Registro de cómo se ha construido el juego con agentes de IA. Tiene dos partes:
 | 19 | 18-11 | Más cactus en el desierto | Más grupos de obstáculos y mayor presencia de cactus |
 | 20 | 23-11 | Integrar mapas temáticos con la rama de esprint | Rama visual puesta al día con `game-esprint`; conflictos resueltos conservando ambos cambios |
 | 21 | 23-11 | Integración de ramas y comprobación de mapas | `main` y las ramas quedaron en el mismo commit; bug del selector al volver a la sala anotado para Adriana |
+| 22 | 30-11 | Comandos para que los agentes trabajen sin pedir permisos sueltos | `scripts/agente.js`, comandos `/` y permisos preaprobados con un seguro contra commits en `main` |
 
 ## 1. Herramientas de IA
 
@@ -75,6 +77,7 @@ Registro de cómo se ha construido el juego con agentes de IA. Tiene dos partes:
 | «Que los emoticonos sean tal cual lo que son» | Dibujos en canvas en vez de emojis |
 | «Que los agentes suban todo sin tener que darle clic a un .bat» | El agente pregunta y, con el sí, deja una marca que una tarea de Windows convierte en `git push`; GitHub Actions abre el pull request |
 | «Haz un nuevo documento que haga el rol de normas… verificar un número x de cosas que podemos establecer tú y yo mediante un test» | `FUSION.md`: qué comprobar antes y después de fusionar en `main`, decidido con preguntas tipo test |
+| «Mejorar el informe para los agentes, creando comandos para que hagan cosas sin permisos» | La IA lo concretó con un test (comandos `/` + permisos preaprobados) y puso `--si` en subir y fusionar para no saltarse el «sí» |
 | «Vamos a hacer de mi parte jugabilidad el esprint con tiempo de recarga» | Primera tarea del reparto; los valores los propuso la IA y quedan en `config.js` para ajustarlos jugando |
 | «Mira a ver si nos vendría bien Vercel y Supabase» | La IA leyó su documentación y los descartó; propuso Render, que no obliga a cambiar el código |
 | «Las demás ramas tienen commits behind, arréglalo y si es mejor crear otra función para arreglarse automáticamente hazlo» | La IA vio que «behind» en una rama ya fusionada no es un fallo y preguntó; se automatizó solo lo útil: poner al día las ramas sin fusionar |
@@ -938,3 +941,32 @@ La IA eligió y explicó las tecnologías, pero el alumno tiene que poder defend
 **Pendiente de investigar por el alumno:** qué hace que el selector no vuelva a aparecer al regresar a la sala de espera.
 
 **Siguiente paso:** Adriana arregla el selector en una rama `view-` propia; después se prueba y se integra según `FUSION.md`.
+
+---
+
+## Sesión 22 — 2026-11-30 — Comandos para que los agentes trabajen sin pedir permisos sueltos
+
+**Autor:** Aleix.
+**Herramienta:** Claude (Cowork), modelo Sonnet 5.5.
+
+**Qué se pidió:** «Vamos a mejorar el informe para los agentes, creando comandos para que los agentes hagan cosas sin permisos». Antes, Aleix pidió el esprint (ya hecho en la sesión 15, así que no se repitió). Preguntado el tipo de comandos, eligió «comandos `/` y permisos preaprobados». No contestó qué acciones deben poder hacerse solas: la IA supuso probar, crear rama y commit, y escribir el diario sin preguntar; subir y fusionar siguen pidiendo «sí».
+
+**Qué se hizo** (rama `docs-comandos-agentes`, desde `main`, que ya contiene todo):
+
+- `scripts/agente.js`: un solo script con `estado`, `rama`, `subir`, `fusionar` y `diario`, que empaqueta las normas de `CLAUDE.md` 0 y 6.3 y de `FUSION.md`. Disponible como `npm run agente -- …`.
+- `.claude/commands/`: `/empezar`, `/rama`, `/probar`, `/diario`, `/subir`, `/fusionar`.
+- `.claude/settings.json`: permisos preaprobados (`npm test`, `npm run agente`, git sin acciones destructivas) y prohibidos (`push --force`, `reset --hard`, `rebase`, borrar ramas).
+- `scripts/no-commit-en-main.js`: seguro que bloquea `git commit` en `main` y los `git push` hacia `main` o forzados.
+- `CLAUDE.md` (sección 9 bis y lista de comandos), `AGENTS.md` y `README.md` actualizados.
+
+**Decisiones y por qué:**
+
+- **Un script en vez de muchos permisos:** pedir permiso para cada `git …` suelto es lo que frena a los agentes; un comando conocido con las comprobaciones dentro se puede preaprobar sin perder control.
+- **`--si` obligatorio** para subir y fusionar, y `--navegador-ok --docs-ok` para fusionar: el script no puede probar el navegador ni leer la documentación, así que lo declara el agente tras hacerlo. Quitar permisos técnicos no sustituye el «sí» del usuario.
+- **Los permisos de `.claude/settings.json` solo valen para Claude Code.** Codex tiene su propio sistema; para él los mismos comandos `npm run agente` y las normas escritas.
+
+**Qué falló y cómo se arregló:** `git fetch` no funciona desde el entorno de Claude (sin red a GitHub); `estado` lo avisa y pide un `git pull` al alumno en vez de suponer que está al día. Probado: nombre de rama inválido, rama existente, cambios sin commit y el seguro con cinco comandos. No se ha probado `subir`/`fusionar` hasta el final con la tarea de Windows ni los comandos `/` dentro de Claude Code.
+
+**Pendiente de investigar por el alumno:** cómo gestiona Codex los permisos (`~/.codex`, reglas de aprobación) para dar a Adriana lo equivalente; qué es un *hook* de Claude Code.
+
+**Siguiente paso:** pedir permiso para subir la rama; después, probar `/subir` en una tarea real y decidir si se fusiona según `FUSION.md`.
