@@ -4,6 +4,7 @@
 // Solo usa Node y git. Nunca toca main, nunca fuerza, y subir/fusionar exigen --si (el «sí» del usuario).
 const { execFileSync, spawnSync } = require('child_process');
 const fs = require('fs');
+const http = require('http');
 const path = require('path');
 
 const ROOT = path.join(__dirname, '..');
@@ -81,6 +82,38 @@ const comandos = {
     console.log(`\nCreado .fusionar-main con «${rama}». Después: ls-remote, web de Render y avisar al otro coautor (FUSION.md, sección 4).`);
   },
 
+  // probar : npm test
+  probar() {
+    const t = spawnSync('npm', ['test'], { cwd: ROOT, stdio: 'inherit', shell: true });
+    process.exit(t.status === 0 ? 0 : 1);
+  },
+
+  // start [--parar] : arranca el servidor (npm start) en segundo plano en http://localhost:3000
+  // Para jugar con otras personas: start.bat (túnel) o la web de Render.
+  async start() {
+    const pidFile = path.join(ROOT, '.servidor.pid');
+    const port = process.env.PORT || 3000;
+    if (flags.has('--parar')) {
+      if (!fs.existsSync(pidFile)) return console.log('No hay servidor arrancado desde aquí.');
+      try { process.kill(+fs.readFileSync(pidFile, 'utf8')); console.log('Servidor parado.'); } catch { console.log('El servidor ya no estaba en marcha.'); }
+      return fs.unlinkSync(pidFile);
+    }
+    const responde = () => new Promise((ok) => {
+      http.get({ host: '127.0.0.1', port, path: '/', timeout: 1000 }, (r) => { r.resume(); ok(r.statusCode === 200); }).on('error', () => ok(false)).on('timeout', function () { this.destroy(); ok(false); });
+    });
+    if (await responde()) return console.log(`Ya hay un servidor en http://localhost:${port}`);
+    if (!fs.existsSync(path.join(ROOT, 'node_modules'))) parar('faltan las dependencias: pide al usuario probar.bat (el entorno de la IA no puede hacer npm install).');
+    const log = fs.openSync(path.join(ROOT, 'servidor.log'), 'w');
+    const hijo = require('child_process').spawn(process.execPath, ['server/index.js'], { cwd: ROOT, detached: true, stdio: ['ignore', log, log] });
+    hijo.unref();
+    fs.writeFileSync(pidFile, String(hijo.pid));
+    for (let i = 0; i < 20; i++) {
+      await new Promise((r) => setTimeout(r, 250));
+      if (await responde()) return console.log(`Servidor en marcha: http://localhost:${port} (pararlo: npm run agente -- start --parar). Para jugar con otras personas: start.bat o la web de Render.`);
+    }
+    parar('el servidor no responde; mira servidor.log.');
+  },
+
   // diario : número de la siguiente sesión y plantilla de entrada
   diario() {
     const txt = fs.readFileSync(path.join(ROOT, 'DIARIO.md'), 'utf8');
@@ -106,7 +139,7 @@ const comandos = {
 };
 
 if (!comandos[cmd]) {
-  console.log('Uso: node scripts/agente.js <estado | rama <nombre> [base] | subir --si | fusionar <rama> --si --navegador-ok --docs-ok | diario>');
+  console.log('Uso: node scripts/agente.js <estado | probar | start [--parar] | rama <nombre> [base] | subir --si | fusionar <rama> --si --navegador-ok --docs-ok | diario>');
   process.exit(cmd ? 1 : 0);
 }
-comandos[cmd]();
+Promise.resolve(comandos[cmd]()).catch((e) => parar(e.message));

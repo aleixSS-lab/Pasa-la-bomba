@@ -1,4 +1,4 @@
 ---
-description: Ejecutar las pruebas automáticas del juego
+description: Ejecutar las pruebas automáticas (equivale a decir «ejecutar probar»)
 ---
-Ejecuta `npm test` y cuenta el resultado en una o dos frases. Si falla, no sigas con lo que estabas haciendo: explica qué ha fallado y arréglalo o pregunta. Si tu entorno no tiene `node_modules/`, pide al usuario `probar.bat` y lee `prueba.log`.
+Ejecuta `npm run agente -- probar` (es `npm test`) y cuenta el resultado en una o dos frases. Si falla, no sigas con lo que estabas haciendo: explica qué ha fallado y arréglalo o pregunta. Si faltan dependencias, pide al usuario `probar.bat` y lee `prueba.log`.

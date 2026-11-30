@@ -8,13 +8,13 @@ Registro de cómo se ha construido el juego con agentes de IA. Tiene dos partes:
 
 # Resumen para la presentación
 
-*Última actualización: sesión 26, 30-11-2026.*
+*Última actualización: sesión 26 (ampliada), 30-11-2026.*
 
 ## Estado actual
 
 - **Publicado:** https://pasa-la-bomba-0db0.onrender.com (Render, gratis). Se actualiza solo con cada fusión en `main`.
 - **Funciona:** salas con código, selector de mapa y modo, cinco estanques teletransportadores de varias formas y tamaños por mapa, skins personalizables, Coin Rush, cuatro tipos de bomba, gadgets, esprint y resultados detallados. Todo el trabajo de `game-modos-bombas-estadisticas` está integrado en `main` (`ae024f8`); Render ya sirve esa versión.
-- **Para los agentes (sesión 26):** `npm run agente -- estado | rama | subir | fusionar | diario` y, en Claude Code, comandos `/` y permisos preaprobados en `.claude/`; el «sí» del usuario sigue siendo obligatorio.
+- **Para los agentes (sesión 26):** `npm run agente -- estado | probar | start | rama | subir | fusionar | diario`, atajos con palabras («ejecutar subir» = `/subir`) y, en Claude Code, comandos `/` y permisos preaprobados en `.claude/`; el «sí» del usuario sigue siendo obligatorio.
 - **Pendiente conocido:** al terminar una partida y volver a la sala de espera, puede no aparecer el selector de mapas (fallo observado en la sesión 21 de Aleix).
 - **No funciona todavía:** el enlace de invitación sigue diciendo `localhost` si el máster entra así (el arreglo de la sesión 3 no llegó a guardarse; ver sesión 5).
 - **Sin probar:** una partida real entre personas en PC distintos (ya basta con la web de Render). `start.bat` y el túnel quedan como plan B.
@@ -82,6 +82,7 @@ Registro de cómo se ha construido el juego con agentes de IA. Tiene dos partes:
 | «Que los agentes suban todo sin tener que darle clic a un .bat» | El agente pregunta y, con el sí, deja una marca que una tarea de Windows convierte en `git push`; GitHub Actions abre el pull request |
 | «Haz un nuevo documento que haga el rol de normas… verificar un número x de cosas que podemos establecer tú y yo mediante un test» | `FUSION.md`: qué comprobar antes y después de fusionar en `main`, decidido con preguntas tipo test |
 | «Mejorar el informe para los agentes, creando comandos para que hagan cosas sin permisos» | La IA lo concretó con un test (comandos `/` + permisos preaprobados) y puso `--si` en subir y fusionar para no saltarse el «sí» |
+| «Haz que probar, subir y start sean comandos: `/subir` o «ejecutar subir» hacen lo mismo» | La IA añadió `probar` y `start` al script, `/start`, y una regla escrita para que cualquier agente entienda las frases; decir «ejecutar subir» cuenta como el «sí» |
 | «Vamos a hacer de mi parte jugabilidad el esprint con tiempo de recarga» | Primera tarea del reparto; los valores los propuso la IA y quedan en `config.js` para ajustarlos jugando |
 | «Mira a ver si nos vendría bien Vercel y Supabase» | La IA leyó su documentación y los descartó; propuso Render, que no obliga a cambiar el código |
 | «Las demás ramas tienen commits behind, arréglalo y si es mejor crear otra función para arreglarse automáticamente hazlo» | La IA vio que «behind» en una rama ya fusionada no es un fallo y preguntó; se automatizó solo lo útil: poner al día las ramas sin fusionar |
@@ -1111,3 +1112,23 @@ La IA eligió y explicó las tecnologías, pero el alumno tiene que poder defend
 **Siguiente paso:** pedir permiso para subir la rama; después, probar `/subir` en una tarea real y decidir si se fusiona según `FUSION.md`.
 
 **Integración con `main`:** al subir la rama, `main` había avanzado (sesiones 22 a 25 del otro autor: Coin Rush, bombas, skins, estanques). Se hizo `git merge origin/main` en la rama; el único conflicto fue `DIARIO.md` y se conservaron las dos series de sesiones, renumerando esta como 26.
+
+### Ampliación de la sesión 26 — atajos `probar`, `subir` y `start`
+
+**Qué se pidió:** «Haz que probar, subir y start sean comandos: si hago /subir ejecute subir o si digo "ejecutar subir" haga lo mismo; hazlo con los tres».
+
+**Qué se hizo** (rama `docs-comandos-atajos`, sale de `docs-comandos-agentes`, que aún no está en `main`: fusionar después de ella):
+
+- `scripts/agente.js` gana `probar` (`npm test`) y `start` (arranca el servidor en segundo plano en `localhost:3000`, con `--parar` para pararlo; deja `servidor.log` y `.servidor.pid`, ignorados por git).
+- `/start` nuevo y `/probar` y `/subir` reescritos en `.claude/commands/`.
+- `CLAUDE.md` (9 bis) y `AGENTS.md`: regla de que «ejecutar probar/subir/start» y `/probar`, `/subir`, `/start` son lo mismo, en cualquier agente.
+
+**Decisiones y por qué:**
+
+- **Las frases las entiende el agente por la regla escrita**, no el sistema: solo las `/` son comandos reales de Claude Code. Por eso la regla está en `CLAUDE.md` y `AGENTS.md`, que leen todos.
+- **«Ejecutar subir» cuenta como el «sí»** a «¿Subo los cambios a GitHub?», porque es una orden directa del usuario. Fusionar en `main` no tiene atajo: sigue necesitando `FUSION.md`.
+- **`start` solo arranca en local.** Para jugar con otros hay Render o `start.bat` (túnel), que el agente no puede ejecutar desde Windows.
+
+**Qué falló y cómo se arregló:** nada. Probado: arrancar, repetir (detecta que ya está), responder 200, parar, y `probar` («Todo correcto»).
+
+**Siguiente paso:** subir esta rama (con «ejecutar subir», ya vale) y fusionar las dos ramas de comandos según `FUSION.md`.

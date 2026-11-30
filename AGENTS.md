@@ -19,4 +19,5 @@ Lo imprescindible:
 - **Cada petición distinta, en su propia rama** (un documento nuevo, `docs-`; un cambio visual, `view-`...), y cada rama se sube al terminarla.
 - **Para fusionar en `main`, sigue [`FUSION.md`](FUSION.md):** cuatro comprobaciones antes (`npm test`, navegador, documentación, sin conflictos), el «sí» de quien está contigo, `git push origin <rama>:main` sin forzar, y tres comprobaciones después (GitHub, web de Render, avisar al otro coautor).
 - **Usa los comandos del proyecto** (`CLAUDE.md` 9 bis): `npm run agente -- estado | rama <nombre> | subir --si | fusionar <rama> … | diario`. Hacen las comprobaciones por ti; `--si` solo con el «sí» del usuario. En Claude Code hay además comandos `/` y permisos preaprobados en `.claude/`.
+- **Atajos:** «ejecutar probar» (`npm test`), «ejecutar subir» (`npm run agente -- subir --si`, y cuenta como el «sí» para subir esa rama) y «ejecutar start» (arranca el servidor en local) se hacen sin más preguntas; también si lo escribe como `/probar`, `/subir` o `/start`. Ver `CLAUDE.md` 9 bis.
 - Si encuentras un fallo que no te han pedido arreglar, avisa y pregunta.
