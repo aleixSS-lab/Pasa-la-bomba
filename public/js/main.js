@@ -391,7 +391,7 @@ socket.on('game_event', (event) => {
     if (event.effectType === 'explosive') announce(t('announce_explosive_bomb'));
     if (event.bombType === 'mystery') announce(t('announce_mystery_bomb'));
   } else if (event.type === 'gadget' && event.by === me) {
-    notify(t(`announce_${event.kind}`));
+    notify(t(event.kind === 'clock' ? (event.delta > 0 ? 'announce_clock_up' : (event.delta < 0 ? 'announce_clock_down' : 'announce_clock_none')) : `announce_${event.kind}`));
   } else if (event.type === 'teleport' && event.by === me) {
     notify(t('announce_teleport'));
   } else if (event.type === 'coin' && event.by === me) {

@@ -8,7 +8,7 @@ Registro de cómo se ha construido el juego con agentes de IA. Tiene dos partes:
 
 # Resumen para la presentación
 
-*Última actualización: sesión 28, 30-11-2026.*
+*Última actualización: sesión 32, 30-11-2026.*
 
 ## Estado actual
 
@@ -59,7 +59,9 @@ Registro de cómo se ha construido el juego con agentes de IA. Tiene dos partes:
 | 27 | 30-11 | Comandos para que los agentes trabajen sin pedir permisos sueltos | `scripts/agente.js`, comandos `/` y permisos preaprobados con un seguro contra commits en `main` |
 | 28 | 30-11 | Interfaz transparente, minimapa oculto con bomba, lupa e imán | Cuatro ramas encadenadas; dudas del imán y la lupa resueltas con un test antes de programar |
 | 29 | 30-11 | Bots | El máster añade y quita bots en la sala; persiguen, huyen y recogen monedas con las mismas reglas que una persona; probados con partidas enteras de bots |
-
+| 30 | 30-11 | Revisión del README tras un conflicto | Sin restos de conflicto; corregidas cinco cosas desfasadas. Al ir a subir, `main` había avanzado y la rama chocaba en el diario: se rehízo encima |
+| 31 | 30-11 | Verificación de las fusiones | Se anotan las comprobaciones posteriores a fusionar las series y los bots en `main` (GitHub y Render). Numerada 29 en su rama; renumerada al resolver el conflicto |
+| 32 | 30-11 | Gadgets nuevos: hielo, escudo y reloj | Hielo (patinar con inercia, en los dos modos); escudo y reloj solo en Pasa la bomba; probados con pruebas nuevas y captura de los iconos |
 
 ## 1. Herramientas de IA
 
@@ -1350,3 +1352,94 @@ La IA eligió y explicó las tecnologías, pero el alumno tiene que poder defend
 
 **Siguiente paso:** el alumno juega contra los bots (una persona y uno o varios bots, en bomba y en Coin Rush) y ajusta los tres valores de `config.js` si son demasiado fáciles o difíciles; después se fusiona `game-bots` según `FUSION.md`.
 
+---
+
+## Sesión 30 — 2026-11-30 — Revisión del README tras un conflicto
+
+**Autor:** Aleix.
+**Herramienta:** Claude en la aplicación de escritorio, modelo `claude-opus-5-5`. Misma conversación que las sesiones 5, 9 y 13.
+
+**Qué se pidió:**
+
+1. «Sí» (subir la rama de la sesión 13) y «también después verifica que el README.md esté bien, ya que ha habido un conflicto».
+2. «Antes, verifica que no haya conflictos» (antes de subir la revisión).
+
+**Qué se hizo:**
+
+- **Subida de la sesión 13:** `docs-equipo-adriana` ya estaba subida y fusionada en `main` desde otra conversación; no hizo falta nada.
+- **Revisión del `README.md`:** sin marcas de conflicto (`<<<<<<<`, `=======`, `>>>>>>>`) en `main` ni en ninguna rama, y la fusión `36963bd` conservó las dos partes (series y comandos para agentes). Comparado con el código de `main`, se corrigieron cinco cosas desfasadas:
+  - Decía que el proyecto se hizo solo con Claude; también con Codex/ChatGPT.
+  - Decía que «el otro coautor revisa y fusiona»; desde la sesión 11 basta el «sí» de quien trabaja con el agente y las comprobaciones de `FUSION.md`.
+  - A los comandos para agentes les faltaban `probar` y `start` (añadidos hoy en `66615ca`), y no se nombraban los comandos `/`.
+  - Al ejemplo de la API le faltaba el campo `theme` (el mapa), que el servidor sí devuelve.
+  - El imán repetía su radio («a 1,75 casillas»), que es un valor de `config.js`; la norma del `README` es no copiarlos para que no se desfasen.
+- Lo nuevo de los bots, la lupa, el imán, el minimapa oculto y la interfaz transparente se comprobó contra el código y está bien.
+- Rama `docs-readme-revision`, desde `main` (en `7352e04`).
+
+**Decisiones y por qué:**
+
+- **Los commits se hicieron sin cambiar de rama en el portátil** (decisión de la IA): otra conversación estaba usando la carpeta, así que la rama se construyó sobre `main` sin tocar los archivos de trabajo, y `npm test` se pasó en una copia aparte.
+- Solo se corrigió lo que no cuadraba con el código o con las normas.
+
+**Qué falló y cómo se arregló:**
+
+- **La primera versión de la rama chocaba con `main`.** Mientras se revisaba, se fusionaron en GitHub los pull requests #21 (`game-bots`) y #22 (`game-iman`, con la lupa, el minimapa y la interfaz transparente). Al simular la fusión antes de subir (lo pidió el alumno), salió un conflicto en `DIARIO.md`: las dos ramas habían escrito una «sesión 29» y tocaban la tabla del resumen. El `README` se fusionaba bien. Como la rama aún no se había subido, se rehízo encima del `main` nuevo y la entrada pasó a ser la sesión 30.
+- **Incoherencia en el diario de `main`** (no se toca, las entradas no se reescriben): la entrada de los bots se titula «Sesión 28», igual que la de la interfaz, aunque la tabla la cuenta como la 29; y el resumen seguía diciendo «última actualización: sesión 28». El resumen ya está corregido; la entrada de los bots debe leerse como la sesión 29.
+- Sigue sin existir `GET /api/lan` en el servidor (sesión 5); el `README` no lo menciona.
+
+**Pendiente de investigar por el alumno:** cómo se resuelve un conflicto de git; qué es `git merge-tree` (simular una fusión sin tocar los archivos).
+
+**Siguiente paso:** subir `docs-readme-revision` y fusionarla en `main` con las comprobaciones de `FUSION.md`.
+
+---
+
+## Sesión 31 — 2026-11-30 — Verificación de las fusiones de series y bots
+
+*(En su rama se numeró 29; se renumeró a 31 al resolver el conflicto con `main`, donde la 29 ya es la de los bots, y con la sesión 30.)*
+
+**Autor:** Aleix.
+**Herramienta:** Claude Code (Claude Sonnet 5.5).
+**Qué se pidió:** «Sí, fusiona en main» (series), «probado, sube» y «Sí, fusiona en main» (bots).
+**Qué se hizo:** se registran las comprobaciones posteriores a fusionar que pide `FUSION.md`, sección 4.
+
+- **Series (`game-mejor-de-3`):** fusionadas en `main`; en la web de Render el `i18n.js` servido ya traía las claves de la serie. Quedó sin anotar hasta ahora.
+- **Bots (`game-bots`):** fusionados el 30-11 con el pull request #21 (`3d3a552`), 4 commits: los bots, la puesta al día con `main`, el arreglo de una prueba intermitente y su nota. GitHub: `main` contiene la rama. Render: el `i18n.js` publicado contiene `add_bot`, `remove_bot` y `bot_note` («Añadir bot»).
+
+**Decisiones y por qué:** la fusión de los bots la hizo el alumno desde GitHub, porque la petición `.fusionar-main` que dejó la IA estaba en el entorno de la IA y no en el portátil, donde la lee la tarea de Windows. La IA no tocó `main`.
+**Qué falló y cómo se arregló:**
+
+- Quien probó los bots en Render no veía los botones: Render solo publica `main` y los bots aún no estaban fusionados. No era un fallo de código.
+- Antes de fusionar, la IA no puso `--navegador-ok` hasta que el alumno probó la rama a mano, porque no podía arrancar el servidor real desde su entorno.
+- Aún no se ha comprobado en la web real que, al crear una sala, aparezcan los botones de bots: se comprobó solo el archivo de textos publicado.
+
+**Pendiente de investigar por el alumno:** diferencia entre fusionar con avance rápido y con un commit de fusión (el pull request #21 creó un commit de fusión, `FUSION.md` pide avance rápido); por qué el entorno de la IA no puede dejar archivos en el portátil.
+**Siguiente paso:** crear una sala en Render y probar un par de bots; avisar a Adriana de que haga `git pull`.
+
+## Sesión 32 — 2026-11-30 — Gadgets nuevos: hielo, escudo y reloj
+
+**Autor:** Aleix.
+**Herramienta:** Claude Code (Claude Sonnet 5.5).
+**Qué se pidió:** «vamos a hacer dos gafjets nuevos, hielo: hace que patines en el mapa. Escudo: con el puedes estar 3 segundos con un escudo que no te pueden pasar la bomba. Un reloj: sirve para augmentar 2,5 segundos el cronometro. Los gafjets iran todos en el de pasa la bomba y el unico que se podra utilizar en coin rush es el de hielo.»
+**Qué se hizo:**
+
+- Servidor (`config.js`, `game.js`): tres gadgets nuevos. **Hielo** (`ICE_*`): durante 3 s la velocidad del jugador se acerca despacio a la que piden las teclas, así que se sigue deslizando al soltarlas y cuesta girar; en los dos modos, 8 en el mapa. **Escudo** (`SHIELD_*`): 3 s sin poder recibir la bomba; solo en Pasa la bomba, 4 en el mapa. **Reloj** (`CLOCK_*`): solo en Pasa la bomba, 4 en el mapa.
+- Cliente: tres iconos nuevos dibujados en el canvas (copo de nieve, escudo, reloj), burbuja azul alrededor de quien tiene escudo, leyenda y textos, y avisos para lector de pantalla.
+- Pruebas (`test/smoke.js`): hielo (patina y se acaba), escudo (no se puede recibir la bomba, el portador sí puede pasarla, se acaba), reloj (suma, resta y no hace nada sin bomba) y recuento de gadgets por modo.
+- Documentación: `README.md` y `CLAUDE.md` (reglas, eventos y accesibilidad).
+
+**Decisiones y por qué:**
+
+- Decidió el alumno al responder a las preguntas de la IA: el hielo es inercia durante 3 s (descartados 5 s y suelo helado fijo); en el reloj, si lo pisa el portador suma 2,5 s y **si lo pisa otro jugador resta 0,5 s** (la IA proponía que sumara a la bomba lo pisara quien lo pisara); el escudo solo protege de recibir la bomba; cantidades 8 de hielo y 4 de escudo y reloj (recomendación de la IA aceptada).
+- La IA decidió que el reloj sin bomba en juego se gasta sin efecto, que la resta no baja de cero (explotaría al instante) y los detalles de la inercia (`ICE_GRIP`).
+- Rama `game-gadgets-nuevos`, que sale de `docs-verificacion-fusiones` (que toca el mismo diario): fusionar después de ella.
+
+**Qué falló y cómo se arregló:**
+
+- La primera prueba del escudo dio el escudo al portador, no al jugador al que iba dirigido: el gadget quedaba a menos de 25 píxeles del portador, que lo cogía antes. Se colocó al segundo jugador a 25,5 píxeles (toca al portador pero queda fuera del alcance de su recogida).
+- Con ocho elementos, la leyenda de la partida se hacía más ancha y tapaba el indicador del esprint, que está centrado. Se vio en la captura ampliada; se le puso un ancho máximo para que no llegue al centro.
+- Un fallo latente de los bots (sesión de los bots, fila 29 de la tabla): esquivaban todo gadget salvo el acelerador, lo que desde la lupa y el imán incluía gadgets inofensivos. Ahora esquivan solo trampa, chicle y hielo (`BOT_AVOIDS`). Es un cambio pequeño en lo que escribimos antes, pero no estaba en lo pedido.
+- **Se fusionó en `main` sin la prueba de dos jugadores en el navegador** (`FUSION.md`, comprobación 2), por petición del alumno, que quería probar los gadgets directamente en Render. La IA solo comprobó los iconos y la leyenda en una captura y `npm test` con módulos de red simulados; el `npm test` real y la partida con dos personas quedaron para después de publicar.
+- Aún no se ha probado el hielo con personas reales en el navegador ni el equilibrio (3 s de inercia y `ICE_GRIP`): se ajusta jugando con los valores de `config.js`.
+
+**Pendiente de investigar por el alumno:** qué es la inercia en un juego (la velocidad cambia poco a poco hacia la deseada, en vez de saltar de golpe) y por qué `1 - exp(-k·dt)` da el mismo resultado a cualquier frecuencia de servidor.
+**Siguiente paso:** el alumno prueba los tres gadgets jugando con otra persona (sobre todo el hielo, que es lo más difícil de equilibrar) y ajusta `ICE_GRIP`, las cantidades y los tiempos; después se fusiona `docs-verificacion-fusiones` y esta rama según `FUSION.md`.
