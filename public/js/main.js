@@ -82,7 +82,7 @@ function playerItem(p, extra) {
   symbol.setAttribute('aria-hidden', 'true');
   const name = document.createElement('span');
   name.className = 'name';
-  name.textContent = p.name;
+  name.textContent = p.bot ? `${p.name} (${t('tag_bot')})` : p.name;
   li.append(symbol, name);
   if (extra) {
     const tag = document.createElement('span');
@@ -127,6 +127,10 @@ function renderLobby() {
     return playerItem(p, tags.join(' · '));
   }));
   const enough = room.players.length >= 2;
+  $('bot-controls').hidden = !isHost();
+  $('bot-note').hidden = !isHost();
+  $('btn-add-bot').disabled = room.players.length >= 8;
+  $('btn-remove-bot').disabled = !room.players.some((p) => p.bot);
   $('btn-start').hidden = !isHost();
   $('btn-start').disabled = !enough;
   $('lobby-status').textContent = !isHost()
@@ -268,6 +272,13 @@ document.querySelectorAll('#lobby-series-picker input').forEach((input) => {
       if (res && res.ok) announce(t('announce_series', { name: t(`series_name_${input.value}`) }));
     });
   });
+});
+
+$('btn-add-bot').addEventListener('click', () => {
+  socket.emit('add_bot', (res) => showError(res && res.ok ? null : (res && res.error), 'lobby-error'));
+});
+$('btn-remove-bot').addEventListener('click', () => {
+  socket.emit('remove_bot', (res) => showError(res && res.ok ? null : (res && res.error), 'lobby-error'));
 });
 
 function saveSkin() {

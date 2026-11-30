@@ -13,7 +13,7 @@ Abre el enlace, crea una sala y pasa el enlace de invitación a los demás. Est�
 ## Cómo se juega
 
 1. Escribe un apodo y **crea una sala**, eligiendo uno de los tres mapas pixelados, o **únete** con un código de 4 letras (o con el enlace de invitación).
-2. En la sala de espera, el máster puede cambiar el mapa, el modo y el **formato** (partida única, al mejor de 3 o al mejor de 5); cada jugador puede escoger una forma y un color para su skin. El máster inicia la partida cuando estén todos listos. En una serie, el máster pulsa «Siguiente ronda» al acabar cada una y gana quien llegue primero a 2 victorias (al mejor de 3) o a 3 (al mejor de 5). Al volver a la sala se puede cambiar el formato.
+2. En la sala de espera, el máster puede cambiar el mapa, el modo y el **formato** (partida única, al mejor de 3 o al mejor de 5); cada jugador puede escoger una forma y un color para su skin. El máster puede añadir **bots** (jugadores controlados por el servidor, hasta completar 8) para jugar con menos gente o probar el juego solo; basta una persona y un bot para empezar. El máster inicia la partida cuando estén todos listos. En una serie, el máster pulsa «Siguiente ronda» al acabar cada una y gana quien llegue primero a 2 victorias (al mejor de 3) o a 3 (al mejor de 5). Al volver a la sala se puede cambiar el formato.
 3. Tras una cuenta atrás, un jugador al azar recibe la **bomba**. Su temporizador no se reinicia al pasarla.
 4. Quien la lleva corre un poco más. Para pasarla, **toca a otro jugador**. Quien la acaba de pasar es inmune un instante, y quien la recibe se queda parado un momento, para que no se la devuelvan sin parar.
 5. Los **estanques** del mapa te teletransportan a una zona lejana y despejada.
@@ -83,11 +83,11 @@ GET /api/games/:codigo
   "bombSeconds": 30,
   "modeSeconds": 90,
   "players": [
-    { "name": "Luis",  "place": 1, "eliminated": false },
-    { "name": "Ana",   "place": 2, "eliminated": true },
-    { "name": "Marta", "place": 3, "eliminated": true }
+    { "name": "Luis",  "bot": false, "place": 1, "eliminated": false },
+    { "name": "Ana",   "bot": false, "place": 2, "eliminated": true },
+    { "name": "Bot 1", "bot": true,  "place": 3, "eliminated": true }
   ],
-  "eliminationOrder": ["Marta", "Ana"],
+  "eliminationOrder": ["Bot 1", "Ana"],
   "winner": "Luis",
   "winners": ["Luis"],
   "statistics": [
@@ -98,7 +98,7 @@ GET /api/games/:codigo
   "awards": [{ "key": "fastest", "player": "Luis" }],
   "series": {
     "best": 3, "round": 2, "needed": 2, "over": true, "winner": "Luis", "winners": ["Luis"],
-    "scores": [{ "name": "Luis", "wins": 2 }, { "name": "Ana", "wins": 0 }, { "name": "Marta", "wins": 0 }]
+    "scores": [{ "name": "Luis", "wins": 2 }, { "name": "Ana", "wins": 0 }, { "name": "Bot 1", "wins": 0 }]
   }
 }
 ```
