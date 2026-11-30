@@ -27,4 +27,8 @@ module.exports = {
   SPRINT_FACTOR: 1.6,     // esprint (tecla Espacio): velocidad multiplicada por este valor
   SPRINT_SECONDS: 1.5,    // esprint: cuánto dura
   SPRINT_COOLDOWN: 6,     // esprint: segundos de recarga desde que termina hasta que se puede repetir
+
+  BOT_THINK_SECONDS: 0.25, // bots: cada cuántos segundos vuelven a decidir adónde ir (más alto = más lentos de reflejos)
+  BOT_MISTAKE_CHANCE: 0.12, // bots: probabilidad de saltarse una decisión y seguir como iban (más alto = más torpes)
+  BOT_SPRINT_TILES: 6,    // bots: usan el esprint cuando el objetivo o el peligro está a menos de estas casillas
 };

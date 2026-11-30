@@ -104,6 +104,7 @@ function summary(room) {
     return {
       id: p.id,
       name: p.name,
+      bot: !!p.bot,
       alive: inGame ? inGame.alive : true,
       out: inGame ? inGame.outOrder : 0,
       coins: inGame ? inGame.coins : 0,
@@ -130,7 +131,7 @@ function summary(room) {
     const score = mode === 'coinRush' ? p.coins : (p.alive ? Infinity : p.out);
     if (index === 0 || score !== previousScore) place = index + 1;
     previousScore = score;
-    return { name: p.name, place, eliminated: !p.alive, coins: p.coins, stats: p.stats };
+    return { name: p.name, bot: p.bot, place, eliminated: !p.alive, coins: p.coins, stats: p.stats };
   });
   const awards = [];
   const awardMost = (key, getter) => {
@@ -156,8 +157,8 @@ function summary(room) {
     theme: room.theme,
     bombSeconds: CONFIG.BOMB_SECONDS,
     modeSeconds: CONFIG.COIN_RUSH_SECONDS,
-    players: room.game ? ranked.map((p) => ({ name: p.name, place: p.place, eliminated: p.eliminated }))
-      : list.map((p) => ({ name: p.name, place: null, eliminated: false })),
+    players: room.game ? ranked.map((p) => ({ name: p.name, bot: p.bot, place: p.place, eliminated: p.eliminated }))
+      : list.map((p) => ({ name: p.name, bot: p.bot, place: null, eliminated: false })),
     statistics: room.game ? list.map((p) => ({ name: p.name, coins: p.coins, eliminated: !p.alive, place: ranked.find((r) => r.name === p.name).place, ...p.stats })) : [],
     eliminationOrder: list.filter((p) => !p.alive).sort((a, b) => a.out - b.out).map((p) => p.name),
     winner: room.winner,
@@ -167,18 +168,26 @@ function summary(room) {
   };
 }
 
-function addPlayer(room, socket, name) {
+// Ficha de un jugador nuevo de la sala: primer hueco libre de color y forma.
+function newPlayer(room, id, name, extra = {}) {
   const used = new Set([...room.players.values()].map((p) => p.index));
   let index = 0;
   while (used.has(index)) index++;
-  room.players.set(socket.id, {
-    id: socket.id,
+  return {
+    id,
     name,
     index,
     wins: 0,
     shape: game.SHAPES[index % game.SHAPES.length],
     color: game.SKIN_COLORS[index % game.SKIN_COLORS.length],
-  });
+    ...extra,
+  };
+}
+
+const humansIn = (room) => [...room.players.values()].filter((p) => !p.bot);
+
+function addPlayer(room, socket, name) {
+  room.players.set(socket.id, newPlayer(room, socket.id, name));
   socket.join(room.code);
   socket.data.code = room.code;
   io.to(room.code).emit('room_update', publicRoom(room));
@@ -193,13 +202,15 @@ function removePlayer(socket) {
   room.seriesWins.delete(socket.id);
   if (room.game) room.game.players.delete(socket.id);
 
-  if (room.players.size === 0) {
+  // Una sala sin personas se cierra aunque queden bots: sin nadie que mire, no tiene sentido seguir.
+  const humans = humansIn(room);
+  if (humans.length === 0) {
     clearInterval(room.timer);
     rooms.delete(room.code);
     return;
   }
-  // Si se va el máster, lo es el siguiente jugador.
-  if (room.hostId === socket.id) room.hostId = room.players.keys().next().value;
+  // Si se va el máster, lo es la siguiente persona (nunca un bot).
+  if (room.hostId === socket.id) room.hostId = humans[0].id;
   io.to(room.code).emit('room_update', publicRoom(room));
 }
 
@@ -291,7 +302,7 @@ io.on('connection', (socket) => {
     const room = {
       code: newCode(), theme, mode, hostId: socket.id, status: 'lobby',
       players: new Map(), game: null, timer: null, winner: null, winners: [],
-      series: 1, round: 0, seriesWins: new Map(), seriesWinners: [], seriesOver: false,
+      series: 1, round: 0, seriesWins: new Map(), seriesWinners: [], seriesOver: false, nextBotId: 1,
     };
     rooms.set(room.code, room);
     addPlayer(room, socket, name);
@@ -323,6 +334,36 @@ io.on('connection', (socket) => {
     resetSeries(room);
     room.round = 1;
     startGame(room);
+    reply(ack, { ok: true });
+  });
+
+  // El máster añade o quita bots (jugadores del servidor) en la sala de espera. Cuentan como jugadores.
+  socket.on('add_bot', (ack) => {
+    const room = myRoom();
+    if (!room) return reply(ack, { ok: false, error: 'room_not_found' });
+    if (room.hostId !== socket.id) return reply(ack, { ok: false, error: 'not_host' });
+    if (room.status !== 'lobby') return reply(ack, { ok: false, error: 'game_in_progress' });
+    if (room.players.size >= MAX_PLAYERS) return reply(ack, { ok: false, error: 'room_full' });
+    const names = new Set([...room.players.values()].map((p) => p.name.toLowerCase()));
+    let n = 1;
+    while (names.has(`bot ${n}`)) n++;
+    const id = `bot-${room.nextBotId++}`;
+    room.players.set(id, newPlayer(room, id, `Bot ${n}`, { bot: true }));
+    io.to(room.code).emit('room_update', publicRoom(room));
+    reply(ack, { ok: true });
+  });
+
+  socket.on('remove_bot', (ack) => {
+    const room = myRoom();
+    if (!room) return reply(ack, { ok: false, error: 'room_not_found' });
+    if (room.hostId !== socket.id) return reply(ack, { ok: false, error: 'not_host' });
+    if (room.status !== 'lobby') return reply(ack, { ok: false, error: 'game_in_progress' });
+    const bots = [...room.players.values()].filter((p) => p.bot);
+    if (!bots.length) return reply(ack, { ok: false, error: 'no_bots' });
+    const last = bots[bots.length - 1];
+    room.players.delete(last.id);
+    room.seriesWins.delete(last.id);
+    io.to(room.code).emit('room_update', publicRoom(room));
     reply(ack, { ok: true });
   });
 

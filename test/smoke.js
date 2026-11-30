@@ -1,8 +1,10 @@
 'use strict';
-// Prueba automática. Tiene tres partes:
+// Prueba automática. Tiene cuatro partes:
 //   A) Reglas del juego, sin red: velocidades, gadgets, pasar la bomba, explosión y ganador.
 //   B) Partida completa por red con 3 jugadores simulados (con la bomba acelerada para no esperar).
 //   C) Series al mejor de 3 y de 5: formato elegido en la sala, rondas, ganador de la serie y vuelta a la sala.
+//   D) Bots: añadirlos y quitarlos en la sala, jugar contra uno y cerrar la sala cuando no quedan personas.
+// (La parte A incluye también la IA de los bots: perseguir, huir, recoger monedas y partidas enteras de bots.)
 // Uso: npm test
 
 const assert = require('assert');
@@ -217,6 +219,73 @@ function testRules() {
   ok('Coin Rush: monedas iniciales, recogida, puntuación y victoria por tiempo');
 }
 
+// Bots: el portador persigue, quien no la lleva huye, en Coin Rush recogen monedas y aguantan partidas enteras.
+function testBotRules() {
+  const bot = (g, id) => { g.players.get(id).bot = true; return g.players.get(id); };
+  const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+
+  // El bot con la bomba alcanza a otro jugador que no se mueve y se la pasa.
+  let g = arena(['A', 'B']);
+  bot(g, 'A');
+  Object.assign(g.players.get('B'), { x: 100, y: 500 });
+  g.bomb = { holderId: 'A', left: 99, pause: 0, type: 'standard' };
+  let r = run(g, 8);
+  assert.ok(r.events.some((e) => e.type === 'pass' && e.from === 'A' && e.to === 'B'), 'el bot con la bomba debe alcanzar a su objetivo');
+  ok('un bot con la bomba persigue a otro jugador y se la pasa');
+
+  // Un bot sin la bomba se aleja de quien la lleva (que no se mueve).
+  g = arena(['A', 'B']);
+  bot(g, 'B');
+  Object.assign(g.players.get('A'), { x: 600, y: 600 });
+  Object.assign(g.players.get('B'), { x: 680, y: 600 });
+  g.bomb = { holderId: 'A', left: 99, pause: 0, type: 'standard' };
+  const before = dist(g.players.get('A'), g.players.get('B'));
+  run(g, 3);
+  assert.ok(dist(g.players.get('A'), g.players.get('B')) > before + 150, 'el bot debe alejarse del portador');
+  ok('un bot sin la bomba huye del portador');
+
+  // Coin Rush: un bot recoge la moneda que tiene al otro lado de una pared, rodeándola.
+  g = game.createGame([{ id: 'A', name: 'A', index: 0, bot: true }, { id: 'B', name: 'B', index: 1 }], 'forest', 'coinRush');
+  g.walls = g.walls.map((row, y) => row.map((_, x) => x === 0 || y === 0 || x === game.COLS - 1 || y === game.ROWS - 1));
+  for (let y = 5; y <= 24; y++) g.walls[y][10] = true;                   // pared con un hueco abajo del todo
+  g.walls[25][10] = false;
+  g.ponds = [];
+  g.gadgets.clear();
+  g.coins.clear();
+  g.pendingCoins = [];
+  Object.assign(g.players.get('A'), { x: 6 * 40 + 20, y: 10 * 40 + 20 });
+  Object.assign(g.players.get('B'), { x: 36 * 40, y: 3 * 40 });
+  g.coins.set(99, { id: 99, x: 14 * 40 + 20, y: 10 * 40 + 20 });
+  r = run(g, 14);
+  assert.ok(r.events.some((e) => e.type === 'coin' && e.by === 'A'), 'el bot debe recoger la moneda rodeando la pared');
+  ok('en Coin Rush un bot recoge monedas encontrando el camino alrededor de los muros');
+
+  // Partidas enteras solo de bots: terminan, nadie sale del mapa y se pasan la bomba.
+  const insideMap = (gm) => [...gm.players.values()].every((p) => !p.alive || (p.x > 0 && p.y > 0 && p.x < game.COLS * game.TILE && p.y < game.ROWS * game.TILE));
+  Object.assign(CONFIG, { BOMB_SECONDS: 12, EXPLOSION_PAUSE: 1, START_COUNTDOWN: 1 });
+  for (const theme of ['forest', 'desert', 'ruins']) {
+    g = game.createGame([0, 1, 2, 3].map((i) => ({ id: `B${i}`, name: `Bot ${i + 1}`, index: i, bot: true })), theme, 'bomb');
+    let passes = 0;
+    let winner = null;
+    for (let i = 0; i < 20 * 400 && winner === null; i++) {
+      const out = game.step(g, 0.05);
+      passes += out.events.filter((e) => e.type === 'pass').length;
+      winner = out.winnerId;
+      assert.ok(insideMap(g), 'un bot ha salido del mapa');
+    }
+    assert.ok(winner, `la partida de bots en ${theme} debe terminar`);
+    assert.ok(passes >= 1, `en ${theme} los bots deben pasarse la bomba alguna vez`);
+  }
+  Object.assign(CONFIG, { BOMB_SECONDS: 30, EXPLOSION_PAUSE: 3, START_COUNTDOWN: 3 });
+  ok('partidas de cuatro bots en los tres mapas: terminan, se pasan la bomba y no salen del mapa');
+
+  g = game.createGame([0, 1, 2].map((i) => ({ id: `B${i}`, name: `Bot ${i + 1}`, index: i, bot: true })), 'desert', 'coinRush');
+  let coins = 0;
+  for (let i = 0; i < 20 * (CONFIG.COIN_RUSH_SECONDS + 1); i++) coins += game.step(g, 0.05).events.filter((e) => e.type === 'coin').length;
+  assert.ok(coins >= 30, `tres bots deberían recoger muchas monedas en Coin Rush (recogieron ${coins})`);
+  ok(`tres bots recogen ${coins} monedas en una partida de Coin Rush`);
+}
+
 // ---------- B) Partida completa por red ----------
 
 const ask = (socket, event, ...args) => new Promise((resolve) => socket.emit(event, ...args, resolve));
@@ -357,7 +426,7 @@ async function testNetwork() {
   assert.ok(events.filter((e) => e.type === 'bomb').length >= 2);
   assert.deepStrictEqual(result.eliminationOrder, explosions);
   assert.ok(result.winner && !explosions.includes(result.winner));
-  assert.deepStrictEqual(result.players[0], { name: result.winner, place: 1, eliminated: false });
+  assert.deepStrictEqual(result.players[0], { name: result.winner, bot: false, place: 1, eliminated: false });
   assert.strictEqual(result.players[2].name, explosions[0]);
   assert.ok(results.every((r) => r.winner === result.winner));
   ok(`partida terminada: explotan ${explosions.join(' y ')}; gana ${result.winner}`);
@@ -456,13 +525,73 @@ async function testSeries() {
   await new Promise((r) => setTimeout(r, 300));
 }
 
+// Bots en la sala: el máster los añade y quita, cuentan como jugadores y la sala se cierra sin personas.
+async function testBots() {
+  const [ana, luis] = await Promise.all([client(), client()]);
+  const code = (await ask(ana, 'create_room', { name: 'Ana' })).code;
+  assert.ok((await ask(luis, 'join_room', { name: 'Luis', code })).ok);
+  assert.strictEqual((await ask(luis, 'add_bot')).error, 'not_host');
+  assert.strictEqual((await ask(luis, 'remove_bot')).error, 'not_host');
+  assert.strictEqual((await ask(ana, 'remove_bot')).error, 'no_bots');
+
+  // Hasta llenar la sala: 2 personas + 6 bots = 8.
+  let room = null;
+  for (let i = 0; i < 6; i++) {
+    const update = once(luis, 'room_update');
+    assert.ok((await ask(ana, 'add_bot')).ok);
+    room = await update;
+  }
+  assert.strictEqual(room.players.length, 8);
+  assert.deepStrictEqual(room.players.filter((p) => p.bot).map((p) => p.name), ['Bot 1', 'Bot 2', 'Bot 3', 'Bot 4', 'Bot 5', 'Bot 6']);
+  assert.strictEqual(new Set(room.players.map((p) => p.color)).size, 8, 'cada jugador tiene su color');
+  assert.strictEqual((await ask(ana, 'add_bot')).error, 'room_full');
+  ok('el máster añade hasta 6 bots (8 jugadores), la sala se llena y solo el máster puede');
+
+  for (let i = 0; i < 5; i++) {
+    const update = once(luis, 'room_update');
+    assert.ok((await ask(ana, 'remove_bot')).ok);
+    room = await update;
+  }
+  assert.deepStrictEqual(room.players.filter((p) => p.bot).map((p) => p.name), ['Bot 1']);
+  const impostor = await client();
+  assert.strictEqual((await ask(impostor, 'join_room', { name: 'BOT 1', code })).error, 'name_taken');
+  impostor.close();
+  luis.close();
+  await new Promise((r) => setTimeout(r, 200));
+  ok('se quitan bots de uno en uno y nadie puede llamarse como un bot');
+
+  // Una persona y un bot bastan para jugar; los bots juegan solos hasta que explota una bomba.
+  const starts = once(ana, 'game_start');
+  const over = once(ana, 'game_over');
+  assert.ok((await ask(ana, 'start_game')).ok);
+  const begin = await starts;
+  assert.strictEqual(begin.players.length, 2);
+  const result = await over;
+  assert.strictEqual(result.players.length, 2);
+  assert.ok(result.players.some((p) => p.name === 'Bot 1' && p.bot === true));
+  const api = await (await fetch(`${URL}/api/games/${code}`)).json();
+  assert.ok(api.players.some((p) => p.bot === true) && api.players.some((p) => p.bot === false));
+  ok(`partida de una persona contra un bot: gana ${result.winner} y la API marca cuál es el bot`);
+
+  // Sin personas, la sala se cierra aunque queden bots dentro.
+  ana.close();
+  await new Promise((r) => setTimeout(r, 300));
+  const late = await client();
+  assert.strictEqual((await ask(late, 'join_room', { name: 'Tarde', code })).error, 'room_not_found');
+  late.close();
+  ok('si se van todas las personas, la sala con bots se cierra');
+}
+
 async function main() {
   console.log('Prueba de Pasa la bomba\n\nA) Reglas del juego');
   testRules();
+  testBotRules();
   console.log('\nB) Partida completa por red');
   await testNetwork();
   console.log('\nC) Series al mejor de 3 y de 5');
   await testSeries();
+  console.log('\nD) Bots en la sala');
+  await testBots();
   console.log('\nTodo correcto.');
   io.close();
   process.exit(0);
