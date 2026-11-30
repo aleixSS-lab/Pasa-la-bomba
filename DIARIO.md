@@ -1212,3 +1212,24 @@ La IA eligió y explicó las tecnologías, pero el alumno tiene que poder defend
 - **Recuadro en vez de hueco vacío**: si el minimapa desaparece sin más, parece que se ha roto.
 
 **Prueba:** en el navegador, el portador ve el recuadro y el otro jugador sigue viendo el minimapa con todos (captura revisada). `npm test` correcto.
+
+### Rama `game-lupa`
+
+**Qué se hizo:**
+
+- Gadget nuevo, la **lupa**, solo en Pasa la bomba: 4 en el mapa (`LENS_GADGETS`) y 3 s de efecto (`LENS_SECONDS`), en `config.js`.
+- Mientras dura: el minimapa vuelve aunque lleves la bomba, con el borde amarillo y más grueso; y en el borde de la pantalla aparece una **flecha hacia cada jugador que no se ve**, de su color, con su apodo al lado y la bomba dibujada si la lleva.
+- Icono dibujado de la lupa (aro, cristal azulado y mango), en el mapa, debajo del jugador mientras dura, en la leyenda (solo cuando se juega a Pasa la bomba) y en las instrucciones.
+- Aviso en pantalla y para el lector de pantalla al cogerla.
+- Prueba automática nueva: solo hay lupas en Pasa la bomba, da el efecto y se acaba a su tiempo.
+
+**Decisiones y por qué:**
+
+- **La lupa la puede coger cualquiera** (decisión del alumno en el test): al portador le devuelve el minimapa y a los demás les sirve para ver venir la bomba.
+- **Flechas solo hacia los jugadores fuera de la pantalla** (decisión de la IA): a los que ya se ven no hace falta señalarlos y la pantalla se llenaría de flechas.
+- **Apodo junto a cada flecha**, para no depender solo del color (sección 6.4).
+- **El texto del aviso no dice «3 segundos»**: los números se ajustan en `config.js` y un texto con el número escrito se quedaría desfasado.
+
+**Qué falló y cómo se arregló:** la primera prueba automática fallaba por redondeo: tras 3 s exactos la lupa seguía activa por una centésima. Se espera 0,1 s más en la prueba.
+
+**Prueba:** `npm test` correcto. En el navegador (en la copia de prueba de la IA se llenó el mapa de lupas para cogerla seguro): el portador con la lupa ve el minimapa con borde amarillo y una flecha hacia el otro jugador con su apodo; el otro, sin lupa, no ve flechas.

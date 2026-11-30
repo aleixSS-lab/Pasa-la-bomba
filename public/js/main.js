@@ -350,6 +350,8 @@ socket.on('game_start', (data) => {
   const inSeries = data.series > 1;
   $('round-info').textContent = inSeries ? t('round_info', { n: data.round, name: t(`series_name_${data.series}`) }) : '';
   showError(null, 'results-error');
+  // La leyenda solo muestra los objetos propios del modo que se juega.
+  document.querySelectorAll('#screen-game .legend [data-mode]').forEach((li) => { li.hidden = li.dataset.mode !== data.mode; });
   show('game');
   Game.start(data, socket.id, (input) => socket.emit('input', input));
   renderHud({ mode: data.mode, players: data.players, bomb: { holder: null, type: null } });

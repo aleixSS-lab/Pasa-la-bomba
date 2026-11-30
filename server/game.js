@@ -134,6 +134,15 @@ function addGadget(game, type, pos) {
   return gadget;
 }
 
+// Gadgets de la partida: los tres de siempre en los dos modos y, según el modo, su objeto propio
+// (la lupa en Pasa la bomba).
+function gadgetList(mode) {
+  const list = [];
+  for (let i = 0; i < CONFIG.GADGETS_PER_TYPE; i++) list.push(...GADGET_TYPES);
+  if (mode === 'bomb') for (let i = 0; i < CONFIG.LENS_GADGETS; i++) list.push('lens');
+  return list;
+}
+
 // Coloca un gadget nuevo en una casilla sin otro gadget y lejos de los jugadores.
 function respawnGadget(game, type) {
   let pos = null;
@@ -169,9 +178,9 @@ function createGame(playerList, theme = 'forest', mode = 'bomb') {
     bomb: { holderId: null, left: 0, pause: CONFIG.START_COUNTDOWN, type: null },
   };
 
-  const gadgetCount = GADGET_TYPES.length * CONFIG.GADGETS_PER_TYPE;
-  reachable.slice(0, gadgetCount).forEach((cell, i) => addGadget(game, GADGET_TYPES[i % GADGET_TYPES.length], center(cell)));
-  const spawnCells = reachable.slice(gadgetCount);
+  const gadgetTypes = gadgetList(mode);
+  reachable.slice(0, gadgetTypes.length).forEach((cell, i) => addGadget(game, gadgetTypes[i], center(cell)));
+  const spawnCells = reachable.slice(gadgetTypes.length);
 
   // Cada jugador aparece lo más lejos posible de los que ya están colocados.
   const spawns = [];
@@ -193,7 +202,7 @@ function createGame(playerList, theme = 'forest', mode = 'bomb') {
       color: /^#[0-9a-fA-F]{6}$/.test(info.color || '') ? info.color.toLowerCase() : SKIN_COLORS[info.index % SKIN_COLORS.length],
       x: best.x, y: best.y,
       alive: true, outOrder: 0, inPond: false, teleportReadyAt: 0, // eliminación y salto de estanque
-      frozenUntil: 0, slowUntil: 0, boostUntil: 0, immuneUntil: 0,
+      frozenUntil: 0, slowUntil: 0, boostUntil: 0, immuneUntil: 0, lensUntil: 0,
       sprintUntil: 0, sprintReadyAt: 0,   // esprint: hasta cuándo dura y desde cuándo se puede repetir
       coins: 0,
       wins: Number.isInteger(info.wins) ? info.wins : 0,
@@ -319,6 +328,7 @@ function useGadgets(game, p, events) {
     if (g.type === 'trap') p.frozenUntil = game.time + CONFIG.TRAP_SECONDS;
     if (g.type === 'gum') p.slowUntil = game.time + CONFIG.GUM_SECONDS;
     if (g.type === 'boost') p.boostUntil = game.time + CONFIG.BOOST_SECONDS;
+    if (g.type === 'lens') p.lensUntil = game.time + CONFIG.LENS_SECONDS;
     if (g.type === 'boost') p.stats.boosts++;
     if (g.type === 'trap') p.stats.traps++;
     events.push({ type: 'gadget', kind: g.type, by: p.id, removed: g.id, added: respawnGadget(game, g.type) });
@@ -483,10 +493,11 @@ function findWinner(game) {
   return all.sort((a, b) => b.outOrder - a.outOrder)[0].id;
 }
 
-// Efectos activos de un jugador, para que el cliente los dibuje: t = trampa, g = chicle, b = acelerador, s = esprint.
+// Efectos activos de un jugador, para que el cliente los dibuje: t = trampa, g = chicle, b = acelerador, s = esprint,
+// l = lupa.
 function effectsOf(game, p) {
   return (game.time < p.frozenUntil ? 't' : '') + (game.time < p.slowUntil ? 'g' : '') + (game.time < p.boostUntil ? 'b' : '')
-    + (game.time < p.sprintUntil ? 's' : '');
+    + (game.time < p.sprintUntil ? 's' : '') + (game.time < p.lensUntil ? 'l' : '');
 }
 
 // Segundos que faltan para poder volver a esprintar (0 = listo).

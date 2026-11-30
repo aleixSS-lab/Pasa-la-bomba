@@ -78,6 +78,21 @@ function testRules() {
   assert.ok(a.x > trappedAt + 20, 'después de la trampa debe volver a moverse');
   ok(`trampa de oso: ${CONFIG.TRAP_SECONDS} s sin moverse`);
 
+  // Lupa: solo en Pasa la bomba; da el efecto «l» durante LENS_SECONDS y reaparece en otro sitio.
+  const types = (mode) => [...game.createGame([{ id: 'A', name: 'A', index: 0 }], 'forest', mode).gadgets.values()].map((x) => x.type);
+  assert.strictEqual(types('bomb').filter((x) => x === 'lens').length, CONFIG.LENS_GADGETS);
+  assert.strictEqual(types('coinRush').filter((x) => x === 'lens').length, 0);
+  g = arena(['A', 'B']);
+  const seer = g.players.get('A');
+  g.gadgets.set(999, { id: 999, type: 'lens', x: seer.x, y: seer.y });
+  let lensEvents = run(g, 0.05).events;
+  assert.ok(lensEvents.some((e) => e.type === 'gadget' && e.kind === 'lens' && e.added.type === 'lens'));
+  g.gadgets.clear();
+  assert.ok(game.effectsOf(g, seer).includes('l'), 'con la lupa recién cogida, efecto «l»');
+  run(g, CONFIG.LENS_SECONDS + 0.1);
+  assert.ok(!game.effectsOf(g, seer).includes('l'), 'la lupa se acaba a los LENS_SECONDS');
+  ok(`lupa: solo en Pasa la bomba, ${CONFIG.LENS_GADGETS} en el mapa y ${CONFIG.LENS_SECONDS} s de efecto`);
+
   // Esprint: más rápido durante SPRINT_SECONDS y después recarga; mantener la tecla no lo repite.
   g = arena(['A', 'B']);
   const s = g.players.get('A');
@@ -306,10 +321,12 @@ async function testNetwork() {
   );
   assert.strictEqual((await ask(ana, 'set_theme', { theme: 'forest' })).error, 'game_in_progress');
   assert.strictEqual((await ask(luis, 'customize_player', { shape: 'circle', color: '#123456' })).error, 'game_in_progress');
-  assert.strictEqual(map.gadgets.length, 3 * CONFIG.GADGETS_PER_TYPE);
+  const lenses = map.mode === 'bomb' ? CONFIG.LENS_GADGETS : 0;
+  assert.strictEqual(map.gadgets.length, 3 * CONFIG.GADGETS_PER_TYPE + lenses);
   for (const type of ['trap', 'gum', 'boost']) {
     assert.strictEqual(map.gadgets.filter((g) => g.type === type).length, CONFIG.GADGETS_PER_TYPE);
   }
+  assert.strictEqual(map.gadgets.filter((g) => g.type === 'lens').length, lenses);
   assert.strictEqual(map.players.length, 3);
   assert.strictEqual(new Set(map.players.map((p) => `${p.x},${p.y}`)).size, 3);
   assert.ok(maps.every((m) => JSON.stringify(m.walls) === JSON.stringify(map.walls)));

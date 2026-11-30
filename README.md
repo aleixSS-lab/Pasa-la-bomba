@@ -15,7 +15,7 @@ Abre el enlace, crea una sala y pasa el enlace de invitación a los demás. Est�
 1. Escribe un apodo y **crea una sala**, eligiendo uno de los tres mapas pixelados, o **únete** con un código de 4 letras (o con el enlace de invitación).
 2. En la sala de espera, el máster puede cambiar el mapa, el modo y el **formato** (partida única, al mejor de 3 o al mejor de 5); cada jugador puede escoger una forma y un color para su skin. El máster inicia la partida cuando estén todos listos. En una serie, el máster pulsa «Siguiente ronda» al acabar cada una y gana quien llegue primero a 2 victorias (al mejor de 3) o a 3 (al mejor de 5). Al volver a la sala se puede cambiar el formato.
 3. Tras una cuenta atrás, un jugador al azar recibe la **bomba**. Su temporizador no se reinicia al pasarla.
-4. Quien la lleva corre un poco más. Para pasarla, **toca a otro jugador**. Quien la acaba de pasar es inmune un instante, y quien la recibe se queda parado un momento, para que no se la devuelvan sin parar.
+4. Quien la lleva corre un poco más, pero **no ve el minimapa**. Para pasarla, **toca a otro jugador**. Quien la acaba de pasar es inmune un instante, y quien la recibe se queda parado un momento, para que no se la devuelvan sin parar.
 5. Los **estanques** del mapa te teletransportan a una zona lejana y despejada.
 6. Cuando la bomba explota, su portador queda **eliminado** y pasa a ser espectador. Poco después, otro jugador vivo recibe una bomba nueva.
 7. Pulsa **Espacio** para esprintar: vas mucho más rápido un momento y después tiene que recargarse.
@@ -30,6 +30,7 @@ Gadgets repartidos por el mapa (al pisarlos se gastan y reaparecen en otro sitio
 | Trampa de oso | Te deja inmóvil un momento |
 | Chicle | Te frena a la mitad de velocidad durante unos segundos |
 | Acelerador | Te hace más rápido durante unos segundos |
+| Lupa (solo Pasa la bomba) | Unos segundos viendo dónde están todos: flechas en el borde de la pantalla y minimapa, aunque lleves la bomba |
 
 Los tiempos y multiplicadores exactos están en [`server/config.js`](server/config.js) y se pueden ajustar.
 
@@ -129,6 +130,7 @@ test/     smoke.js (prueba automática)
 
 - Cada jugador se distingue por **color y forma**, con su apodo visible. Gadgets y bomba son dibujos reconocibles y siempre aparecen con su nombre en la leyenda.
 - Contraste mínimo de 4,5:1 en los textos.
+- Si un jugador pasa por debajo de un panel de la interfaz (marcador, cartel, esprint, leyenda o minimapa), el panel se aclara para no taparlo; la transición se quita si el sistema pide menos animaciones.
 - Todo se usa con **teclado**, con el foco visible.
 - Los sucesos importantes (quién entra, quién tiene la bomba, quién explota, quién gana) se anuncian al **lector de pantalla**.
 

@@ -8,7 +8,7 @@ const Game = (() => {
   const SHAPES = ['circle', 'square', 'triangle', 'diamond', 'star', 'hexagon', 'cross', 'pentagon'];
   const SYMBOLS = ['●', '■', '▲', '◆', '★', '⬢', '✚', '⬟'];
   // Efectos activos que envía el servidor para cada jugador: t = trampa, g = chicle, b = acelerador.
-  const EFFECTS = { t: 'trap', g: 'gum', b: 'boost' };
+  const EFFECTS = { t: 'trap', g: 'gum', b: 'boost', l: 'lens' };
   const THEMES = {
     forest: { floor: '#82bd68', detail: '#a1cf75', shade: '#639d59', obstacle: '#286044' },
     desert: { floor: '#e7ca83', detail: '#f0d999', shade: '#c7a965', obstacle: '#8c573a' },
@@ -254,6 +254,8 @@ const Game = (() => {
       ctx.stroke();
     }
     ctx.restore();
+
+    if (lensActive()) drawLensArrows(w, h, camX, camY);
 
     // Dónde cae cada jugador vivo en la pantalla, para aclarar los paneles que lo tapan.
     const onScreen = [...players.values()].filter((p) => p.alive)
@@ -631,6 +633,36 @@ const Game = (() => {
     c.stroke();
   }
 
+  // Lupa: aro metálico con cristal azulado, brillo y mango de madera.
+  function drawLens(c, x, y, s) {
+    const gx = x - s * 0.18;
+    const gy = y - s * 0.18;
+    c.lineCap = 'round';
+    c.strokeStyle = DARK;                         // mango con contorno
+    c.lineWidth = s * 0.42;
+    c.beginPath();
+    c.moveTo(gx + s * 0.45, gy + s * 0.45);
+    c.lineTo(x + s * 0.9, y + s * 0.9);
+    c.stroke();
+    c.strokeStyle = '#a5682a';
+    c.lineWidth = s * 0.26;
+    c.stroke();
+    c.lineCap = 'butt';
+    circle(c, gx, gy, s * 0.62);                  // cristal
+    c.fillStyle = '#a5d8ff';
+    c.fill();
+    c.strokeStyle = DARK;                         // aro
+    c.lineWidth = s * 0.3;
+    c.stroke();
+    c.strokeStyle = '#ced4da';
+    c.lineWidth = s * 0.17;
+    c.stroke();
+    c.fillStyle = 'rgba(255, 255, 255, 0.7)';     // brillo
+    c.beginPath();
+    c.ellipse(gx - s * 0.2, gy - s * 0.22, s * 0.2, s * 0.11, -0.7, 0, Math.PI * 2);
+    c.fill();
+  }
+
   // Bomba clásica: esfera negra con borde claro, boquilla, mecha y chispa.
   function drawBombIcon(c, x, y, s, variant = 'standard') {
     const bx = x - s * 0.1;
@@ -681,7 +713,7 @@ const Game = (() => {
     c.fill();
   }
 
-  const ICONS = { trap: drawTrap, gum: drawGum, boost: drawBoost, bomb: drawBombIcon };
+  const ICONS = { trap: drawTrap, gum: drawGum, boost: drawBoost, lens: drawLens, bomb: drawBombIcon };
 
   function drawIcon(c, type, x, y, s, variant) {
     c.save();
@@ -784,8 +816,10 @@ const Game = (() => {
     }
     if (playerUnder(onScreen, ox, oy, ox + mw, oy + mh)) ctx.globalAlpha = 0.3;
     ctx.drawImage(minimapWalls, ox, oy);
-    ctx.strokeStyle = '#f1f3f5';
-    ctx.lineWidth = 1;
+    // Con la lupa, el borde se vuelve amarillo y más grueso para que se note que está activa.
+    const lens = lensActive();
+    ctx.strokeStyle = lens ? LENS_COLOR : '#f1f3f5';
+    ctx.lineWidth = lens ? 3 : 1;
     ctx.strokeRect(ox - 0.5, oy - 0.5, mw + 1, mh + 1);
     for (const p of players.values()) {
       if (!p.alive) continue;
@@ -813,7 +847,69 @@ const Game = (() => {
     ctx.restore();
   }
 
-  const minimapHidden = () => holderId !== null && holderId === myId;
+  // La lupa devuelve el minimapa a quien lleva la bomba mientras dura.
+  const minimapHidden = () => holderId !== null && holderId === myId && !lensActive();
+
+  // ---------- Lupa ----------
+
+  const LENS_COLOR = '#ffd43b';
+
+  function lensActive() {
+    const me = players.get(myId);
+    return Boolean(me && me.alive && (me.fx || '').includes('l'));
+  }
+
+  // Flechas en el borde de la pantalla hacia cada jugador vivo que no se ve, con su apodo
+  // (y la bomba si la lleva), para no depender solo del color.
+  function drawLensArrows(w, h, camX, camY) {
+    const pad = 34;
+    for (const p of players.values()) {
+      if (!p.alive || p.id === myId) continue;
+      const sx = p.drawX - camX;
+      const sy = p.drawY - camY;
+      if (sx > 0 && sx < w && sy > 0 && sy < h) continue; // ya se ve en la pantalla
+      const cx = w / 2;
+      const cy = h / 2;
+      const dx = sx - cx;
+      const dy = sy - cy;
+      // Punto del borde (con margen) en la dirección del jugador.
+      const k = Math.min((w / 2 - pad) / Math.abs(dx || 1e-6), (h / 2 - pad) / Math.abs(dy || 1e-6));
+      const ax = cx + dx * k;
+      const ay = cy + dy * k;
+      const angle = Math.atan2(dy, dx);
+      ctx.save();
+      ctx.translate(ax, ay);
+      ctx.rotate(angle);
+      ctx.beginPath();
+      ctx.moveTo(18, 0);
+      ctx.lineTo(-10, -13);
+      ctx.lineTo(-4, 0);
+      ctx.lineTo(-10, 13);
+      ctx.closePath();
+      ctx.fillStyle = p.color || COLORS[p.index % 8];
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = DARK;
+      ctx.stroke();
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = LENS_COLOR;
+      ctx.stroke();
+      ctx.restore();
+      // Apodo hacia dentro de la pantalla, con fondo oscuro para que se lea sobre cualquier suelo.
+      const lx = ax - Math.cos(angle) * 34;
+      const ly = ay - Math.sin(angle) * 26;
+      ctx.font = 'bold 13px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      const label = p.name;
+      const tw = ctx.measureText(label).width + 12;
+      ctx.fillStyle = 'rgba(13, 16, 26, 0.85)';
+      ctx.fillRect(lx - tw / 2, ly - 10, tw, 20);
+      ctx.fillStyle = '#f1f3f5';
+      ctx.fillText(label, lx, ly);
+      if (p.id === holderId) drawIcon(ctx, 'bomb', lx + tw / 2 + 12, ly, 8, bombType);
+    }
+  }
 
   // Recuadro en el sitio del minimapa que explica por qué no está: bomba y dos líneas de texto.
   function drawMinimapHidden(x, y, w, h) {

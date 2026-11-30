@@ -52,6 +52,7 @@ const I18N = {
     gadget_desc_trap: 'Trampa de oso: te deja clavado un momento.',
     gadget_desc_gum: 'Chicle: te pegas al suelo y vas más lento.',
     gadget_desc_boost: 'Acelerador: sales disparado durante unos segundos.',
+    gadget_desc_lens: 'Lupa (Pasa la bomba): unos segundos viendo dónde están todos, con flechas y en el minimapa, aunque lleves la bomba.',
     how_4: 'Muévete con W, A, S, D o con las flechas, y pulsa Espacio para esprintar (luego tiene que recargarse). Gana el último que quede.',
     how_5: 'Los estanques te teletransportan a una zona lejana del mapa.',
 
@@ -85,6 +86,7 @@ const I18N = {
     gadget_trap: 'Trampa de oso',
     gadget_gum: 'Chicle',
     gadget_boost: 'Acelerador',
+    gadget_lens: 'Lupa',
     pond_legend: 'Estanque: teletransporte',
     spectator_hint: 'Estás eliminado. Mueve la cámara con W A S D o con las flechas',
     tag_bomb: 'bomba',
@@ -163,6 +165,7 @@ const I18N = {
     announce_trap: '¡Trampa de oso! No puedes moverte.',
     announce_gum: 'Chicle: vas más lento.',
     announce_boost: 'Acelerador: vas más rápido.',
+    announce_lens: 'Lupa: ves dónde están todos durante unos segundos.',
 
     error_invalid_name: 'Escribe un apodo de 1 a 12 caracteres.',
     error_missing_code: 'Escribe el código de 4 letras de la sala.',
