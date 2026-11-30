@@ -26,11 +26,11 @@ Este archivo lo debe leer cualquier agente de IA antes de tocar el proyecto (Cla
 1. **Ponte al día con el repositorio antes de hacer nada nuevo.** Los dos coautores trabajan a la vez con agentes distintos, así que puede haber cambios que no conoces:
    - `git fetch --all` y `git pull` en `main`.
    - `git log --oneline main -10` y `git branch -a`: mira qué se ha fusionado y qué ramas nuevas hay del otro coautor.
-   - **Busca qué puedes aprovechar.** Revisa las ramas sin fusionar (`git log --oneline main..origin/<rama>` y `git diff --stat main...origin/<rama>`) y las últimas entradas del diario: código, normas, scripts o arreglos que sirvan para lo que te piden, o que toquen los mismos archivos. Si los hay, tu rama sale de esa rama y no de `main` (sección 6.3). Dile al usuario en una línea qué has encontrado y de qué rama partes.
+   - **Mira qué hay sin fusionar.** Revisa las ramas sin fusionar (`git log --oneline main..origin/<rama>` y `git diff --stat main...origin/<rama>`) y las últimas entradas del diario: código, normas, scripts o arreglos que sirvan para lo que te piden, o que toquen los mismos archivos. **Tu rama sale siempre de `main` (sección 6.3), nunca de esa rama.** Si necesitas algo de ella, díselo al usuario en una línea: primero se fusiona esa en `main` (con `FUSION.md`) y después empiezas.
    - Si alguien está haciendo justo lo mismo que te piden, no lo dupliques: avisa y pregunta antes de empezar.
    - Si no puedes conectar con GitHub (sección 10), no supongas que estás al día: pide al alumno que haga `git pull` antes de seguir y díselo con esas palabras.
 2. Lee este archivo entero (puede haber cambiado con lo que acabas de traer) y el **resumen** y la **última entrada** de `DIARIO.md`, que dicen en qué punto está el proyecto y qué quedó pendiente. La lista de ajustes pendientes está en `TODO.md`.
-3. Ejecuta `git status`. Si hay cambios sin commit de una sesión anterior, avisa al usuario antes de tocar nada. Después crea la rama de la tarea a partir de `main` actualizado o de la rama que vayas a aprovechar (sección 6.3).
+3. Ejecuta `git status`. Si hay cambios sin commit de una sesión anterior, avisa al usuario antes de tocar nada. Después crea la rama de la tarea a partir de `main` actualizado (sección 6.3).
 4. Ejecuta `npm test` para partir de un estado que funciona. Si falla, díselo al usuario antes de empezar lo que te pida.
 5. Lee la sección 10 (limitaciones del entorno de la IA) para no prometer cosas que no puedes hacer.
 
@@ -62,7 +62,7 @@ Reglas del juego:
 - Cuando explota, el portador queda eliminado y pasa a ser espectador. Tras una pausa, la bomba siguiente va a otro jugador vivo al azar.
 - Gana el último jugador vivo.
 - **Series:** el máster elige en la sala de espera el formato: partida única (por defecto), al mejor de 3 o al mejor de 5. Cada ronda se juega con las reglas de siempre, en cualquiera de los dos modos; quien la gana suma una victoria de serie (todos los que empaten, si es el caso) y la serie es para quien llegue a 2 (al mejor de 3) o a 3 (al mejor de 5). Entre rondas el máster pulsa «Siguiente ronda». Volver a la sala cierra la serie (las victorias de serie se borran, el formato se mantiene) y permite cambiarlo.
-- Por el suelo hay gadgets que afectan a quien los pisa: **trampa de oso** (inmóvil 1,5 s), **chicle** (mitad de velocidad 3 s) y **acelerador** (velocidad ×1,5 durante 3 s). En Pasa la bomba hay además **lupas** (3 s viendo a todos con flechas y en el minimapa) y en Coin Rush **imanes** (5 s recogiendo solas las monedas a 1,75 casillas). Al usarse reaparecen en otro sitio.
+- Por el suelo hay gadgets que afectan a quien los pisa: **trampa de oso** (inmóvil 1,5 s), **chicle** (mitad de velocidad 3 s) y **acelerador** (velocidad ×1,5 durante 3 s). Hay además **hielo** (3 s patinando con inercia, en los dos modos); en Pasa la bomba, **lupas** (3 s viendo a todos con flechas y en el minimapa), **escudos** (3 s en los que nadie puede pasarte la bomba; tú sí puedes pasarla) y **relojes** (+2,5 s a la bomba si los pisa su portador, −0,5 s si los pisa otro; sin bomba en juego no hacen nada); y en Coin Rush, **imanes** (5 s recogiendo solas las monedas a 1,75 casillas). Al usarse reaparecen en otro sitio. Cantidades y tiempos, en `config.js` (`ICE_*`, `SHIELD_*`, `CLOCK_*`).
 - Quien lleva la bomba no ve el minimapa (salvo con la lupa).
 - **Esprint** con la tecla Espacio: velocidad ×1,6 durante 1,5 s y después 6 s de recarga. Se suma a los demás efectos, no funciona dentro de una trampa y mantener la tecla no lo repite. Valores en `config.js` (`SPRINT_*`).
 
@@ -182,8 +182,8 @@ Eventos de Socket.IO (no cambies nombres ni datos sin preguntar):
 | cliente → servidor | `customize_player` | cada jugador actualiza su forma y color mientras está en la sala de espera |
 | cliente → servidor | `input` | teclas pulsadas (`up`, `down`, `left`, `right`) y `sprint: true` en el mensaje de la pulsación de Espacio |
 | servidor → cliente | `room_update` | estado de la sala de espera, mapa, formato de la serie y skins de los jugadores |
-| servidor → cliente | `game_start`, `state`, `game_over` | partida: mapa inicial (con estanques, monedas si corresponde y `sprintCooldown`), modo, `series` y `round`, posiciones, efectos (`fx`: `t`, `g`, `b`, `s` = esprint), segundos para el próximo esprint (`sw`), puntuación y bomba 20 veces por segundo; `game_over` añade clasificación, estadísticas, premios y el estado de la serie (`series`) |
-| servidor → cliente | `game_event` | sucesos: `bomb` (incluye tipo), `pass`, `explosion` (efecto, radio, afectados), `gadget`, `sprint`, `teleport`, `coin` o `coin_spawn` |
+| servidor → cliente | `game_start`, `state`, `game_over` | partida: mapa inicial (con estanques, monedas si corresponde y `sprintCooldown`), modo, `series` y `round`, posiciones, efectos (`fx`: `t`, `g`, `b`, `s` = esprint, `l` lupa, `m` imán, `i` hielo, `h` escudo), segundos para el próximo esprint (`sw`), puntuación y bomba 20 veces por segundo; `game_over` añade clasificación, estadísticas, premios y el estado de la serie (`series`) |
+| servidor → cliente | `game_event` | sucesos: `bomb` (incluye tipo), `pass`, `explosion` (efecto, radio, afectados), `gadget` (en el reloj lleva `delta`: segundos sumados o restados a la bomba), `sprint`, `teleport`, `coin` o `coin_spawn` |
 
 ## 6. Normas de trabajo
 
@@ -239,11 +239,9 @@ Si algo no se ha podido probar, dilo claramente al usuario y anótalo en el diar
 - Nombre: prefijo + dos o tres palabras en castellano, en minúsculas, sin tildes y separadas por guiones.
 - Si una petición mezcla temas, usa el prefijo de lo principal. Si son dos cosas independientes, dos ramas.
 - Flujo de cada rama:
-  1. **Elige de dónde parte la rama:**
-     - Por defecto, de `main` actualizado: `git checkout main`, `git pull` y `git checkout -b <prefijo-nombre>`.
-     - **Si una rama sin fusionar tiene algo que te sirve o toca los mismos archivos** (el diario casi siempre), parte de ella: `git checkout -b <prefijo-nombre> origin/<esa-rama>`. No clones el repositorio otra vez: trabaja en la copia que ya tiene el alumno y crea tu rama encima de la otra. Así aprovechas su trabajo y evitas conflictos.
-     - Si varias ramas encadenadas sirven, parte de la más avanzada, la que ya contiene a las demás (`git log --graph --oneline --all`). Si son ramas separadas que se contradicen, pregunta al usuario cuál usar.
-     - Si partes de otra rama, apúntalo en el diario y en la descripción del pull request («sale de `<rama>`: fusionar después de ella»), porque tu pull request incluirá también sus commits hasta que esa se fusione.
+  1. **La rama parte siempre de `main` actualizado** (regla de Aleix, sesión 27): `git checkout main`, `git pull` y `git checkout -b <prefijo-nombre>`, o `npm run agente -- rama <prefijo-nombre>`. Nunca de otra rama sin fusionar, aunque toque los mismos archivos.
+     - **Si necesitas algo de una rama que aún no está en `main`** (código, normas o el diario de otra tarea): no construyas encima de ella. Pregunta al usuario; lo normal es fusionar primero esa rama en `main` con `FUSION.md`, hacer `git pull` y crear la tuya después. Si no se puede esperar, haz tu tarea sin eso y resuelve los conflictos al ponerla al día con `git merge origin/main` (`FUSION.md`, sección 0).
+     - Así cada pull request contiene solo lo suyo, y fusionar una rama no obliga a fusionar otras antes.
   2. Trabaja, prueba, **actualiza la documentación (sección 0 bis)** y haz commit en la rama.
   3. **Antes de subir, comprueba que no hay conflictos con `main`** (`FUSION.md`, sección 0): `npm run agente -- conflictos`. Si chocan, no se sube: pon la rama al día con `git merge origin/main` y resuelve los conflictos con el usuario.
   4. **Subida, siempre preguntando antes.** Al terminar la tarea, con el commit hecho y probado, pregunta al usuario: **«¿Subo los cambios a GitHub?»**. Si dice que no, no subas nada. Si dice que sí:
@@ -265,7 +263,7 @@ Si algo no se ha podido probar, dilo claramente al usuario y anótalo en el diar
 
 Todo cambio de interfaz debe cumplir estos cinco puntos:
 
-- **No depender solo del color.** Cada jugador se distingue por color y además por forma, y su apodo es visible. Los gadgets y la bomba se dibujan como lo que son (trampa de oso con dientes y muelles, chicle rosa, acelerador con rayo, bomba con mecha) con las funciones de iconos de `public/js/game.js`, y siempre van acompañados de su nombre en la leyenda; el portador de la bomba lleva además un anillo y el texto «bomba» en el marcador.
+- **No depender solo del color.** Cada jugador se distingue por color y además por forma, y su apodo es visible. Los gadgets y la bomba se dibujan como lo que son (trampa de oso con dientes y muelles, chicle rosa, acelerador con rayo, hielo con copo de nieve, escudo azul, reloj con agujas, bomba con mecha) con las funciones de iconos de `public/js/game.js`, y siempre van acompañados de su nombre en la leyenda; el portador de la bomba lleva además un anillo y el texto «bomba» en el marcador.
 - **Contraste** mínimo de 4,5:1 en textos y 3:1 en elementos gráficos importantes.
 - **Teclado.** Menús y sala de espera se usan enteros con Tab y Enter, con el foco siempre visible. El juego se controla con WASD y con las flechas.
 - **HTML semántico**: botones que son `<button>`, campos con `<label>`, encabezados ordenados.
@@ -351,7 +349,7 @@ Las tareas rutinarias de este documento están empaquetadas en **un solo script*
 | `npm run agente -- probar` | Ejecuta `npm test`. |
 | `npm run agente -- start [--parar]` | Arranca el servidor en segundo plano en `http://localhost:3000` (plan B; para jugar con otros, Render o `start.bat`). |
 | `npm run agente -- estado` | `git fetch`, rama actual, últimos commits de `main`, ramas sin fusionar y peticiones pendientes (`.subir-ahora`, `.fusionar-main`). Es la sección 0. |
-| `npm run agente -- rama <prefijo-nombre> [base]` | Crea la rama de la tarea (prefijo `view-`, `game-`, `net-`, `fix-`, `docs-` o `test-`), por defecto desde `main`. Se niega si el nombre no vale, ya existe o hay cambios sin commit. |
+| `npm run agente -- rama <prefijo-nombre>` | Crea la rama de la tarea (prefijo `view-`, `game-`, `net-`, `fix-`, `docs-` o `test-`) siempre desde `main` actualizado (`origin/main`). Se niega si el nombre no vale, ya existe o hay cambios sin commit. |
 | `npm run agente -- subir --si` | Comprueba que no hay conflictos con `main` y crea `.subir-ahora`. Se niega en `main` y con cambios sin commit. **`--si` solo se pone con el «sí» del usuario a «¿Subo los cambios a GitHub?».** |
 | `npm run agente -- fusionar <rama> --navegador-ok --docs-ok [--si]` | Comprueba la rama subida tal cual, que contiene `main` y que `npm test` pasa; enseña los commits que entrarían. Con `--si` (el «sí» de `FUSION.md`) crea `.fusionar-main`. `--navegador-ok` y `--docs-ok` los pone el agente solo tras hacer esas dos comprobaciones a mano. |
 | `npm run agente -- diario` | Da el número de la siguiente sesión y la plantilla de entrada de `DIARIO.md`. |

@@ -28,7 +28,6 @@ Lista de lo que queda por hacer en **Pasa la bomba**. Se amplía desde una conve
 ## Jugabilidad (`game-`, Aleix)
 
 - [ ] Ajustar jugando cuántas lupas e imanes hay y cuánto duran (`LENS_*` y `MAGNET_*` en `config.js`). *(Sesión 28.)*
-- [ ] Gadgets nuevos: escudo (no se puede recibir la bomba 3 s) e hielo (resbalas). Los portales ya los cubren los estanques. *(Sesión 12.)*
 - [ ] Mapa que se encoge en las últimas rondas. *(Sesión 12.)*
 - [ ] Dos bombas a la vez con 6 a 8 jugadores. *(Sesión 12.)*
 - [ ] **Selector de tamaño de mapa** en la sala (por ejemplo 5×5, 10×10, 20×20…), y que la cantidad de gadgets dependa del tamaño elegido: más mapa, más gadgets. *(Pedido el 30-11.)* Antes de programarlo, decidir con el alumno:
@@ -70,4 +69,5 @@ Lista de lo que queda por hacer en **Pasa la bomba**. Se amplía desde una conve
 - [x] Aviso para el lector de pantalla a los 5 s de la explosión.
 - [x] Interfaz que se aclara si un jugador pasa por debajo; minimapa oculto al portador; lupa; imán. *(Sesión 28.)*
 - [x] Bots en la sala. *(Sesión 29.)*
+- [x] Gadgets nuevos: hielo y escudo (y además reloj). Los portales ya los cubren los estanques. *(Sesión 32.)*
 - [x] Botón para volver a jugar con la misma sala.
