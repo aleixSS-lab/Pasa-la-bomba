@@ -18,6 +18,21 @@ let sprintKey = '';
 applyI18n();
 document.querySelectorAll('img[data-icon]').forEach((img) => { img.src = Game.iconURL(img.dataset.icon); });
 
+const setVisualTheme = (theme) => {
+  document.body.dataset.theme = ['forest', 'desert', 'ruins'].includes(theme) ? theme : 'forest';
+};
+const homeTheme = () => document.querySelector('input[name="theme"]:checked')?.value || 'forest';
+setVisualTheme(homeTheme());
+
+function updateModeInstructions() {
+  const coinRush = document.querySelector('input[name="mode"]:checked')?.value === 'coinRush';
+  $('how-bomb').hidden = coinRush;
+  $('how-coin').hidden = !coinRush;
+}
+document.querySelectorAll('input[name="mode"]').forEach((input) => input.addEventListener('change', updateModeInstructions));
+document.querySelectorAll('input[name="theme"]').forEach((input) => input.addEventListener('change', () => setVisualTheme(input.value)));
+updateModeInstructions();
+
 // Recuperar el apodo de la última vez y el código si se entra con un enlace de invitación.
 try { $('name').value = localStorage.getItem('bomba-name') || ''; } catch (e) { /* sin almacenamiento */ }
 const invited = new URLSearchParams(location.search).get('sala');
@@ -48,6 +63,7 @@ function show(name) {
   screen = name;
   for (const s of ['home', 'lobby', 'game', 'results']) $(`screen-${s}`).hidden = s !== name;
   document.body.classList.toggle('playing', name === 'game');
+  if (name === 'home') setVisualTheme(homeTheme());
   // Llevar el foco al título de la pantalla nueva ayuda a teclado y lectores de pantalla.
   const heading = $(`screen-${name}`).querySelector('h1');
   if (heading) heading.focus();
@@ -71,15 +87,16 @@ function showError(code, target = 'error') {
   $(target).textContent = code ? t(`error_${code}`) : '';
 }
 
-// Crea un <li> con el símbolo de color del jugador, su apodo y un texto extra.
+// Crea una fila con la figura de color, el apodo y un texto extra.
 function playerItem(p, extra) {
   const li = document.createElement('li');
   const symbol = document.createElement('span');
   symbol.className = 'symbol';
   const shapeIndex = Game.SHAPES.indexOf(p.shape);
-  symbol.textContent = Game.SYMBOLS[shapeIndex >= 0 ? shapeIndex : p.index % 8];
-  symbol.style.color = p.color || Game.COLORS[p.index % 8];
-  symbol.setAttribute('aria-hidden', 'true');
+  symbol.textContent = Game.SYMBOLS[shapeIndex >= 0 ? shapeIndex : p.index % Game.SHAPES.length];
+  symbol.style.color = p.color || Game.COLORS[p.index % Game.COLORS.length];
+  symbol.setAttribute('role', 'img');
+  symbol.setAttribute('aria-label', `${t(`shape_${p.shape || Game.SHAPES[p.index % Game.SHAPES.length]}`)}, ${p.color || Game.COLORS[p.index % Game.COLORS.length]}`);
   const name = document.createElement('span');
   name.className = 'name';
   name.textContent = p.bot ? `${p.name} (${t('tag_bot')})` : p.name;
@@ -99,6 +116,7 @@ const hostName = () => playerById(room.hostId).name;
 const isHost = () => room && room.hostId === socket.id;
 
 function renderLobby() {
+  setVisualTheme(room.theme);
   $('lobby-code').textContent = room.code;
   $('lobby-theme').textContent = t(`map_${room.theme || 'forest'}`);
   document.querySelectorAll('#lobby-mode-picker input').forEach((input) => {
@@ -138,17 +156,30 @@ function renderLobby() {
     : t(enough ? 'wait_ready' : 'wait_players');
 }
 
-// Marcador de la partida: quién tiene la bomba y quién está eliminado.
+// Marcador: en Coin Rush se ordena por monedas cada vez que llega una puntuación nueva.
 function renderHud(state) {
-  const key = `${state.mode}|${state.bomb.holder}|${state.bomb.type}|${state.players.map((p) => `${p.id}${p.alive ? 1 : 0}${p.coins || 0}`).join()}`;
+  const players = [...state.players];
+  const coinMode = state.mode === 'coinRush';
+  if (coinMode) players.sort((a, b) => (b.coins || 0) - (a.coins || 0)
+    || (playerById(a.id).index || 0) - (playerById(b.id).index || 0));
+  const highScore = coinMode ? Math.max(0, ...players.map((p) => p.coins || 0)) : 0;
+  const key = `${state.mode}|${state.bomb.holder}|${state.bomb.type}|${players.map((p) => `${p.id}${p.alive ? 1 : 0}${p.coins || 0}`).join()}`;
   if (key === hudKey) return;
   hudKey = key;
-  $('hud').replaceChildren(...state.players.map((s) => {
+  $('hud').classList.toggle('coin-mode', coinMode);
+  $('hud').setAttribute('aria-label', t(coinMode ? 'coin_leaderboard' : 'scoreboard'));
+  let place = 0;
+  let lastCoins = null;
+  $('hud').replaceChildren(...players.map((s, index) => {
+    if (coinMode && s.coins !== lastCoins) place = index + 1;
+    lastCoins = s.coins;
     const hasBomb = s.id === state.bomb.holder;
     const extra = state.mode === 'coinRush'
-      ? t('coin_score', { n: s.coins || 0 })
+      ? `${place === 1 ? t('podium_first') : t('podium_place', { n: place })} · ${t('coin_score', { n: s.coins || 0 })}`
       : (hasBomb ? t(`bomb_type_${state.bomb.type || 'standard'}`) : (s.alive ? '' : t('tag_out')));
     const li = playerItem({ ...playerById(s.id), id: s.id }, extra);
+    li.classList.toggle('coin-leader', coinMode && highScore > 0 && (s.coins || 0) === highScore);
+    li.classList.toggle('podium-first', coinMode && index === 0 && highScore > 0);
     li.classList.toggle('bomb', hasBomb);
     if (hasBomb) {
       const icon = document.createElement('img');
@@ -332,6 +363,7 @@ $('btn-next').addEventListener('click', () => {
 socket.on('room_update', (data) => {
   const before = room && room.code === data.code ? room.players : [];
   room = data;
+  setVisualTheme(data.theme);
 
   // Anunciar quién entra y quién sale.
   if (before.length) {
@@ -357,6 +389,7 @@ socket.on('game_start', (data) => {
   sprintKey = '';
   sprintWasWaiting = false;
   sprintCooldown = data.sprintCooldown || 1;
+  setVisualTheme(data.theme);
   $('toast').hidden = true;
   const inSeries = data.series > 1;
   $('round-info').textContent = inSeries ? t('round_info', { n: data.round, name: t(`series_name_${data.series}`) }) : '';

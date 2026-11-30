@@ -13,7 +13,7 @@ Abre el enlace, crea una sala y pasa el enlace de invitación a los demás. Est�
 ## Cómo se juega
 
 1. Escribe un apodo y **crea una sala**, eligiendo uno de los tres mapas pixelados, o **únete** con un código de 4 letras (o con el enlace de invitación).
-2. En la sala de espera, el máster puede cambiar el mapa, el modo y el **formato** (partida única, al mejor de 3 o al mejor de 5); cada jugador puede escoger una forma y un color para su skin. El máster puede añadir **bots** (jugadores controlados por el servidor, hasta completar 8) para jugar con menos gente o probar el juego solo; basta una persona y un bot para empezar. El máster inicia la partida cuando estén todos listos. En una serie, el máster pulsa «Siguiente ronda» al acabar cada una y gana quien llegue primero a 2 victorias (al mejor de 3) o a 3 (al mejor de 5). Al volver a la sala se puede cambiar el formato.
+2. En la sala de espera, el máster puede cambiar el mapa, el modo y el **formato** (partida única, al mejor de 3 o al mejor de 5); cada jugador puede escoger una figura geométrica y su color. El máster puede añadir **bots** (jugadores controlados por el servidor, hasta completar 8) para jugar con menos gente o probar el juego solo; basta una persona y un bot para empezar. El máster inicia la partida cuando estén todos listos. En una serie, el máster pulsa «Siguiente ronda» al acabar cada una y gana quien llegue primero a 2 victorias (al mejor de 3) o a 3 (al mejor de 5). Al volver a la sala se puede cambiar el formato.
 3. Tras una cuenta atrás, un jugador al azar recibe la **bomba**. Su temporizador no se reinicia al pasarla.
 4. Quien la lleva corre un poco más, pero **no ve el minimapa**. Para pasarla, **toca a otro jugador**. Quien la acaba de pasar es inmune un instante, y quien la recibe se queda parado un momento, para que no se la devuelvan sin parar.
 5. Los **estanques** del mapa te teletransportan a una zona lejana y despejada.
@@ -120,20 +120,20 @@ La partida en tiempo real va por **WebSockets** (Socket.IO). Los eventos están 
 - **Publicación:** Render, plan gratuito. Cada cambio que se fusiona en la rama `main` se publica solo.
 - **Flujo de trabajo:** una rama por cambio; al subirla, GitHub Actions abre el pull request a `main` automáticamente. Se fusiona en `main` con el «sí» de quien trabaja con el agente, después de las comprobaciones de [`FUSION.md`](FUSION.md).
 - **Sin login ni base de datos:** apodo y código de sala; todo vive en memoria.
-- **Mapas:** bosque con árboles y una laguna, desierto con cactus, rocas y un oasis, y ruinas con columnas rotas y una fuente antigua. Hay estanques de varias formas y tamaños que teletransportan a otra zona; el tablero reserva sus alrededores para que sigan accesibles.
-- **Modos:** Pasa la bomba y Coin Rush (recuento de monedas durante 90 segundos). La bomba puede ser estándar, congelada, explosiva o misteriosa.
+- **Mapas:** los tres mapas comparten el fondo de bosque pixelado, con lluvia y montañas. Cada uno conserva obstáculos y elementos propios: árboles, cactus o columnas antiguas. Hay estanques de varias formas y tamaños que teletransportan a otra zona; el tablero reserva sus alrededores para que sigan accesibles.
+- **Modos:** Pasa la bomba y Coin Rush (recuento de monedas durante 90 segundos). En Coin Rush el marcador se ordena en directo por monedas y muestra el podio actualizado. Las instrucciones de la portada cambian con el modo elegido. La bomba puede ser estándar, congelada, explosiva o misteriosa.
 - **Resultados:** supervivencia, aceleradores, teletransportes, trampas, eliminaciones, bombas pasadas y recibidas, distancia, monedas y victorias de cada jugador; añade premios informales.
-- **Personalización:** en la sala de espera cada jugador elige entre círculo, cuadrado, triángulo, rombo, estrella, hexágono, cruz y pentágono, además de cualquier color. La forma y el color se comparten con toda la sala.
+- **Personalización:** cada jugador elige círculo, cuadrado, triángulo, rombo, estrella, hexágono, cruz o pentágono, y cualquier color. La figura y el color se comparten con toda la sala.
 
 ```
 server/   index.js (salas, WebSockets y API) · game.js (reglas, sin red) · config.js (valores ajustables)
-public/   index.html · css/style.css · js/main.js (pantallas y conexión) · js/game.js (dibujo y teclado) · js/i18n.js (textos)
+public/   index.html · css/style.css · images/ (fondos SVG) · js/main.js (pantallas y conexión) · js/game.js (dibujo y teclado) · js/i18n.js (textos)
 test/     smoke.js (prueba automática)
 ```
 
 ## Accesibilidad
 
-- Cada jugador se distingue por **color y forma**, con su apodo visible. Gadgets y bomba son dibujos reconocibles y siempre aparecen con su nombre en la leyenda.
+- Cada jugador se distingue por **figura y color**, además de su apodo visible. Gadgets y bomba son dibujos reconocibles y siempre aparecen con su nombre en la leyenda.
 - Contraste mínimo de 4,5:1 en los textos.
 - Si un jugador pasa por debajo de un panel de la interfaz (marcador, cartel, esprint, leyenda o minimapa), el panel se aclara para no taparlo; la transición se quita si el sistema pide menos animaciones.
 - Todo se usa con **teclado**, con el foco visible.
