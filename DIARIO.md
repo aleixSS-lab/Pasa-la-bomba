@@ -8,12 +8,12 @@ Registro de cómo se ha construido el juego con agentes de IA. Tiene dos partes:
 
 # Resumen para la presentación
 
-*Última actualización: sesión 25, 24-11-2026.*
+*Última actualización: sesión 29, 30-11-2026.*
 
 ## Estado actual
 
 - **Publicado:** https://pasa-la-bomba-0db0.onrender.com (Render, gratis). Se actualiza solo con cada fusión en `main`.
-- **Funciona:** salas con código, selector de mapa y modo, cinco estanques teletransportadores de varias formas y tamaños por mapa, skins personalizables, Coin Rush, cuatro tipos de bomba, gadgets, esprint y resultados detallados. Todo el trabajo de `game-modos-bombas-estadisticas` está integrado en `main` (`ae024f8`); Render ya sirve esa versión.
+- **Funciona:** salas con código, selector de mapa y modo, cinco estanques teletransportadores de varias formas y tamaños por mapa, ocho figuras geométricas con color personalizable, podio en directo para Coin Rush, cuatro tipos de bomba, gadgets, esprint y resultados detallados. Los mapas tienen fondos, suelo y elementos decorativos temáticos. Todo el trabajo de `game-modos-bombas-estadisticas` está integrado en `main` (`ae024f8`); Render ya sirve esa versión.
 - **Pendiente conocido:** al terminar una partida y volver a la sala de espera, puede no aparecer el selector de mapas (fallo observado en la sesión 21 de Aleix).
 - **No funciona todavía:** el enlace de invitación sigue diciendo `localhost` si el máster entra así (el arreglo de la sesión 3 no llegó a guardarse; ver sesión 5).
 - **Sin probar:** una partida real entre personas en PC distintos (ya basta con la web de Render). `start.bat` y el túnel quedan como plan B.
@@ -51,6 +51,10 @@ Registro de cómo se ha construido el juego con agentes de IA. Tiene dos partes:
 | 23 | 23-11 | Interfaz cian angular para la sala | Paneles grafito, líneas técnicas cian y entradas oscuras |
 | 24 | 23–24-11 | Coin Rush, tipos de bomba, resultados e integración | `npm test` y partida local de dos jugadores pasan; sesiones de ambos autores preservadas |
 | 25 | 24-11 | Verificación de GitHub y Render | `main` en `ae024f8`; sala publicada comprobada con modos, mapas y skins |
+| 26 | 30-11 | Podio de Coin Rush, instrucciones por modo y miniskins | Rama `game-podios-miniskins`; podio dinámico, ocho atuendos y ambientación temática mejorada |
+| 27 | 30-11 | Fondos de bosque lluvioso y ruinas fantásticas | Ilustraciones SVG de referencia; el bosque fue el preferido por Adriana |
+| 28 | 30-11 | Fondo de bosque pixelado en todos los mapas | El mismo paisaje y césped de bosque queda en los tres mapas; se conservan sus obstáculos temáticos |
+| 29 | 30-11 | Volver a figuras geométricas y colores | Ocho figuras y selector de color restaurados para cada jugador |
 
 ## 1. Herramientas de IA
 
@@ -1047,7 +1051,7 @@ La IA eligió y explicó las tecnologías, pero el alumno tiene que poder defend
 
 **Qué se corrigió durante la integración:** se conservó completa la sesión 21 de Aleix y se renumeraron las sesiones de Adriana como 22–24. El único conflicto estaba en este diario; el código no tuvo conflictos. La prueba de Coin Rush se hizo determinista para evitar empates por monedas generadas al azar.
 
-**Siguiente paso:** verificar el avance de `main` en GitHub, revisar la publicación de Render y pedir a Aleix que actualice su copia con `git pull`.
+**Siguiente paso:** Adriana puede revisar `game-podios-miniskins` en la página local; cuando lo apruebe, subir la rama para abrir el pull request.
 
 ---
 
@@ -1077,3 +1081,75 @@ La IA eligió y explicó las tecnologías, pero el alumno tiene que poder defend
 **Pendiente de investigar por el alumno:** por qué a veces no aparece el selector de mapas al volver a la sala de espera, fallo anotado por Aleix en su sesión 21.
 
 **Siguiente paso:** avisar a Aleix de que haga `git pull` antes de continuar.
+
+## Sesión 26 — 2026-11-30 — Podio de Coin Rush y miniskins
+
+**Autor:** Adriana.
+**Herramienta:** Codex (OpenAI), agente GPT-6.
+
+**Qué se pidió:** que el marcador de Coin Rush cambie el orden en directo según las monedas, que los fondos de la sala y de la partida reflejen el mapa, reemplazar formas y colores por minipersonajes con atuendos, corregir las instrucciones incorrectas en Coin Rush y mejorar mucho la ambientación de los mapas.
+
+**Qué se hizo:**
+
+- El HUD ordena en cada actualización a los jugadores de Coin Rush por monedas, muestra su puesto y destaca a quien lidera; los empates comparten puesto.
+- La portada muestra instrucciones propias del modo Coin Rush o del modo bomba.
+- Se añadieron ocho miniskins con cabeza grande y detalles de explorador, vaquero, alienígena, falda roja, astronauta, pirata, dinosaurio y payaso; la sala de espera ofrece selector y vista previa. El servidor valida el identificador.
+- El fondo de las pantallas y el color ambiental de la partida siguen el mapa seleccionado. Se añadieron detalles temáticos al suelo, obstáculos y puntos de interés de bosque, desierto y ruinas.
+- Se actualizó `README.md` y `CLAUDE.md` para describir la personalización y el comportamiento nuevo.
+- Se creó la rama local `game-podios-miniskins` desde `origin/main`.
+
+**Comprobaciones:** `git diff --check` y `node --check` de los archivos JavaScript modificados no mostraron errores. No se ejecutó la suite de pruebas. El proyecto queda abierto en `http://localhost:3000/`.
+
+**Siguiente paso:** revisar visualmente las miniskins y los mapas, y decidir si subir la rama a GitHub.
+
+## Sesión 27 — 2026-11-30 — Fondos de bosque lluvioso y ruinas fantásticas
+
+**Autor:** Adriana.
+**Herramienta:** Codex (OpenAI), agente GPT-6.
+
+**Qué se pidió:** adaptar los fondos del juego a las dos referencias enviadas: un paisaje verde y lluvioso de pixel art y un bosque fantástico oscuro con flora violeta y luminosa.
+
+**Qué se hizo:**
+
+- Se dibujaron dos fondos SVG propios para la portada y la sala de espera: el bosque tiene cielo nublado, lluvia, montañas, un árbol grande y vegetación; las ruinas tienen troncos oscuros, setas rosas y flora azul brillante. Se usan como referencias de ambiente sin incluir personajes de las imágenes.
+- Se ajustaron colores y detalles del suelo, árboles, rocas, fuente y estanques en el juego para que los temas de bosque y ruinas compartan esas paletas.
+- La vista local confirmó que al escoger bosque o ruinas cambia el fondo.
+
+**Comprobaciones:** `git diff --check` y `node --check public/js/game.js` terminaron sin errores. No se ejecutó la suite de pruebas ni una partida completa.
+
+**Siguiente paso:** revisar los fondos en el navegador y decidir si subir la rama.
+
+## Sesión 28 — 2026-11-30 — Fondo de bosque pixelado en todos los mapas
+
+**Autor:** Adriana.
+**Herramienta:** Codex (OpenAI), agente GPT-6.
+
+**Qué se pidió:** usar en todos los mapas el fondo de bosque pixelado porque fue el que más gustó.
+
+**Qué se hizo:**
+
+- El fondo ilustrado de bosque lluvioso ahora se muestra al elegir cualquiera de los tres mapas, también en la sala de espera.
+- Los tres mapas usan césped pixelado en el tablero y el minimapa; sus obstáculos conservan los elementos de bosque, cactus y ruinas.
+- Se retiró el fondo violeta que ya no se usa.
+
+**Comprobaciones:** `git diff --check` y `node --check public/js/game.js` terminaron sin errores.
+
+**Siguiente paso:** revisar el mismo fondo cambiando entre los tres mapas y decidir si subir la rama.
+
+## Sesión 29 — 2026-11-30 — Volver a figuras geométricas y colores
+
+**Autor:** Adriana.
+**Herramienta:** Codex (OpenAI), agente GPT-6.
+
+**Qué se pidió:** quitar las skins de personajes y volver a escoger figuras geométricas y colores.
+
+**Qué se hizo:**
+
+- Se restauraron ocho figuras (círculo, cuadrado, triángulo, rombo, estrella, hexágono, cruz y pentágono) y el selector de color libre en la sala de espera.
+- La figura y el color se comparten con la sala y se dibujan en el tablero, minimapa, lista de jugadores y podio.
+- Se eliminaron los atuendos del estado de los jugadores y del evento de personalización.
+- Se actualizaron `README.md` y `CLAUDE.md`.
+
+**Comprobaciones:** `npm test` terminó correctamente, con las pruebas de reglas y partida por red; `git diff --check` tampoco mostró errores.
+
+**Siguiente paso:** revisar el pull request que se abrirá al subir `game-podios-miniskins`.
