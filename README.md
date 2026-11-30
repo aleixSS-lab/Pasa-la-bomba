@@ -2,7 +2,7 @@
 
 Juego web multijugador *hyper-casual* para el **DevChallenge3**. De 2 a 8 jugadores, cada uno desde su ordenador y su navegador, comparten un mapa 2D generado al azar. Alguien lleva una bomba a punto de estallar y tiene que pasársela a otro antes de que explote. Gana el último que quede en pie.
 
-Todo el proyecto se ha desarrollado con agentes de IA (Claude). Cómo se hizo, qué se pidió y qué falló está en **[DIARIO.md](DIARIO.md)**.
+Todo el proyecto se ha desarrollado con agentes de IA (Claude y Codex/ChatGPT). Cómo se hizo, qué se pidió y qué falló está en **[DIARIO.md](DIARIO.md)**.
 
 ## Jugar ahora
 
@@ -30,7 +30,7 @@ Gadgets repartidos por el mapa (al pisarlos se gastan y reaparecen en otro sitio
 | Trampa de oso | Te deja inmóvil un momento |
 | Chicle | Te frena a la mitad de velocidad durante unos segundos |
 | Acelerador | Te hace más rápido durante unos segundos |
-| Imán (solo Coin Rush) | Unos segundos recogiendo solas todas las monedas que tengas cerca (a 1,75 casillas) |
+| Imán (solo Coin Rush) | Unos segundos recogiendo solas todas las monedas que tengas cerca |
 | Lupa (solo Pasa la bomba) | Unos segundos viendo dónde están todos: flechas en el borde de la pantalla y minimapa, aunque lleves la bomba |
 
 Los tiempos y multiplicadores exactos están en [`server/config.js`](server/config.js) y se pueden ajustar.
@@ -82,6 +82,7 @@ GET /api/games/:codigo
   "id": "KQPR",
   "status": "finished",
   "mode": "bomb",
+  "theme": "forest",
   "bombSeconds": 30,
   "modeSeconds": 90,
   "players": [
@@ -114,7 +115,7 @@ La partida en tiempo real va por **WebSockets** (Socket.IO). Los eventos están 
 - **Servidor:** Node.js, Express y Socket.IO. Es *autoritativo*: los navegadores solo envían las teclas pulsadas, y el servidor mueve a los jugadores, decide quién lleva la bomba y quién gana. Envía el estado 20 veces por segundo.
 - **Cliente:** HTML, CSS, Canvas 2D y JavaScript, sin frameworks ni compilación.
 - **Publicación:** Render, plan gratuito. Cada cambio que se fusiona en la rama `main` se publica solo.
-- **Flujo de trabajo:** una rama por cambio; al subirla, GitHub Actions abre el pull request a `main` automáticamente, y el otro coautor lo revisa y lo fusiona.
+- **Flujo de trabajo:** una rama por cambio; al subirla, GitHub Actions abre el pull request a `main` automáticamente. Se fusiona en `main` con el «sí» de quien trabaja con el agente, después de las comprobaciones de [`FUSION.md`](FUSION.md).
 - **Sin login ni base de datos:** apodo y código de sala; todo vive en memoria.
 - **Mapas:** bosque con árboles y una laguna, desierto con cactus, rocas y un oasis, y ruinas con columnas rotas y una fuente antigua. Hay estanques de varias formas y tamaños que teletransportan a otra zona; el tablero reserva sus alrededores para que sigan accesibles.
 - **Modos:** Pasa la bomba y Coin Rush (recuento de monedas durante 90 segundos). La bomba puede ser estándar, congelada, explosiva o misteriosa.
@@ -143,7 +144,7 @@ test/     smoke.js (prueba automática)
 | [CLAUDE.md](CLAUDE.md) | Normas que sigue cualquier agente de IA que trabaje en el proyecto. |
 | [AGENTS.md](AGENTS.md) | Entrada para Codex y otros agentes; remite a `CLAUDE.md`. |
 | [FUSION.md](FUSION.md) | Qué se comprueba antes y después de fusionar un cambio en `main` (lo que se publica). |
-| `scripts/agente.js` y `.claude/` | Comandos para agentes (`npm run agente -- estado`, `rama`, `subir`, `fusionar`, `diario`), comandos `/` y permisos de Claude Code. Ver `CLAUDE.md`, sección 9 bis. |
+| `scripts/agente.js` y `.claude/` | Comandos para agentes (`npm run agente -- estado`, `rama`, `probar`, `start`, `subir`, `fusionar`, `diario`), comandos `/` (`/empezar`, `/rama`, `/probar`, `/start`, `/subir`, `/fusionar`, `/diario`) y permisos de Claude Code. Ver `CLAUDE.md`, sección 9 bis. |
 
 ## Autores
 
