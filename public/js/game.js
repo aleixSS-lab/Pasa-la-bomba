@@ -774,6 +774,14 @@ const Game = (() => {
     const oy = h - mh - 12;
     const s = MINI / map.tile;
     ctx.save();
+    // Quien lleva la bomba no ve el minimapa: tiene que buscar a los demás por el mapa.
+    if (minimapHidden()) {
+      const bh = 46;
+      if (playerUnder(onScreen, ox, oy + mh - bh, ox + mw, oy + mh)) ctx.globalAlpha = 0.3;
+      drawMinimapHidden(ox, oy + mh - bh, mw, bh);
+      ctx.restore();
+      return;
+    }
     if (playerUnder(onScreen, ox, oy, ox + mw, oy + mh)) ctx.globalAlpha = 0.3;
     ctx.drawImage(minimapWalls, ox, oy);
     ctx.strokeStyle = '#f1f3f5';
@@ -803,6 +811,25 @@ const Game = (() => {
       }
     }
     ctx.restore();
+  }
+
+  const minimapHidden = () => holderId !== null && holderId === myId;
+
+  // Recuadro en el sitio del minimapa que explica por qué no está: bomba y dos líneas de texto.
+  function drawMinimapHidden(x, y, w, h) {
+    ctx.fillStyle = 'rgba(13, 16, 26, 0.92)';
+    ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = DANGER;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
+    drawIcon(ctx, 'bomb', x + 20, y + h / 2 + 2, 11, bombType);
+    ctx.fillStyle = '#f1f3f5';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.font = '700 14px system-ui, sans-serif';
+    ctx.fillText(t('minimap_hidden'), x + 40, y + h / 2 - 8);
+    ctx.font = '500 13px system-ui, sans-serif';
+    ctx.fillText(t('minimap_hidden_why'), x + 40, y + h / 2 + 10);
   }
 
   const clamp = (v, min, max) => Math.max(min, Math.min(max, v));

@@ -1201,3 +1201,14 @@ La IA eligió y explicó las tecnologías, pero el alumno tiene que poder defend
 
 **Prueba:** `npm test` correcto. En el navegador, con dos jugadores, se movió a Ana hacia las esquinas: el cartel se aclaró al pasar por arriba, y la leyenda y el esprint al pasar por abajo; vuelven a la normalidad al salir.
 
+
+### Rama `game-minimapa-bomba`
+
+**Qué se hizo:** quien lleva la bomba deja de ver el minimapa. En su lugar aparece un recuadro con la bomba y el texto «Minimapa oculto · Llevas la bomba», para que se entienda que no es un fallo. El aviso del lector de pantalla al recibir la bomba lo dice también.
+
+**Decisiones y por qué:**
+
+- **Se oculta en el navegador del portador, no en el servidor** (decisión de la IA): el servidor sigue enviando las posiciones de todos porque hacen falta para dibujar el mapa. Alguien que supiera programar podría saltárselo desde las herramientas del navegador; en un juego de clase se acepta.
+- **Recuadro en vez de hueco vacío**: si el minimapa desaparece sin más, parece que se ha roto.
+
+**Prueba:** en el navegador, el portador ve el recuadro y el otro jugador sigue viendo el minimapa con todos (captura revisada). `npm test` correcto.
