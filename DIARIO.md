@@ -8,7 +8,7 @@ Registro de cómo se ha construido el juego con agentes de IA. Tiene dos partes:
 
 # Resumen para la presentación
 
-*Última actualización: sesión 27, 30-11-2026.*
+*Última actualización: sesión 28, 30-11-2026.*
 
 ## Estado actual
 
@@ -55,6 +55,7 @@ Registro de cómo se ha construido el juego con agentes de IA. Tiene dos partes:
 | 25 | 24-11 | Verificación de GitHub y Render | `main` en `ae024f8`; sala publicada comprobada con modos, mapas y skins |
 | 26 | 30-11 | Series al mejor de 3 y al mejor de 5 | Selector de formato en la sala (antes de jugar y al volver), rondas con marcador y ganador de la serie; reaplicado sobre el `main` nuevo con modos |
 | 27 | 30-11 | Comandos para que los agentes trabajen sin pedir permisos sueltos | `scripts/agente.js`, comandos `/` y permisos preaprobados con un seguro contra commits en `main` |
+| 28 | 30-11 | Interfaz transparente, minimapa oculto con bomba, lupa e imán | Cuatro ramas encadenadas; dudas del imán y la lupa resueltas con un test antes de programar |
 
 ## 1. Herramientas de IA
 
@@ -1171,3 +1172,32 @@ La IA eligió y explicó las tecnologías, pero el alumno tiene que poder defend
 **Qué falló y cómo se arregló:** nada. Probado: arrancar, repetir (detecta que ya está), responder 200, parar, y `probar` («Todo correcto»).
 
 **Siguiente paso:** subir esta rama (con «ejecutar subir», ya vale) y fusionar las dos ramas de comandos según `FUSION.md`.
+
+---
+
+## Sesión 28 — 2026-11-30 — Interfaz transparente, minimapa oculto al portador, lupa e imán
+
+**Autor:** Aleix.
+**Herramienta:** Claude en la aplicación de escritorio, modelo `claude-opus-5-5`, con Chrome sin ventana (Playwright) en el entorno de la IA para las pruebas en navegador.
+
+**Qué se pidió:** «Dos funciones: si el jugador tiene la bomba no podrá ver el minimapa; la interfaz entera, si un jugador pasa por encima, se pone más transparente. También podemos hacer más objetos: en Coin Rush, un imán que absorba todas las monedas a 1,75 casillas alrededor del jugador; en Pasa la bomba, un poder que sea una lupa, la cual te da durante 3 segundos la ubicación de los jugadores mediante el minimapa y flechas que te indican en el mapa».
+
+**Preguntas de la IA antes de programar** (tipo test):
+
+- *Imán:* ¿dura unos segundos o es instantáneo? → **dura unos segundos** (5 s, ajustable en `config.js`). Instantáneo solo habría cogido 1 o 2 monedas.
+- *Lupa:* ¿para todos o solo para quien lleva la bomba? → **para todos**: al portador le devuelve el minimapa 3 s y a todos les pone flechas hacia los demás jugadores.
+
+**Cómo se organizó:** cuatro ramas, una por función, encadenadas porque tocan los mismos archivos: `view-interfaz-transparente` → `game-minimapa-bomba` → `game-lupa` → `game-iman`. La primera sale de `docs-comandos-atajos` (sesión 27, sin fusionar todavía), así que hay que fusionar esa antes. La IA trabajó en una copia aparte de la carpeta (*git worktree*) porque otra conversación estaba usando la rama abierta en el portátil.
+
+### Rama `view-interfaz-transparente`
+
+**Qué se hizo:** si un jugador vivo pasa por debajo del marcador, el cartel de la bomba, el aviso, el esprint, la leyenda o el minimapa, ese panel baja al 30 % de opacidad mientras siga debajo. La transición dura 0,2 s y se quita si el sistema pide menos animaciones (`prefers-reduced-motion`).
+
+**Decisiones y por qué:**
+
+- **Vale para cualquier jugador, no solo para ti** (decisión de la IA): el problema era que un panel tapara a alguien, sea quien sea.
+- **El margen incluye el apodo y los efectos**, no solo el cuerpo del jugador, que se dibujan por encima y por debajo.
+- **Accesibilidad:** mientras el panel está aclarado su texto tiene menos contraste. Se acepta porque solo dura lo que tarda el jugador en salir de debajo, y el lector de pantalla no depende de los paneles.
+
+**Prueba:** `npm test` correcto. En el navegador, con dos jugadores, se movió a Ana hacia las esquinas: el cartel se aclaró al pasar por arriba, y la leyenda y el esprint al pasar por abajo; vuelven a la normalidad al salir.
+

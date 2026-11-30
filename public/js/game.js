@@ -28,6 +28,7 @@ const Game = (() => {
   let running = false;
   let lastTime = 0;
   let blasts = [];                  // explosiones que se están dibujando
+  let overlays = [];                // paneles de la interfaz que flotan sobre el mapa
   const spectator = { x: 0, y: 0 }; // cámara libre cuando estás eliminado
   const input = { up: false, down: false, left: false, right: false };
 
@@ -44,6 +45,7 @@ const Game = (() => {
     coins = new Map((data.coins || []).map((coin) => [coin.id, coin]));
     players = new Map(data.players.map((p) => [p.id, { ...p, drawX: p.x, drawY: p.y }]));
     minimapWalls = buildMinimap();
+    overlays = [...document.querySelectorAll(OVERLAYS)];
     Object.keys(input).forEach((k) => { input[k] = false; });
     if (!running) {
       running = true;
@@ -253,7 +255,33 @@ const Game = (() => {
     }
     ctx.restore();
 
-    drawMinimap(w, h);
+    // Dónde cae cada jugador vivo en la pantalla, para aclarar los paneles que lo tapan.
+    const onScreen = [...players.values()].filter((p) => p.alive)
+      .map((p) => ({ x: p.drawX - camX, y: p.drawY - camY }));
+    drawMinimap(w, h, onScreen);
+    fadeOverlays(onScreen);
+  }
+
+  // ---------- Interfaz transparente ----------
+  // Si un jugador pasa por debajo de un panel (marcador, cartel, esprint, leyenda, avisos o
+  // minimapa), el panel se vuelve casi transparente para que se vea quién hay debajo.
+
+  const OVERLAYS = '#screen-game .banner, #screen-game .hud, #screen-game .toast, #screen-game .sprint, #screen-game .hint';
+
+  // ¿Algún jugador toca el rectángulo (en coordenadas del canvas)? El margen cubre el apodo y los efectos.
+  function playerUnder(points, left, top, right, bottom) {
+    const m = map.radius + 18;
+    return points.some((pt) => pt.x + m > left && pt.x - m < right && pt.y + m > top && pt.y - m < bottom);
+  }
+
+  function fadeOverlays(points) {
+    const base = canvas.getBoundingClientRect();
+    for (const el of overlays) {
+      if (el.hidden) { el.classList.remove('see-through'); continue; }
+      const r = el.getBoundingClientRect();
+      el.classList.toggle('see-through',
+        playerUnder(points, r.left - base.left, r.top - base.top, r.right - base.left, r.bottom - base.top));
+    }
   }
 
   function noise(x, y, salt = 0) {
@@ -738,13 +766,15 @@ const Game = (() => {
     return off;
   }
 
-  function drawMinimap(w, h) {
+  function drawMinimap(w, h, onScreen) {
     const mw = minimapWalls.width;
     const mh = minimapWalls.height;
     if (w < mw * 2.5) return; // en pantallas muy estrechas no cabe
     const ox = w - mw - 12;
     const oy = h - mh - 12;
     const s = MINI / map.tile;
+    ctx.save();
+    if (playerUnder(onScreen, ox, oy, ox + mw, oy + mh)) ctx.globalAlpha = 0.3;
     ctx.drawImage(minimapWalls, ox, oy);
     ctx.strokeStyle = '#f1f3f5';
     ctx.lineWidth = 1;
@@ -772,6 +802,7 @@ const Game = (() => {
         ctx.stroke();
       }
     }
+    ctx.restore();
   }
 
   const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
