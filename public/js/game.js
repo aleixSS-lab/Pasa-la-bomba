@@ -281,7 +281,7 @@ const Game = (() => {
     // Explosiones: un anillo que crece durante medio segundo.
     blasts = blasts.filter((b) => now - b.start < 600);
     for (const b of blasts) {
-      const progress = (now - b.start) / 600;
+      const progress = Math.max(0, (now - b.start) / 600);   // nunca negativo: el primer cuadro puede traer un «now» anterior al del evento
       ctx.strokeStyle = b.effectType === 'frozen' ? '#64e7ff' : (b.effectType === 'explosive' ? '#ff713c' : '#ffd43b');
       ctx.lineWidth = 8 * (1 - progress) + 1;
       ctx.beginPath();

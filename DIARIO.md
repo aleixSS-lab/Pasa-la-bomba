@@ -1260,6 +1260,17 @@ La IA eligió y explicó las tecnologías, pero el alumno tiene que poder defend
 
 **Siguiente paso:** fusionar `fix-integracion-dia` según `FUSION.md`, comprobar Render y avisar a Adriana de que haga `git pull`.
 
+
+### Ampliación 9 de la sesión 27 — radio negativo del anillo de explosión
+
+**Qué se pidió:** nada expreso; lo detectaron los tres subagentes y yo mismo en la prueba de integración del día, y el alumno pidió seguir con las funciones pendientes (el fallo se avisó en la ampliación 4).
+
+**Qué se hizo** (rama `fix-radio-explosion`, desde `main`): en `public/js/game.js`, el anillo de la explosión usaba `(now - b.start) / 600` como progreso. El instante del suceso se mide con `performance.now()` al recibir el mensaje y el primer cuadro dibujado puede traer un `now` ligeramente anterior, así que el progreso salía negativo y `ctx.arc` lanzaba «The radius provided is negative», interrumpiendo ese cuadro (sin `ctx.restore`). Ahora el progreso nunca baja de 0.
+
+**Decisiones y por qué:** arreglo de una línea y sin cambiar el aspecto; no hay prueba automática porque es solo de cliente (la comprobación fue una partida con dos jugadores sin el error en consola).
+
+**Siguiente paso:** integrar con el resto de ramas del día según `FUSION.md`.
+
 ---
 
 ## Sesión 28 — 2026-11-30 — Interfaz transparente, minimapa oculto al portador, lupa e imán
