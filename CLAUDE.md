@@ -308,7 +308,6 @@ Es lo primero que ve quien abre el repositorio en GitHub (el profesorado incluid
 2. Mapa aleatorio, movimiento, bomba, gadgets y victoria. *(hecha)*
 3. Pantalla de resultados, endpoint `GET /api/games/:id`, estética y accesibilidad. *(hecha)*
 4. Publicación en Render *(hecha, sesión 7)*, prueba real con varios PC y ajuste de los valores de `config.js` jugando. *(en curso)*
-   - Pendiente conocido: el endpoint `GET /api/lan` del servidor (sesión 5).
    - Pendiente: que los jugadores se distingan mejor en el mapa (sesión 4).
    - Pendiente: una partida real con otra persona desde otro PC (ahora basta con abrir la web de Render). `start.bat` y el túnel quedan como plan B, sin probar.
 5. Presentación: completar el resumen del `DIARIO.md` y preparar la exposición (entrega hacia el 2-12-2026).

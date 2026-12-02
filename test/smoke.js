@@ -470,6 +470,12 @@ async function testNetwork() {
   assert.strictEqual((await fetch(`${URL}/api/games/NOPE`)).status, 404);
   ok('la API devuelve el estado de la sala y 404 si no existe');
 
+  const lan = await (await fetch(`${URL}/api/lan`)).json();
+  assert.ok(Array.isArray(lan.addresses), 'addresses es una lista');
+  assert.strictEqual(typeof lan.port, 'number');
+  assert.ok(lan.addresses.every((a) => /^\d+\.\d+\.\d+\.\d+$/.test(a) && !a.startsWith('169.254.') && !a.startsWith('127.')), 'solo IPv4 de red real');
+  ok('GET /api/lan devuelve las direcciones de la red local sin adaptadores virtuales');
+
   // --- Partida (con la bomba acelerada) ---
   Object.assign(CONFIG, { BOMB_SECONDS: 3, EXPLOSION_PAUSE: 1, START_COUNTDOWN: 1, BOMB_TYPES: ['standard'] });
   const events = [];
