@@ -4,8 +4,6 @@
 const CONFIG = require('./config');
 
 const TILE = 40;          // tamaño de una casilla en píxeles
-const COLS = 40;          // casillas de ancho
-const ROWS = 30;          // casillas de alto
 const RADIUS = 12;        // radio del jugador
 const GADGET_RADIUS = 13;
 const SPEED = 220;        // píxeles por segundo
@@ -13,7 +11,6 @@ const TICK_MS = 50;       // el servidor avanza 20 veces por segundo
 const GADGET_TYPES = ['trap', 'gum', 'boost'];
 const MAP_THEMES = ['forest', 'desert', 'ruins'];
 const GAME_MODES = ['bomb', 'coinRush'];
-const LANDMARK_CLEARANCE = 4;
 const SHAPES = ['circle', 'square', 'triangle', 'diamond', 'star', 'hexagon', 'cross', 'pentagon'];
 const SKIN_COLORS = ['#ff6b6b', '#4dabf7', '#69db7c', '#f783ac', '#da77f2', '#ff922b', '#38d9a9', '#f1f3f5'];
 
@@ -38,33 +35,43 @@ const POND_LAYOUTS = {
   ],
 };
 
+const MAP_SIZES = Object.keys(CONFIG.MAP_SIZES);
+// Las posiciones de los estanques de abajo están pensadas para el mapa Normal (40×30) y se escalan a los demás tamaños.
+const BASE_COLS = 40;
+const BASE_ROWS = 30;
+
 const rand = (n) => Math.floor(Math.random() * n);
 
 // Genera muros aleatorios y devuelve también las casillas libres alcanzables.
 // Si el mapa queda demasiado partido, se descarta y se genera otro.
-function generateMap(theme) {
+function generateMap(theme, sizeName) {
+  const size = CONFIG.MAP_SIZES[sizeName];
+  const { cols, rows } = size;
+  const clearance = size.landmarkClearance;
   const layouts = {
     forest: { blocks: 45, minSize: 1, sizeRange: 3 },
     desert: { blocks: 52, minSize: 2, sizeRange: 3 },
     ruins: { blocks: 58, minSize: 1, sizeRange: 2 },
   };
   const layout = layouts[theme] || layouts.forest;
-  const landmarkCellX = Math.floor(COLS / 2);
-  const landmarkCellY = Math.floor(ROWS / 2);
+  const blocks = Math.round(layout.blocks * (cols * rows) / (BASE_COLS * BASE_ROWS));   // muros en proporción al área
+  const landmarkCellX = Math.floor(cols / 2);
+  const landmarkCellY = Math.floor(rows / 2);
+  // Los estanques cambian de sitio con el tamaño del mapa y su radio con `pondScale` (en Normal no cambia nada).
   const outerPonds = (POND_LAYOUTS[theme] || POND_LAYOUTS.forest).map((pond, i) => ({
     id: `pond-${i}`,
-    x: (pond.x + 0.5) * TILE,
-    y: (pond.y + 0.5) * TILE,
-    rx: pond.rx,
-    ry: pond.ry,
+    x: (Math.round(pond.x * cols / BASE_COLS) + 0.5) * TILE,
+    y: (Math.round(pond.y * rows / BASE_ROWS) + 0.5) * TILE,
+    rx: pond.rx * size.pondScale,
+    ry: pond.ry * size.pondScale,
     shape: pond.shape,
   }));
   const centerPond = {
     id: 'pond-center',
     x: (landmarkCellX + 0.5) * TILE,
     y: (landmarkCellY + 0.5) * TILE,
-    rx: theme === 'desert' ? 67 : (theme === 'ruins' ? 57 : 65),
-    ry: theme === 'desert' ? 38 : (theme === 'ruins' ? 37 : 42),
+    rx: (theme === 'desert' ? 67 : (theme === 'ruins' ? 57 : 65)) * size.pondScale,
+    ry: (theme === 'desert' ? 38 : (theme === 'ruins' ? 37 : 42)) * size.pondScale,
     shape: 'oval',
     landmark: true,
   };
@@ -73,32 +80,32 @@ function generateMap(theme) {
     Math.abs(x - pond.x / TILE + 0.5) <= Math.ceil(pond.rx / TILE) + 1
     && Math.abs(y - pond.y / TILE + 0.5) <= Math.ceil(pond.ry / TILE) + 1);
   for (;;) {
-    const walls = Array.from({ length: ROWS }, (_, y) =>
-      Array.from({ length: COLS }, (_, x) => x === 0 || y === 0 || x === COLS - 1 || y === ROWS - 1));
+    const walls = Array.from({ length: rows }, (_, y) =>
+      Array.from({ length: cols }, (_, x) => x === 0 || y === 0 || x === cols - 1 || y === rows - 1));
 
-    for (let i = 0; i < layout.blocks; i++) {
+    for (let i = 0; i < blocks; i++) {
       const w = layout.minSize + rand(layout.sizeRange);
       const h = layout.minSize + rand(layout.sizeRange);
-      const x0 = 1 + rand(COLS - 1 - w);
-      const y0 = 1 + rand(ROWS - 1 - h);
+      const x0 = 1 + rand(cols - 1 - w);
+      const y0 = 1 + rand(rows - 1 - h);
       for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) {
-        const nearLandmark = Math.abs(x - landmarkCellX) <= LANDMARK_CLEARANCE
-          && Math.abs(y - landmarkCellY) <= LANDMARK_CLEARANCE;
+        const nearLandmark = Math.abs(x - landmarkCellX) <= clearance
+          && Math.abs(y - landmarkCellY) <= clearance;
         if (!nearLandmark && !nearPond(x, y)) walls[y][x] = true;
       }
     }
 
     const free = [];
-    for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) if (!walls[y][x]) free.push([x, y]);
+    for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) if (!walls[y][x]) free.push([x, y]);
 
     // Relleno por inundación desde una casilla libre cualquiera.
     const start = free[rand(free.length)];
-    const seen = new Set([start[1] * COLS + start[0]]);
+    const seen = new Set([start[1] * cols + start[0]]);
     const reachable = [start];
     for (let i = 0; i < reachable.length; i++) {
       const [x, y] = reachable[i];
       for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) {
-        const key = ny * COLS + nx;
+        const key = ny * cols + nx;
         if (!walls[ny][nx] && !seen.has(key)) {
           seen.add(key);
           reachable.push([nx, ny]);
@@ -109,14 +116,16 @@ function generateMap(theme) {
     const everyPondReachable = ponds.every((pond) => {
       const x = Math.floor(pond.x / TILE);
       const y = Math.floor(pond.y / TILE);
-      return seen.has(y * COLS + x);
+      return seen.has(y * cols + x);
     });
     if (reachable.length >= free.length * 0.9 && everyPondReachable) {
       const placementCells = reachable.filter(([x, y]) =>
-        (Math.abs(x - landmarkCellX) > LANDMARK_CLEARANCE || Math.abs(y - landmarkCellY) > LANDMARK_CLEARANCE)
+        (Math.abs(x - landmarkCellX) > clearance || Math.abs(y - landmarkCellY) > clearance)
         && !nearPond(x, y));
       return {
         walls,
+        cols,
+        rows,
         reachable: placementCells,
         landmark: { x: (landmarkCellX + 0.5) * TILE, y: (landmarkCellY + 0.5) * TILE },
         ponds,
@@ -134,18 +143,25 @@ function addGadget(game, type, pos) {
   return gadget;
 }
 
+// Cuántos objetos de un tipo hay en un mapa con `free` casillas libres: `per100` por cada 100 casillas, corregido según
+// el tema (`THEME_DENSITY`, para que el mapa Normal de cada tema quede como antes). Nunca menos de uno.
+function itemCount(per100, free, theme) {
+  return Math.max(1, Math.round(per100 * (free / 100) * (CONFIG.THEME_DENSITY[theme] || 1)));
+}
+
 // Gadgets de la partida: los tres de siempre y el hielo en los dos modos y, según el modo, sus objetos propios
-// (lupa, escudo y reloj en Pasa la bomba; imán en Coin Rush).
-function gadgetList(mode) {
+// (lupa, escudo y reloj en Pasa la bomba; imán en Coin Rush). La cantidad depende de las casillas libres del mapa.
+function gadgetList(mode, free, theme) {
+  const count = (per100) => itemCount(per100, free, theme);
   const list = [];
-  for (let i = 0; i < CONFIG.GADGETS_PER_TYPE; i++) list.push(...GADGET_TYPES);
-  for (let i = 0; i < CONFIG.ICE_GADGETS; i++) list.push('ice');
+  for (let i = 0; i < count(CONFIG.GADGETS_PER_TYPE); i++) list.push(...GADGET_TYPES);
+  for (let i = 0; i < count(CONFIG.ICE_GADGETS); i++) list.push('ice');
   if (mode === 'bomb') {
-    for (let i = 0; i < CONFIG.LENS_GADGETS; i++) list.push('lens');
-    for (let i = 0; i < CONFIG.SHIELD_GADGETS; i++) list.push('shield');
-    for (let i = 0; i < CONFIG.CLOCK_GADGETS; i++) list.push('clock');
+    for (let i = 0; i < count(CONFIG.LENS_GADGETS); i++) list.push('lens');
+    for (let i = 0; i < count(CONFIG.SHIELD_GADGETS); i++) list.push('shield');
+    for (let i = 0; i < count(CONFIG.CLOCK_GADGETS); i++) list.push('clock');
   }
-  if (mode === 'coinRush') for (let i = 0; i < CONFIG.MAGNET_GADGETS; i++) list.push('magnet');
+  if (mode === 'coinRush') for (let i = 0; i < count(CONFIG.MAGNET_GADGETS); i++) list.push('magnet');
   return list;
 }
 
@@ -162,10 +178,11 @@ function respawnGadget(game, type) {
 }
 
 // Crea una partida nueva para la lista de jugadores [{id, name, index}].
-function createGame(playerList, theme = 'forest', mode = 'bomb') {
+function createGame(playerList, theme = 'forest', mode = 'bomb', size = 'normal') {
   if (!MAP_THEMES.includes(theme)) theme = 'forest';
   if (!GAME_MODES.includes(mode)) mode = 'bomb';
-  const { walls, reachable, landmark, ponds } = generateMap(theme);
+  if (!MAP_SIZES.includes(size)) size = 'normal';
+  const { walls, cols, rows, reachable, landmark, ponds } = generateMap(theme, size);
 
   // Barajar las casillas alcanzables: las primeras son gadgets, el resto posibles apariciones.
   for (let i = reachable.length - 1; i > 0; i--) {
@@ -174,7 +191,7 @@ function createGame(playerList, theme = 'forest', mode = 'bomb') {
   }
 
   const game = {
-    walls, reachable, theme, landmark, ponds, mode,
+    walls, cols, rows, size, reachable, theme, landmark, ponds, mode,
     gadgets: new Map(), nextGadgetId: 0,
     coins: new Map(), nextCoinId: 0, pendingCoins: [],
     players: new Map(),
@@ -184,7 +201,7 @@ function createGame(playerList, theme = 'forest', mode = 'bomb') {
     bomb: { holderId: null, left: 0, pause: CONFIG.START_COUNTDOWN, type: null },
   };
 
-  const gadgetTypes = gadgetList(mode);
+  const gadgetTypes = gadgetList(mode, reachable.length, theme);
   reachable.slice(0, gadgetTypes.length).forEach((cell, i) => addGadget(game, gadgetTypes[i], center(cell)));
   const spawnCells = reachable.slice(gadgetTypes.length);
 
@@ -225,7 +242,8 @@ function createGame(playerList, theme = 'forest', mode = 'bomb') {
 
   if (mode === 'coinRush') {
     const coinCells = [...spawnCells];
-    for (let i = 0; i < CONFIG.COINS_ON_MAP && coinCells.length; i++) {
+    const coinCount = itemCount(CONFIG.COINS_PER_100_FREE, reachable.length, theme);
+    for (let i = 0; i < coinCount && coinCells.length; i++) {
       const cellIndex = rand(coinCells.length);
       const pos = center(coinCells.splice(cellIndex, 1)[0]);
       const coin = { id: game.nextCoinId++, x: pos.x, y: pos.y };
@@ -334,7 +352,7 @@ function usePonds(game, p, events) {
   let destinations = game.reachable.map((cell) => {
     const pos = center(cell);
     return { ...pos, distance: Math.hypot(pos.x - from.x, pos.y - from.y) };
-  }).filter((pos) => pos.distance >= Math.min(COLS, ROWS) * TILE * 0.55);
+  }).filter((pos) => pos.distance >= Math.min(game.cols, game.rows) * TILE * 0.55);
   if (!destinations.length) {
     destinations = game.reachable.map((cell) => {
       const pos = center(cell);
@@ -518,26 +536,28 @@ function updateBomb(game, dt, events) {
 // Un bot es un jugador sin navegador: cada pocas décimas decide adónde ir y rellena su `input` con las mismas
 // teclas que pulsaría una persona (y pide el esprint como ella). Por eso cumple exactamente las mismas reglas.
 
-const cellIndex = (x, y) => y * COLS + x;
-const cellAt = (px, py) => [
-  Math.min(COLS - 1, Math.max(0, Math.floor(px / TILE))),
-  Math.min(ROWS - 1, Math.max(0, Math.floor(py / TILE))),
+// Las medidas del mapa (cols y rows) son las de esa partida, no una constante.
+const cellIndex = (game, x, y) => y * game.cols + x;
+const cellAt = (game, px, py) => [
+  Math.min(game.cols - 1, Math.max(0, Math.floor(px / TILE))),
+  Math.min(game.rows - 1, Math.max(0, Math.floor(py / TILE))),
 ];
-const cellOfPlayer = (p) => cellIndex(...cellAt(p.x, p.y));
+const cellOfPlayer = (game, p) => cellIndex(game, ...cellAt(game, p.x, p.y));
 
 // Distancia en casillas desde (sx, sy) a todas las demás sin atravesar muros ni casillas prohibidas (búsqueda en anchura).
 function distancesFrom(game, sx, sy, blocked) {
-  const dist = new Int16Array(COLS * ROWS).fill(-1);
-  const prev = new Int16Array(COLS * ROWS).fill(-1);
-  const queue = [cellIndex(sx, sy)];
+  const { cols, rows } = game;
+  const dist = new Int16Array(cols * rows).fill(-1);
+  const prev = new Int16Array(cols * rows).fill(-1);
+  const queue = [cellIndex(game, sx, sy)];
   dist[queue[0]] = 0;
   for (let head = 0; head < queue.length; head++) {
     const cur = queue[head];
-    const x = cur % COLS;
-    const y = (cur - x) / COLS;
+    const x = cur % cols;
+    const y = (cur - x) / cols;
     for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) {
-      if (nx < 0 || ny < 0 || nx >= COLS || ny >= ROWS || game.walls[ny][nx]) continue;
-      const next = cellIndex(nx, ny);
+      if (nx < 0 || ny < 0 || nx >= cols || ny >= rows || game.walls[ny][nx]) continue;
+      const next = cellIndex(game, nx, ny);
       if (dist[next] !== -1 || blocked.has(next)) continue;
       dist[next] = dist[cur] + 1;
       prev[next] = cur;
@@ -554,23 +574,23 @@ const BOT_AVOIDS = ['trap', 'gum', 'ice'];
 function avoidCells(game) {
   if (!game.pondCells) {
     game.pondCells = new Set();
-    for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
+    for (let y = 0; y < game.rows; y++) for (let x = 0; x < game.cols; x++) {
       const cx = x * TILE + TILE / 2;
       const cy = y * TILE + TILE / 2;
       const inside = [[0, 0], [-14, -14], [14, -14], [-14, 14], [14, 14]].some(([ox, oy]) => pondAt(game, cx + ox, cy + oy));
-      if (inside) game.pondCells.add(cellIndex(x, y));
+      if (inside) game.pondCells.add(cellIndex(game, x, y));
     }
   }
   const cells = new Set(game.pondCells);
-  for (const g of game.gadgets.values()) if (BOT_AVOIDS.includes(g.type)) cells.add(cellIndex(...cellAt(g.x, g.y)));
+  for (const g of game.gadgets.values()) if (BOT_AVOIDS.includes(g.type)) cells.add(cellIndex(game, ...cellAt(game, g.x, g.y)));
   return cells;
 }
 
 // Centros de las casillas del camino hasta `goal` (sin la casilla donde se está).
-function routeTo(nav, start, goal) {
+function routeTo(game, nav, start, goal) {
   const route = [];
   for (let cur = goal; cur !== start && cur !== -1; cur = nav.prev[cur]) {
-    route.unshift({ x: (cur % COLS) * TILE + TILE / 2, y: Math.floor(cur / COLS) * TILE + TILE / 2 });
+    route.unshift({ x: (cur % game.cols) * TILE + TILE / 2, y: Math.floor(cur / game.cols) * TILE + TILE / 2 });
   }
   return route;
 }
@@ -588,8 +608,8 @@ function steer(p, tx, ty) {
 
 // Decide el objetivo del bot: guarda en ai.route el camino y en ai.chase / ai.final adónde apunta al llegar.
 function botPlan(game, p, ai) {
-  const start = cellOfPlayer(p);
-  const [sx, sy] = [start % COLS, Math.floor(start / COLS)];
+  const start = cellOfPlayer(game, p);
+  const [sx, sy] = [start % game.cols, Math.floor(start / game.cols)];
   const navs = [distancesFrom(game, sx, sy, avoidCells(game)), null];   // con esquivos; el segundo, sin ellos, solo si hace falta
   const nav = (i) => navs[i] || (navs[i] = distancesFrom(game, sx, sy, new Set()));
   const others = alivePlayers(game).filter((o) => o.id !== p.id);
@@ -605,7 +625,7 @@ function botPlan(game, p, ai) {
     for (let i = 0; i < 2; i++) {
       const goal = pick(nav(i));
       if (goal) {
-        ai.route = routeTo(nav(i), start, goal.idx);
+        ai.route = routeTo(game, nav(i), start, goal.idx);
         ai.chase = goal.chase || null;
         ai.final = goal.final || null;
         wantSprint = !!goal.sprint;
@@ -618,29 +638,29 @@ function botPlan(game, p, ai) {
 
   const goToBoost = (maxSteps) => go((n) => {
     const boost = closest([...game.gadgets.values()].filter((g) => g.type === 'boost'), (g) => {
-      const d = n.dist[cellIndex(...cellAt(g.x, g.y))];
+      const d = n.dist[cellIndex(game, ...cellAt(game, g.x, g.y))];
       return d < 0 ? Infinity : d;
     });
     if (!boost) return null;
-    const idx = cellIndex(...cellAt(boost.x, boost.y));
+    const idx = cellIndex(game, ...cellAt(game, boost.x, boost.y));
     return reachable(n, idx) && n.dist[idx] <= maxSteps ? { idx, final: { x: boost.x, y: boost.y } } : null;
   });
 
   if (game.mode === 'coinRush') {
     go((n) => {
       const coin = closest([...game.coins.values()], (c) => {
-        const d = n.dist[cellIndex(...cellAt(c.x, c.y))];
+        const d = n.dist[cellIndex(game, ...cellAt(game, c.x, c.y))];
         return d < 0 ? Infinity : d;
       });
       if (!coin) return null;
-      const idx = cellIndex(...cellAt(coin.x, coin.y));
+      const idx = cellIndex(game, ...cellAt(game, coin.x, coin.y));
       if (!reachable(n, idx)) return null;
       return { idx, final: { x: coin.x, y: coin.y }, sprint: n.dist[idx] >= CONFIG.BOT_SPRINT_TILES };
     });
   } else if (holderId === p.id) {
     // Con la bomba: perseguir al jugador más cercano, mejor uno que ya pueda recibirla.
     go((n) => {
-      const idxOf = (o) => cellOfPlayer(o);
+      const idxOf = (o) => cellOfPlayer(game, o);
       const reach = others.filter((o) => reachable(n, idxOf(o)));
       const ready = reach.filter((o) => game.time + n.dist[idxOf(o)] * (TILE / SPEED) >= o.immuneUntil);
       const target = closest(ready.length ? ready : reach, (o) => n.dist[idxOf(o)]);
@@ -651,14 +671,14 @@ function botPlan(game, p, ai) {
   } else if (holderId) {
     // Sin la bomba: alejarse del portador por el camino, no en línea recta (los muros cuentan).
     const holder = game.players.get(holderId);
-    const threat = distancesFrom(game, ...cellAt(holder.x, holder.y), new Set());
+    const threat = distancesFrom(game, ...cellAt(game, holder.x, holder.y), new Set());
     const danger = threat.dist[start];
     if (danger >= 0 && danger < 12) {
       wantSprint = danger <= 3;
       go((n) => {
         let best = null;
         let bestScore = -Infinity;
-        for (let idx = 0; idx < COLS * ROWS; idx++) {
+        for (let idx = 0; idx < game.cols * game.rows; idx++) {
           const steps = n.dist[idx];
           if (steps <= 0 || steps > 12 || threat.dist[idx] < 0) continue;
           const score = threat.dist[idx] - 0.4 * steps;
@@ -731,6 +751,6 @@ function sprintWait(game, p) {
 }
 
 module.exports = {
-  createGame, step, effectsOf, sprintWait, TILE, COLS, ROWS, RADIUS, GADGET_RADIUS, SPEED, TICK_MS,
-  MAP_THEMES, GAME_MODES, SHAPES, SKIN_COLORS,
+  createGame, step, effectsOf, sprintWait, itemCount, TILE, RADIUS, GADGET_RADIUS, SPEED, TICK_MS,
+  MAP_THEMES, MAP_SIZES, GAME_MODES, SHAPES, SKIN_COLORS,
 };
