@@ -8,19 +8,16 @@ Registro de cómo se ha construido el juego con agentes de IA. Tiene dos partes:
 
 # Resumen para la presentación
 
-*Última actualización: sesión 38, 02-12-2026.*
+*Última actualización: sesión 40, 02-12-2026.*
 
 ## Estado actual
 
 - **Publicado:** https://pasa-la-bomba-0db0.onrender.com (Render, gratis). Se actualiza solo con cada fusión en `main`.
 - **Funciona:** salas con código, selector de mapa y modo, cinco estanques teletransportadores de varias formas y tamaños por mapa, ocho figuras geométricas con color personalizable, podio en directo para Coin Rush, cuatro tipos de bomba, gadgets, esprint y resultados detallados. Los mapas tienen fondos, suelo y elementos decorativos temáticos. Todo el trabajo de `game-modos-bombas-estadisticas` está integrado en `main` (`ae024f8`); Render ya sirve esa versión.
-- **Nuevo, en la rama `game-mejor-de-3` (sin fusionar):** el máster elige en la sala de espera partida única, al mejor de 3 o al mejor de 5, tanto antes de empezar como al volver a la sala tras jugar; vale para los dos modos.
-- **Nuevo, en la rama `game-bots` (sin fusionar):** el máster añade y quita bots en la sala de espera; juegan solos con las mismas reglas, en los dos modos y en series, y cuentan como jugadores (basta una persona y un bot para jugar).
+- **Ya en `main`:** series al mejor de 3 y de 5, bots, interfaz que se aclara, minimapa oculto al portador, lupa e imán, gadgets nuevos (hielo, escudo y reloj), tamaño de mapa elegible y flecha hacia el portador de la bomba.
 - **Para los agentes (sesión 27):** `npm run agente -- estado | probar | start | rama | subir | fusionar | diario`, atajos con palabras («ejecutar subir» = `/subir`) y, en Claude Code, comandos `/` y permisos preaprobados en `.claude/`; el «sí» del usuario sigue siendo obligatorio. Desde la ampliación 2 de la sesión 27, antes de subir una rama se comprueba que no choca con `main` (`FUSION.md`, sección 0). Desde la ampliación 3, todas las ramas salen de `main` actualizado.
-- **Nuevo, en las ramas de la sesión 28 (sin fusionar, encadenadas hasta `game-iman`):** la interfaz se aclara si un jugador pasa por debajo; quien lleva la bomba no ve el minimapa; lupa en Pasa la bomba (flechas hacia los jugadores y minimapa unos segundos) e imán en Coin Rush (recoge solas las monedas cercanas).
 - **Pendientes:** lista completa en `TODO.md` (sesión 36).
-- **Pendiente conocido:** al terminar una partida y volver a la sala de espera, puede no aparecer el selector de mapas (fallo observado en la sesión 21 de Aleix).
-- **No funciona todavía:** el enlace de invitación sigue diciendo `localhost` si el máster entra así (el arreglo de la sesión 3 no llegó a guardarse; ver sesión 5).
+- **Arreglados:** el selector de mapas que a veces no aparecía al volver a la sala (sesión 21) y el endpoint `GET /api/lan`, que faltaba desde la sesión 3 (ver `TODO.md`).
 - **Sin probar:** una partida real entre personas en PC distintos (ya basta con la web de Render). `start.bat` y el túnel quedan como plan B.
 - **Fase:** 4 de 5 (red real y ajuste jugando).
 - **Entrega:** hacia el 2-12-2026.
@@ -62,7 +59,6 @@ Registro de cómo se ha construido el juego con agentes de IA. Tiene dos partes:
 | 29 | 30-11 | Bots | El máster añade y quita bots en la sala; persiguen, huyen y recogen monedas con las mismas reglas que una persona; probados con partidas enteras de bots |
 | 30 | 30-11 | Revisión del README tras un conflicto | Sin restos de conflicto; corregidas cinco cosas desfasadas. Al ir a subir, `main` había avanzado y la rama chocaba en el diario: se rehízo encima |
 | 31 | 30-11 | Verificación de las fusiones | Se anotan las comprobaciones posteriores a fusionar las series y los bots en `main` (GitHub y Render). Numerada 29 en su rama; renumerada al resolver el conflicto |
-| 32 | 30-11 | Gadgets nuevos: hielo, escudo y reloj | Hielo (patinar con inercia, en los dos modos); escudo y reloj solo en Pasa la bomba; probados con pruebas nuevas y captura de los iconos |
 | 32 | 30-11 | Podio de Coin Rush, instrucciones por modo y miniskins | Rama `game-podios-miniskins`; podio dinámico, ocho atuendos y ambientación temática mejorada |
 | 33 | 30-11 | Fondos de bosque lluvioso y ruinas fantásticas | Ilustraciones SVG de referencia; el bosque fue el preferido por Adriana |
 | 34 | 30-11 | Fondo de bosque pixelado en todos los mapas | El mismo paisaje y césped de bosque queda en los tres mapas; se conservan sus obstáculos temáticos |
@@ -70,6 +66,8 @@ Registro de cómo se ha construido el juego con agentes de IA. Tiene dos partes:
 | 36 | 30-11 | Lista de pendientes `TODO.md` | Recoge lo pendiente de las sesiones 4, 5, 12, 14 y 28 y el ajuste nuevo de la descripción por modo; los agentes la marcan al terminar |
 | 37 | 2-12 | Estilo visual nuevo y logo en el menú, apuntados en `TODO.md` | Ideas de estilos completos; apuntados fondo, menú y logo-botón al inicio, sin programar |
 | 38 | 02-12 | `AGENTS.md` ordenado | Reescrito por fases de trabajo; quitadas una contradicción sobre quién fusiona y dos repeticiones; añadido cómo evitar números de sesión repetidos |
+| 39 | 30-11 | Gadgets nuevos: hielo, escudo y reloj | Hielo (patinar con inercia, en los dos modos); escudo y reloj solo en Pasa la bomba; probados con pruebas nuevas y captura de los iconos |
+| 40 | 02-12 | Diario sin números repetidos | Bots pasa de 28 a 29 y gadgets nuevos de 32 a 39; resumen del estado al día (todo fusionado, `/api/lan` y selector de mapas arreglados) |
 
 ## 1. Herramientas de IA
 
@@ -1453,7 +1451,9 @@ La IA eligió y explicó las tecnologías, pero el alumno tiene que poder defend
 
 **Siguiente paso:** fusionar en orden `docs-comandos-atajos` (sesión 27) y después `game-iman`, que contiene las cuatro ramas de esta sesión; jugar una partida real para ajustar cuántas lupas e imanes hay y cuánto duran.
 
-## Sesión 28 — 2026-11-30 — Bots
+## Sesión 29 — 2026-11-30 — Bots
+
+*(Se tituló «Sesión 28» por un choque entre conversaciones paralelas; se renumeró a 29 en la sesión 40 para que no haya dos con el mismo número. El contenido no cambia.)*
 
 **Autor:** Aleix.
 **Herramienta:** Claude Code (Anthropic), modelo `claude-sonnet-5-5`.
@@ -1552,7 +1552,9 @@ La IA eligió y explicó las tecnologías, pero el alumno tiene que poder defend
 **Pendiente de investigar por el alumno:** diferencia entre fusionar con avance rápido y con un commit de fusión (el pull request #21 creó un commit de fusión, `FUSION.md` pide avance rápido); por qué el entorno de la IA no puede dejar archivos en el portátil.
 **Siguiente paso:** crear una sala en Render y probar un par de bots; avisar a Adriana de que haga `git pull`.
 
-## Sesión 32 — 2026-11-30 — Gadgets nuevos: hielo, escudo y reloj
+## Sesión 39 — 2026-11-30 — Gadgets nuevos: hielo, escudo y reloj
+
+*(Se tituló «Sesión 32» por un choque entre conversaciones paralelas; se renumeró a 39 en la sesión 40 para que no haya dos con el mismo número. El contenido no cambia.)*
 
 **Autor:** Aleix.
 **Herramienta:** Claude Code (Claude Sonnet 5.5).
@@ -1792,3 +1794,32 @@ La IA eligió y explicó las tecnologías, pero el alumno tiene que poder defend
 **Pendiente de investigar por el alumno:** por qué Codex lee `AGENTS.md` y Claude lee `CLAUDE.md`, y cómo se evita que dos archivos de normas se contradigan.
 
 **Siguiente paso:** subir `docs-agents-md` y fusionarla en `main`; avisar a Adriana de que haga `git pull` para que su Codex lea la versión nueva.
+
+---
+
+## Sesión 40 — 2026-12-02 — Diario sin números de sesión repetidos y resumen al día
+
+**Autor:** Aleix.
+**Herramienta:** Claude en la aplicación de escritorio, modelo `claude-opus-5-5`. Misma conversación que las sesiones 5, 9, 13, 30 y 38.
+
+**Qué se pidió:** «Sí, arregla todo incluyendo los conflictos» y, tras un bloqueo de permisos, «fusiona y arregla todos los conflictos que dé».
+
+**Qué se hizo:**
+
+- **Conflictos de `docs-todo-estilo-menu` y `docs-todo-tamano-mapa`:** los resolvió otra conversación a la vez, en `docs-integracion-todo`, y se fusionó en `main` (`9a9b727`). Esta conversación lo detectó a tiempo (la carpeta tenía una fusión a medias de esa otra conversación) y no duplicó el trabajo; comprobó la rama con `FUSION.md` antes de pedir fusionarla.
+- **Avisos de `game-bots` y `game-iman`** en cada subida: sus copias en el portátil iban por detrás de GitHub (ya estaban en `main`). Se avanzaron sin perder nada y los avisos desaparecen.
+- **Números de sesión repetidos en el diario:** «Bots» estaba titulada 28 (la tabla ya la contaba como 29) y «Gadgets nuevos: hielo, escudo y reloj» compartía el 32 con «Podio de Coin Rush». Bots pasa a 29 y gadgets a 39 (el primer número libre), con una nota en cada una; el contenido no cambia. `TODO.md` actualizado donde citaba la sesión de los gadgets.
+- **Resumen del diario al día:** quitados los avisos de «sin fusionar» de series, bots y sesión 28 (todo está en `main`), y el selector de mapas y `/api/lan` pasan de pendientes a arreglados (comprobado en el código y en `TODO.md`).
+
+**Decisiones y por qué:**
+
+- **Se renumeró** aunque en la sesión 27 se decidió no hacerlo «para no tocar entradas ajenas»: el alumno pidió arreglarlo todo, y se hace igual que con las sesiones de Adriana (sesión 30): solo cambia el número del título, con una nota.
+- **El 32 se queda en el podio de Adriana**, que ya se había renumerado una vez y tiene detrás sus sesiones 33 a 35; los gadgets pasan al 39 en vez de mover cuatro sesiones.
+
+**Qué falló y cómo se arregló:**
+
+- **El primer intento de fusionar `docs-integracion-todo` lo bloqueó el sistema de permisos**, porque era una rama de otra conversación y no había un «sí» explícito para fusionar en `main`. Se paró y se preguntó; para cuando llegó el «sí», la otra conversación ya la había fusionado.
+
+**Pendiente de investigar por el alumno:** por qué varias conversaciones a la vez acaban repitiendo números, y qué ventaja tendría numerar las sesiones por fecha u hora en vez de con un contador.
+
+**Siguiente paso:** con el diario limpio, preparar la exposición a partir del resumen.
