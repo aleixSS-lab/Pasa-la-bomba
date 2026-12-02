@@ -55,6 +55,7 @@ function publicRoom(room) {
   return {
     code: room.code,
     theme: room.theme,
+    mapSize: room.mapSize,
     mode: room.mode || 'bomb',
     series: room.series,
     hostId: room.hostId,
@@ -155,6 +156,7 @@ function summary(room) {
     status: room.status,  // lobby | playing | finished
     mode,
     theme: room.theme,
+    mapSize: room.mapSize,
     bombSeconds: CONFIG.BOMB_SECONDS,
     modeSeconds: CONFIG.COIN_RUSH_SECONDS,
     players: room.game ? ranked.map((p) => ({ name: p.name, bot: p.bot, place: p.place, eliminated: p.eliminated }))
@@ -217,15 +219,16 @@ function removePlayer(socket) {
 // ---------- Partida ----------
 
 function startGame(room) {
-  room.game = game.createGame([...room.players.values()], room.theme, room.mode);
+  room.game = game.createGame([...room.players.values()], room.theme, room.mode, room.mapSize);
   room.status = 'playing';
   room.winner = null;
   room.winners = [];
 
   io.to(room.code).emit('game_start', {
     tile: game.TILE,
-    cols: game.COLS,
-    rows: game.ROWS,
+    cols: room.game.cols,
+    rows: room.game.rows,
+    mapSize: room.mapSize,
     radius: game.RADIUS,
     gadgetRadius: game.GADGET_RADIUS,
     theme: room.theme,
@@ -301,7 +304,7 @@ io.on('connection', (socket) => {
     const theme = game.MAP_THEMES.includes(data && data.theme) ? data.theme : 'forest';
     const mode = game.GAME_MODES.includes(data && data.mode) ? data.mode : 'bomb';
     const room = {
-      code: newCode(), theme, mode, hostId: socket.id, status: 'lobby',
+      code: newCode(), theme, mode, mapSize: CONFIG.DEFAULT_MAP_SIZE, hostId: socket.id, status: 'lobby',
       players: new Map(), game: null, timer: null, winner: null, winners: [],
       series: 1, round: 0, seriesWins: new Map(), seriesWinners: [], seriesOver: false, nextBotId: 1,
     };
@@ -401,6 +404,20 @@ io.on('connection', (socket) => {
     if (room.status !== 'lobby') return reply(ack, { ok: false, error: 'game_in_progress' });
     if (!game.MAP_THEMES.includes(data && data.theme)) return reply(ack, { ok: false, error: 'invalid_theme' });
     room.theme = data.theme;
+    io.to(room.code).emit('room_update', publicRoom(room));
+    reply(ack, { ok: true });
+  });
+
+  // El máster elige en la sala de espera el tamaño del mapa (pequeño, normal o grande). Se conserva al volver a la sala.
+  socket.on('set_map_size', (data, ack) => {
+    const room = myRoom();
+    if (!room) return reply(ack, { ok: false, error: 'room_not_found' });
+    if (room.hostId !== socket.id) return reply(ack, { ok: false, error: 'not_host' });
+    if (room.status !== 'lobby') return reply(ack, { ok: false, error: 'game_in_progress' });
+    if (!data || typeof data.size !== 'string' || !game.MAP_SIZES.includes(data.size)) {
+      return reply(ack, { ok: false, error: 'invalid_map_size' });
+    }
+    room.mapSize = data.size;
     io.to(room.code).emit('room_update', publicRoom(room));
     reply(ack, { ok: true });
   });
