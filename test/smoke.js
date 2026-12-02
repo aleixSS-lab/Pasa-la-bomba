@@ -1,9 +1,10 @@
 'use strict';
-// Prueba automática. Tiene cuatro partes:
+// Prueba automática. Tiene cinco partes:
 //   A) Reglas del juego, sin red: velocidades, gadgets, pasar la bomba, explosión y ganador.
 //   B) Partida completa por red con 3 jugadores simulados (con la bomba acelerada para no esperar).
 //   C) Series al mejor de 3 y de 5: formato elegido en la sala, rondas, ganador de la serie y vuelta a la sala.
 //   D) Bots: añadirlos y quitarlos en la sala, jugar contra uno y cerrar la sala cuando no quedan personas.
+//   E) Tamaño del mapa: el máster lo elige en la sala (solo él, solo esperando), se conserva al volver y llega en game_start.
 // (La parte A incluye también la IA de los bots: perseguir, huir, recoger monedas y partidas enteras de bots.)
 // Uso: npm test
 
@@ -24,7 +25,7 @@ const near = (value, expected, margin, what) =>
 // Partida en un mapa vacío (solo el borde), sin gadgets y sin bomba, para medir con precisión.
 function arena(names) {
   const g = game.createGame(names.map((name, index) => ({ id: name, name, index })));
-  g.walls = g.walls.map((row, y) => row.map((_, x) => x === 0 || y === 0 || x === game.COLS - 1 || y === game.ROWS - 1));
+  g.walls = g.walls.map((row, y) => row.map((_, x) => x === 0 || y === 0 || x === g.cols - 1 || y === g.rows - 1));
   g.gadgets.clear();
   g.bomb = { holderId: null, left: 0, pause: 999 };
   names.forEach((name, i) => Object.assign(g.players.get(name), { x: 100, y: 100 + i * 200 }));
@@ -81,8 +82,16 @@ function testRules() {
   ok(`trampa de oso: ${CONFIG.TRAP_SECONDS} s sin moverse`);
 
   // Lupa: solo en Pasa la bomba; da el efecto «l» durante LENS_SECONDS y reaparece en otro sitio.
+  // La cantidad de cada gadget depende de las casillas libres del mapa: se compara con lo que da la fórmula para ese mapa.
+  const counts = (mode) => {
+    const gm = game.createGame([{ id: 'A', name: 'A', index: 0 }], 'forest', mode);
+    const found = {};
+    for (const x of gm.gadgets.values()) found[x.type] = (found[x.type] || 0) + 1;
+    return { gm, found, expected: (per100) => game.itemCount(per100, gm.reachable.length, gm.theme) };
+  };
   const types = (mode) => [...game.createGame([{ id: 'A', name: 'A', index: 0 }], 'forest', mode).gadgets.values()].map((x) => x.type);
-  assert.strictEqual(types('bomb').filter((x) => x === 'lens').length, CONFIG.LENS_GADGETS);
+  let c = counts('bomb');
+  assert.strictEqual(c.found.lens, c.expected(CONFIG.LENS_GADGETS));
   assert.strictEqual(types('coinRush').filter((x) => x === 'lens').length, 0);
   g = arena(['A', 'B']);
   const seer = g.players.get('A');
@@ -93,10 +102,13 @@ function testRules() {
   assert.ok(game.effectsOf(g, seer).includes('l'), 'con la lupa recién cogida, efecto «l»');
   run(g, CONFIG.LENS_SECONDS + 0.1);
   assert.ok(!game.effectsOf(g, seer).includes('l'), 'la lupa se acaba a los LENS_SECONDS');
-  ok(`lupa: solo en Pasa la bomba, ${CONFIG.LENS_GADGETS} en el mapa y ${CONFIG.LENS_SECONDS} s de efecto`);
+  ok(`lupa: solo en Pasa la bomba, ${CONFIG.LENS_GADGETS} por cada 100 casillas libres y ${CONFIG.LENS_SECONDS} s de efecto`);
 
   // Hielo: en los dos modos; patinas (sigues deslizándote al soltar las teclas) durante ICE_SECONDS y luego vuelves a frenar al instante.
-  for (const mode of ['bomb', 'coinRush']) assert.strictEqual(types(mode).filter((x) => x === 'ice').length, CONFIG.ICE_GADGETS);
+  for (const mode of ['bomb', 'coinRush']) {
+    c = counts(mode);
+    assert.strictEqual(c.found.ice, c.expected(CONFIG.ICE_GADGETS));
+  }
   g = arena(['A', 'B']);
   const skater = g.players.get('A');
   g.gadgets.set(999, { id: 999, type: 'ice', x: skater.x, y: skater.y });
@@ -115,10 +127,11 @@ function testRules() {
   const stoppedAt = skater.x;
   run(g, 0.5);
   near(skater.x, stoppedAt, 0.01, 'sin hielo y sin teclas el jugador no se mueve');
-  ok(`hielo: en los dos modos, ${CONFIG.ICE_GADGETS} en el mapa, ${CONFIG.ICE_SECONDS} s patinando con inercia`);
+  ok(`hielo: en los dos modos, ${CONFIG.ICE_GADGETS} por cada 100 casillas libres, ${CONFIG.ICE_SECONDS} s patinando con inercia`);
 
   // Escudo: solo en Pasa la bomba; durante SHIELD_SECONDS nadie le puede pasar la bomba a quien lo lleva (él sí puede pasarla).
-  assert.strictEqual(types('bomb').filter((x) => x === 'shield').length, CONFIG.SHIELD_GADGETS);
+  c = counts('bomb');
+  assert.strictEqual(c.found.shield, c.expected(CONFIG.SHIELD_GADGETS));
   assert.strictEqual(types('coinRush').filter((x) => x === 'shield').length, 0);
   g = arena(['A', 'B', 'C']);
   Object.assign(g.players.get('A'), { x: 600, y: 600 });
@@ -138,10 +151,11 @@ function testRules() {
   g.bomb = { holderId: 'A', left: 99, pause: 0, type: 'standard' };
   g.gadgets.set(999, { id: 999, type: 'shield', x: 600, y: 600 });
   assert.ok(run(g, 0.1).events.some((e) => e.type === 'pass' && e.from === 'A'), 'el portador con escudo sí puede pasar la bomba');
-  ok(`escudo: solo en Pasa la bomba, ${CONFIG.SHIELD_GADGETS} en el mapa, ${CONFIG.SHIELD_SECONDS} s sin poder recibir la bomba`);
+  ok(`escudo: solo en Pasa la bomba, ${CONFIG.SHIELD_GADGETS} por cada 100 casillas libres, ${CONFIG.SHIELD_SECONDS} s sin poder recibir la bomba`);
 
   // Reloj: solo en Pasa la bomba; +CLOCK_BONUS si lo pisa el portador, -CLOCK_PENALTY si lo pisa otro, nada sin bomba.
-  assert.strictEqual(types('bomb').filter((x) => x === 'clock').length, CONFIG.CLOCK_GADGETS);
+  c = counts('bomb');
+  assert.strictEqual(c.found.clock, c.expected(CONFIG.CLOCK_GADGETS));
   assert.strictEqual(types('coinRush').filter((x) => x === 'clock').length, 0);
   g = arena(['A', 'B', 'C']);
   g.bomb = { holderId: 'A', left: 10, pause: 0, type: 'standard' };
@@ -159,7 +173,7 @@ function testRules() {
   clockEvents = run(g, 0.05).events;
   assert.strictEqual(g.bomb.left, 0, 'sin bomba en juego el reloj no cambia nada');
   assert.ok(clockEvents.some((e) => e.kind === 'clock' && e.delta === 0));
-  ok(`reloj: solo en Pasa la bomba, ${CONFIG.CLOCK_GADGETS} en el mapa, +${CONFIG.CLOCK_BONUS} s al portador y -${CONFIG.CLOCK_PENALTY} s a los demás`);
+  ok(`reloj: solo en Pasa la bomba, ${CONFIG.CLOCK_GADGETS} por cada 100 casillas libres, +${CONFIG.CLOCK_BONUS} s al portador y -${CONFIG.CLOCK_PENALTY} s a los demás`);
 
   // Esprint: más rápido durante SPRINT_SECONDS y después recarga; mantener la tecla no lo repite.
   g = arena(['A', 'B']);
@@ -211,7 +225,7 @@ function testRules() {
   Object.assign(swimmer, { x: teleporter.x, y: teleporter.y });
   const teleport = game.step(g, 0.05).events.find((event) => event.type === 'teleport');
   assert.ok(teleport && teleport.by === 'A', 'entrar en el agua debe generar el teletransporte');
-  assert.ok(Math.hypot(teleport.to.x - teleport.from.x, teleport.to.y - teleport.from.y) >= Math.min(game.COLS, game.ROWS) * game.TILE * 0.55);
+  assert.ok(Math.hypot(teleport.to.x - teleport.from.x, teleport.to.y - teleport.from.y) >= Math.min(g.cols, g.rows) * game.TILE * 0.55);
   assert.ok(!g.ponds.some((pond) => (((teleport.to.x - pond.x) / pond.rx) ** 2 + ((teleport.to.y - pond.y) / pond.ry) ** 2) <= 1), 'la salida no cae en otro estanque');
   assert.ok(!game.step(g, 0.05).events.some((event) => event.type === 'teleport'), 'el salto no se encadena automáticamente');
   ok('cinco estanques variados: al entrar, el jugador aparece en una zona lejana y segura');
@@ -284,7 +298,7 @@ function testRules() {
   const duration = CONFIG.COIN_RUSH_SECONDS;
   CONFIG.COIN_RUSH_SECONDS = 0.1;
   g = game.createGame([{ id: 'A', name: 'A', index: 0 }, { id: 'B', name: 'B', index: 1 }], 'forest', 'coinRush');
-  assert.strictEqual(g.coins.size, CONFIG.COINS_ON_MAP);
+  assert.strictEqual(g.coins.size, game.itemCount(CONFIG.COINS_PER_100_FREE, g.reachable.length, g.theme));
   // Aísla una única moneda para que las apariciones aleatorias no puedan empatar.
   g.coins.clear();
   const coin = { id: g.nextCoinId++, x: 100, y: 100 };
@@ -300,10 +314,11 @@ function testRules() {
   ok('Coin Rush: monedas iniciales, recogida, puntuación y victoria por tiempo');
 
   // Imán: solo en Coin Rush; durante MAGNET_SECONDS recoge todas las monedas a MAGNET_RADIUS casillas.
-  assert.strictEqual(types('coinRush').filter((x) => x === 'magnet').length, CONFIG.MAGNET_GADGETS);
+  c = counts('coinRush');
+  assert.strictEqual(c.found.magnet, c.expected(CONFIG.MAGNET_GADGETS));
   assert.strictEqual(types('bomb').filter((x) => x === 'magnet').length, 0);
   g = game.createGame([{ id: 'A', name: 'A', index: 0 }, { id: 'B', name: 'B', index: 1 }], 'forest', 'coinRush');
-  g.walls = g.walls.map((row, y) => row.map((_, x) => x === 0 || y === 0 || x === game.COLS - 1 || y === game.ROWS - 1));
+  g.walls = g.walls.map((row, y) => row.map((_, x) => x === 0 || y === 0 || x === g.cols - 1 || y === g.rows - 1));
   g.gadgets.clear();
   g.coins.clear();
   const holder = g.players.get('A');
@@ -327,7 +342,7 @@ function testRules() {
   assert.ok(r.events.filter((e) => e.type === 'coin').every((e) => e.magnet));
   run(g, CONFIG.MAGNET_SECONDS);
   assert.ok(!game.effectsOf(g, holder).includes('m'), 'el imán se acaba a los MAGNET_SECONDS');
-  ok(`imán: solo en Coin Rush, ${CONFIG.MAGNET_GADGETS} en el mapa, ${CONFIG.MAGNET_SECONDS} s recogiendo monedas a ${CONFIG.MAGNET_RADIUS} casillas`);
+  ok(`imán: solo en Coin Rush, ${CONFIG.MAGNET_GADGETS} por cada 100 casillas libres, ${CONFIG.MAGNET_SECONDS} s recogiendo monedas a ${CONFIG.MAGNET_RADIUS} casillas`);
 }
 
 // Bots: el portador persigue, quien no la lleva huye, en Coin Rush recogen monedas y aguantan partidas enteras.
@@ -357,7 +372,7 @@ function testBotRules() {
 
   // Coin Rush: un bot recoge la moneda que tiene al otro lado de una pared, rodeándola.
   g = game.createGame([{ id: 'A', name: 'A', index: 0, bot: true }, { id: 'B', name: 'B', index: 1 }], 'forest', 'coinRush');
-  g.walls = g.walls.map((row, y) => row.map((_, x) => x === 0 || y === 0 || x === game.COLS - 1 || y === game.ROWS - 1));
+  g.walls = g.walls.map((row, y) => row.map((_, x) => x === 0 || y === 0 || x === g.cols - 1 || y === g.rows - 1));
   for (let y = 5; y <= 24; y++) g.walls[y][10] = true;                   // pared con un hueco abajo del todo
   g.walls[25][10] = false;
   g.ponds = [];
@@ -372,7 +387,7 @@ function testBotRules() {
   ok('en Coin Rush un bot recoge monedas encontrando el camino alrededor de los muros');
 
   // Partidas enteras solo de bots: terminan, nadie sale del mapa y se pasan la bomba.
-  const insideMap = (gm) => [...gm.players.values()].every((p) => !p.alive || (p.x > 0 && p.y > 0 && p.x < game.COLS * game.TILE && p.y < game.ROWS * game.TILE));
+  const insideMap = (gm) => [...gm.players.values()].every((p) => !p.alive || (p.x > 0 && p.y > 0 && p.x < gm.cols * game.TILE && p.y < gm.rows * game.TILE));
   Object.assign(CONFIG, { BOMB_SECONDS: 12, EXPLOSION_PAUSE: 1, START_COUNTDOWN: 1 });
   let totalPasses = 0;                                                   // en una partida suelta puede no haber ningún pase: se cuentan los tres mapas juntos
   for (const theme of ['forest', 'desert', 'ruins']) {
@@ -470,6 +485,12 @@ async function testNetwork() {
   assert.strictEqual((await fetch(`${URL}/api/games/NOPE`)).status, 404);
   ok('la API devuelve el estado de la sala y 404 si no existe');
 
+  const lan = await (await fetch(`${URL}/api/lan`)).json();
+  assert.ok(Array.isArray(lan.addresses), 'addresses es una lista');
+  assert.strictEqual(typeof lan.port, 'number');
+  assert.ok(lan.addresses.every((a) => /^\d+\.\d+\.\d+\.\d+$/.test(a) && !a.startsWith('169.254.') && !a.startsWith('127.')), 'solo IPv4 de red real');
+  ok('GET /api/lan devuelve las direcciones de la red local sin adaptadores virtuales');
+
   // --- Partida (con la bomba acelerada) ---
   Object.assign(CONFIG, { BOMB_SECONDS: 3, EXPLOSION_PAUSE: 1, START_COUNTDOWN: 1, BOMB_TYPES: ['standard'] });
   const events = [];
@@ -488,14 +509,15 @@ async function testNetwork() {
   );
   assert.strictEqual((await ask(ana, 'set_theme', { theme: 'forest' })).error, 'game_in_progress');
   assert.strictEqual((await ask(luis, 'customize_player', { shape: 'circle', color: '#123456' })).error, 'game_in_progress');
-  const lenses = map.mode === 'bomb' ? CONFIG.LENS_GADGETS : 0;
-  const magnets = map.mode === 'coinRush' ? CONFIG.MAGNET_GADGETS : 0;
-  const bombOnly = map.mode === 'bomb' ? CONFIG.SHIELD_GADGETS + CONFIG.CLOCK_GADGETS : 0;
-  assert.strictEqual(map.gadgets.length, 3 * CONFIG.GADGETS_PER_TYPE + CONFIG.ICE_GADGETS + lenses + magnets + bombOnly);
-  for (const type of ['trap', 'gum', 'boost']) {
-    assert.strictEqual(map.gadgets.filter((g) => g.type === type).length, CONFIG.GADGETS_PER_TYPE);
+  // Mapa Normal por defecto (40×30): la cantidad de gadgets es la de siempre, con la variación de casillas libres de cada mapa.
+  assert.strictEqual(map.mapSize, 'normal');
+  assert.strictEqual(`${map.cols}x${map.rows}`, '40x30');
+  for (const type of ['trap', 'gum', 'boost', 'ice']) {
+    const n = map.gadgets.filter((g) => g.type === type).length;
+    assert.ok(n >= 6 && n <= 10, `en Normal debería haber unos 8 gadgets «${type}» y hay ${n}`);
   }
-  assert.strictEqual(map.gadgets.filter((g) => g.type === 'lens').length, lenses);
+  const lenses = map.gadgets.filter((g) => g.type === 'lens').length;
+  assert.ok(map.mode === 'bomb' && lenses >= 3 && lenses <= 5, `en Normal debería haber unas 4 lupas y hay ${lenses}`);
   assert.strictEqual(map.players.length, 3);
   assert.strictEqual(new Set(map.players.map((p) => `${p.x},${p.y}`)).size, 3);
   assert.ok(maps.every((m) => JSON.stringify(m.walls) === JSON.stringify(map.walls)));
@@ -560,6 +582,17 @@ async function testNetwork() {
   let room = await back;
   while (room.status !== 'lobby') room = await once(luis, 'room_update');
   ok('el máster devuelve a todos a la sala de espera');
+
+  // La sala de espera necesita estos datos para mostrar los selectores de mapa, modo y formato
+  // (sesión 27): el estado vuelve a «lobby», con el mismo máster, y el máster puede cambiar el mapa.
+  assert.strictEqual(room.hostId, ana.id);
+  assert.strictEqual(room.theme, 'desert');
+  assert.ok(game.GAME_MODES.includes(room.mode) && room.series === 1);
+  const themeAfter = Promise.all([once(ana, 'room_update'), once(luis, 'room_update')]);
+  assert.ok((await ask(ana, 'set_theme', { theme: 'forest' })).ok);
+  assert.ok((await themeAfter).every((r) => r.status === 'lobby' && r.theme === 'forest'));
+  assert.strictEqual((await ask(luis, 'set_theme', { theme: 'ruins' })).error, 'not_host');
+  ok('al volver a la sala, el máster conserva el control del mapa, el modo y el formato');
 
   const afterLeave = once(luis, 'room_update');
   ana.close();
@@ -699,16 +732,208 @@ async function testBots() {
   ok('si se van todas las personas, la sala con bots se cierra');
 }
 
+// ---------- Tamaños de mapa ----------
+
+const SIZE_NAMES = Object.keys(CONFIG.MAP_SIZES);
+const eightPlayers = () => Array.from({ length: 8 }, (_, i) => ({ id: `P${i}`, name: `P${i}`, index: i }));
+
+// Casillas libres alcanzables desde el estanque central, contadas a mano (relleno por inundación independiente del servidor).
+function floodFree(g) {
+  const sx = Math.floor(g.landmark.x / game.TILE);
+  const sy = Math.floor(g.landmark.y / game.TILE);
+  const seen = new Set([sy * g.cols + sx]);
+  const queue = [[sx, sy]];
+  for (let i = 0; i < queue.length; i++) {
+    const [x, y] = queue[i];
+    for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) {
+      if (g.walls[ny][nx] || seen.has(ny * g.cols + nx)) continue;
+      seen.add(ny * g.cols + nx);
+      queue.push([nx, ny]);
+    }
+  }
+  return seen;
+}
+
+function testMapSizes() {
+  assert.deepStrictEqual(SIZE_NAMES, ['small', 'normal', 'large']);
+  assert.deepStrictEqual(game.MAP_SIZES, SIZE_NAMES);
+
+  const densities = {};
+  for (const size of SIZE_NAMES) {
+    const { cols, rows } = CONFIG.MAP_SIZES[size];
+    densities[size] = { gadgets: 0, free: 0 };
+    for (const theme of game.MAP_THEMES) {
+      for (let n = 0; n < 8; n++) {
+        const g = game.createGame(eightPlayers(), theme, 'bomb', size);
+        // Dimensiones: lo que lleva el mapa, la cuadrícula de muros y el borde.
+        assert.strictEqual(g.size, size);
+        assert.strictEqual(g.cols, cols);
+        assert.strictEqual(g.rows, rows);
+        assert.strictEqual(g.walls.length, rows);
+        assert.ok(g.walls.every((row) => row.length === cols));
+        for (let x = 0; x < cols; x++) assert.ok(g.walls[0][x] && g.walls[rows - 1][x], 'borde superior e inferior');
+        for (let y = 0; y < rows; y++) assert.ok(g.walls[y][0] && g.walls[y][cols - 1], 'borde izquierdo y derecho');
+
+        // Alcanzabilidad: casi todo el suelo se une al estanque central, y también cada estanque, gadget y jugador.
+        const reached = floodFree(g);
+        const free = g.walls.flat().filter((w) => !w).length;
+        assert.ok(reached.size >= free * 0.9, `${size}/${theme}: mapa partido (${reached.size} de ${free} casillas)`);
+        for (const pond of g.ponds) {
+          assert.ok(reached.has(Math.floor(pond.y / game.TILE) * cols + Math.floor(pond.x / game.TILE)), 'estanque inalcanzable');
+          assert.ok(pond.x > game.TILE && pond.y > game.TILE && pond.x < (cols - 1) * game.TILE && pond.y < (rows - 1) * game.TILE, 'estanque dentro del mapa');
+        }
+        assert.strictEqual(g.ponds.length, 5, `${size}/${theme} conserva los cinco estanques`);
+        for (const item of [...g.gadgets.values(), ...g.players.values()]) {
+          assert.ok(reached.has(Math.floor(item.y / game.TILE) * cols + Math.floor(item.x / game.TILE)), 'objeto o jugador en zona alcanzable');
+          assert.ok(g.ponds.every((pond) => (((item.x - pond.x) / pond.rx) ** 2 + ((item.y - pond.y) / pond.ry) ** 2) > 1), 'fuera del agua');
+        }
+
+        // Ocho jugadores, cada uno en su sitio y separados (3 casillas como mínimo).
+        const ps = [...g.players.values()];
+        assert.strictEqual(ps.length, 8);
+        for (let i = 0; i < ps.length; i++) for (let j = i + 1; j < ps.length; j++) {
+          assert.ok(Math.hypot(ps[i].x - ps[j].x, ps[i].y - ps[j].y) >= game.TILE * 3, `${size}/${theme}: jugadores demasiado juntos`);
+        }
+
+        // Cantidad de gadgets: la que da la fórmula con las casillas libres de este mapa.
+        const per100 = [CONFIG.GADGETS_PER_TYPE, CONFIG.GADGETS_PER_TYPE, CONFIG.GADGETS_PER_TYPE, CONFIG.ICE_GADGETS,
+          CONFIG.LENS_GADGETS, CONFIG.SHIELD_GADGETS, CONFIG.CLOCK_GADGETS];
+        assert.strictEqual(g.gadgets.size, per100.reduce((sum, v) => sum + game.itemCount(v, g.reachable.length, theme), 0));
+        densities[size].gadgets += g.gadgets.size;
+        densities[size].free += g.reachable.length;
+      }
+    }
+  }
+  ok('cada tamaño (24×18, 40×30 y 60×45) genera sus dimensiones, borde, 5 estanques, todo alcanzable y 8 jugadores separados');
+
+  // Los gadgets crecen con el mapa y su densidad por casilla libre es parecida en los tres.
+  const density = (size) => densities[size].gadgets / densities[size].free;
+  assert.ok(densities.small.gadgets < densities.normal.gadgets && densities.normal.gadgets < densities.large.gadgets);
+  for (const size of ['small', 'large']) near(density(size) / density('normal'), 1, 0.2, `densidad de gadgets en ${size} respecto a Normal`);
+  ok('los gadgets se reparten en proporción a las casillas libres (pequeño < normal < grande, misma densidad)');
+
+  // Mapa Normal como antes: de media, 8 gadgets de cada tipo básico, 4 de los propios del modo y 44 monedas, en cada tema.
+  for (const theme of game.MAP_THEMES) {
+    const total = {};
+    let coins = 0;
+    const maps = 30;
+    for (let n = 0; n < maps; n++) {
+      const bomb = game.createGame([], theme, 'bomb', 'normal');
+      for (const x of bomb.gadgets.values()) total[x.type] = (total[x.type] || 0) + 1;
+      const rush = game.createGame([], theme, 'coinRush', 'normal');
+      coins += rush.coins.size;
+      total.magnet = (total.magnet || 0) + [...rush.gadgets.values()].filter((x) => x.type === 'magnet').length;
+    }
+    for (const type of ['trap', 'gum', 'boost', 'ice']) near(total[type] / maps, 8, 0.4, `Normal/${theme}: ${type}`);
+    for (const type of ['lens', 'shield', 'clock', 'magnet']) near(total[type] / maps, 4, 0.4, `Normal/${theme}: ${type}`);
+    near(coins / maps, 44, 1.5, `Normal/${theme}: monedas`);
+  }
+  ok('el mapa Normal conserva de media 8 gadgets de cada tipo, 4 propios del modo y 44 monedas en los tres temas');
+
+  // Las monedas de Coin Rush también siguen a las casillas libres.
+  const coinsOf = (size) => game.createGame([], 'forest', 'coinRush', size).coins.size;
+  assert.ok(coinsOf('small') < coinsOf('normal') && coinsOf('normal') < coinsOf('large'), 'más monedas cuanto mayor es el mapa');
+  assert.strictEqual(game.createGame([], 'forest', 'bomb', 'enorme').size, 'normal', 'un tamaño desconocido cae en Normal');
+  assert.strictEqual(game.createGame([], 'forest', 'bomb').cols, 40, 'sin tamaño, el mapa es el de siempre');
+  ok('las monedas crecen con el mapa y, sin tamaño o con uno desconocido, el mapa es Normal');
+
+  // Estanque en el mapa pequeño: salta lejos y no cae en el agua. Los bots juegan en los tres tamaños sin salirse del mapa.
+  let g = game.createGame(eightPlayers(), 'forest', 'bomb', 'small');
+  const swimmer = g.players.get('P0');
+  const pond = g.ponds.find((x) => !x.landmark);
+  Object.assign(swimmer, { x: pond.x, y: pond.y });
+  const jump = game.step(g, 0.05).events.find((event) => event.type === 'teleport' && event.by === 'P0');
+  assert.ok(jump && Math.hypot(jump.to.x - jump.from.x, jump.to.y - jump.from.y) >= Math.min(g.cols, g.rows) * game.TILE * 0.55);
+  assert.ok(!game.step(g, 0.05).events.some((event) => event.type === 'teleport'));
+  const saved = { BOMB_SECONDS: CONFIG.BOMB_SECONDS, EXPLOSION_PAUSE: CONFIG.EXPLOSION_PAUSE, START_COUNTDOWN: CONFIG.START_COUNTDOWN };
+  Object.assign(CONFIG, { BOMB_SECONDS: 6, EXPLOSION_PAUSE: 1, START_COUNTDOWN: 1 });
+  for (const size of SIZE_NAMES) for (const mode of ['bomb', 'coinRush']) {
+    g = game.createGame(eightPlayers().map((p) => ({ ...p, bot: true })), 'ruins', mode, size);
+    for (let i = 0; i < 20 * 25; i++) {
+      game.step(g, 0.05);
+      assert.ok([...g.players.values()].every((p) => !p.alive || (p.x > 0 && p.y > 0 && p.x < g.cols * game.TILE && p.y < g.rows * game.TILE)), `${size}/${mode}: alguien se sale del mapa`);
+    }
+  }
+  Object.assign(CONFIG, saved);
+  ok('el estanque teletransporta también en el mapa pequeño y 8 bots juegan 25 s en cada tamaño y modo sin salirse');
+}
+
+// El máster elige el tamaño en la sala: solo él, solo en la sala de espera, con valores válidos, y se conserva al volver.
+async function testMapSizeNetwork() {
+  const [ana, luis] = await Promise.all([client(), client()]);
+  const code = (await ask(ana, 'create_room', { name: 'Ana' })).code;
+  const joined = once(ana, 'room_update');
+  assert.ok((await ask(luis, 'join_room', { name: 'Luis', code })).ok);
+  assert.strictEqual((await joined).mapSize, 'normal', 'la sala nueva tiene el tamaño Normal');
+
+  assert.strictEqual((await ask(luis, 'set_map_size', { size: 'small' })).error, 'not_host');
+  for (const bad of ['huge', '', 'SMALL', 'constructor', '__proto__', 24, null, undefined, {}, ['small']]) {
+    assert.strictEqual((await ask(ana, 'set_map_size', { size: bad })).error, 'invalid_map_size', `valor inválido: ${JSON.stringify(bad)}`);
+  }
+  assert.strictEqual((await ask(ana, 'set_map_size', undefined)).error, 'invalid_map_size');
+  assert.strictEqual((await ask(ana, 'set_map_size', null)).error, 'invalid_map_size');
+  const stranger = await client();
+  assert.strictEqual((await ask(stranger, 'set_map_size', { size: 'small' })).error, 'room_not_found');
+  stranger.close();
+  ok('el tamaño solo lo cambia el máster; valores inválidos, sin sala o de un no-máster se rechazan y la sala sigue en Normal');
+
+  const bothSee = Promise.all([once(ana, 'room_update'), once(luis, 'room_update')]);
+  assert.ok((await ask(ana, 'set_map_size', { size: 'small' })).ok);
+  assert.ok((await bothSee).every((room) => room.mapSize === 'small'), 'todos reciben el tamaño nuevo');
+  let api = await (await fetch(`${URL}/api/games/${code}`)).json();
+  assert.strictEqual(api.mapSize, 'small');
+
+  // Partida pequeña con un bot: el mensaje de inicio lleva las medidas de ese mapa.
+  luis.close();
+  await new Promise((r) => setTimeout(r, 200));
+  assert.ok((await ask(ana, 'add_bot')).ok);
+  const starts = once(ana, 'game_start');
+  const over = once(ana, 'game_over');
+  assert.ok((await ask(ana, 'start_game')).ok);
+  const begin = await starts;
+  assert.strictEqual(begin.mapSize, 'small');
+  assert.strictEqual(begin.cols, 24);
+  assert.strictEqual(begin.rows, 18);
+  assert.strictEqual(begin.walls.length, 18);
+  assert.ok(begin.walls.every((row) => row.length === 24));
+  assert.ok(begin.players.every((p) => p.x < 24 * begin.tile && p.y < 18 * begin.tile));
+  assert.strictEqual((await ask(ana, 'set_map_size', { size: 'large' })).error, 'game_in_progress');
+  ok('la partida pequeña envía cols 24, rows 18 y su cuadrícula de muros; no se cambia el tamaño durante la partida');
+
+  // Al terminar y volver a la sala, el tamaño se conserva (también en la API) y se puede cambiar a Grande.
+  const result = await over;
+  assert.strictEqual(result.mapSize, 'small');
+  const back = once(ana, 'room_update');
+  ana.emit('back_to_lobby');
+  let room = await back;
+  while (room.status !== 'lobby') room = await once(ana, 'room_update');
+  assert.strictEqual(room.mapSize, 'small', 'el tamaño sobrevive al volver a la sala');
+  api = await (await fetch(`${URL}/api/games/${code}`)).json();
+  assert.strictEqual(api.mapSize, 'small');
+  assert.ok((await ask(ana, 'set_map_size', { size: 'large' })).ok);
+  const large = once(ana, 'game_start');
+  assert.ok((await ask(ana, 'start_game')).ok);
+  const bigMap = await large;
+  assert.strictEqual(`${bigMap.cols}x${bigMap.rows}`, '60x45');
+  assert.strictEqual(bigMap.walls.length, 45);
+  ok('el tamaño se conserva al volver a la sala y la API lo devuelve; en Grande, el mapa llega con 60×45');
+  ana.close();
+  await new Promise((r) => setTimeout(r, 300));
+}
+
 async function main() {
   console.log('Prueba de Pasa la bomba\n\nA) Reglas del juego');
   testRules();
   testBotRules();
+  testMapSizes();
   console.log('\nB) Partida completa por red');
   await testNetwork();
   console.log('\nC) Series al mejor de 3 y de 5');
   await testSeries();
   console.log('\nD) Bots en la sala');
   await testBots();
+  console.log('\nE) Tamaño del mapa por red');
+  await testMapSizeNetwork();
   console.log('\nTodo correcto.');
   io.close();
   process.exit(0);

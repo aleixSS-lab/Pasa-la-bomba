@@ -1260,6 +1260,95 @@ La IA eligió y explicó las tecnologías, pero el alumno tiene que poder defend
 
 **Siguiente paso:** fusionar `fix-integracion-dia` según `FUSION.md`, comprobar Render y avisar a Adriana de que haga `git pull`.
 
+
+### Ampliación 5 de la sesión 27 — funciones pendientes de `TODO.md`
+
+**Qué se pidió:** «Vamos a seguir con las funciones pendientes». Entre las opciones de `TODO.md`, Aleix eligió «arreglar los 2 fallos» (`GET /api/lan` y el selector de mapas al volver a la sala). Más tarde pidió hacer también el selector de mapas y más funciones nuevas con subagentes, respetando todas las normas.
+
+**Arreglo 1 — `GET /api/lan`** (rama `fix-api-lan`, desde `main`):
+
+- Había quedado sin guardar en la sesión 3 y se descubrió en la 5; el cliente lo pedía y recibía un 404.
+- `server/index.js`: nueva función `lanAddresses()` que descarta adaptadores virtuales (VirtualBox, WSL, Hyper-V, VMware, Docker…) y direcciones `169.254.*` y `192.168.56.*`, ordena las de red real primero, y el endpoint `GET /api/lan` devuelve `{ addresses, port }`. Al arrancar, el servidor usa la misma lista y avisa de que el cortafuegos de Windows puede bloquear a otros PC.
+- `npm test` comprueba el endpoint. `README.md`, `CLAUDE.md` y `TODO.md` actualizados.
+
+**Decisiones y por qué:** el filtro es por nombre de adaptador y por direcciones sin red, porque en Windows el primer resultado de `networkInterfaces()` suele ser el adaptador de VirtualBox y el enlace de invitación quedaba mal.
+
+**Qué falló y cómo se arregló:** al crear la rama, el árbol de trabajo mostraba cambios de la rama anterior en `DIARIO.md` y `TODO.md`; se restauraron desde `HEAD` antes de editar.
+
+**Siguiente paso:** subir esta rama y hacer el arreglo del selector de mapas.
+
+### Ampliación 6 de la sesión 27 — selector de tamaño de mapa
+
+**Autor:** Aleix.
+**Herramienta:** Claude (Cowork) con subagente, modelo Sonnet 5.5.
+**Qué se pidió:** un selector de tamaño de mapa (rama `game-tamano-mapa`, sesión 27, ampliación 6). El alumno decidió tres tamaños: Pequeño 24×18, Normal 40×30 (el de siempre, por defecto y con el mismo comportamiento) y Grande 60×45; los elige el máster en la sala de espera como ya elige mapa, modo y formato; los gadgets y las monedas se reparten en proporción a las casillas libres.
+**Qué se hizo:**
+- `server/config.js`: nuevo `MAP_SIZES` (columnas, filas, escala de estanques y claro del centro de cada tamaño) y `DEFAULT_MAP_SIZE`. Los gadgets (`GADGETS_PER_TYPE`, `LENS_GADGETS`, `MAGNET_GADGETS`, `ICE_GADGETS`, `SHIELD_GADGETS`, `CLOCK_GADGETS`) pasan a ser «por cada 100 casillas libres», y `COINS_ON_MAP` se sustituye por `COINS_PER_100_FREE`. Nuevo `THEME_DENSITY`.
+- `server/game.js`: `COLS` y `ROWS` desaparecen como constantes. `generateMap` y `createGame` reciben el tamaño y el mapa lleva sus `cols` y `rows`; los muros, la posición de los estanques y el claro del centro se escalan; los bots (búsqueda en anchura) usan las medidas de su partida. La cantidad de gadgets y monedas se calcula con las casillas libres reales del mapa generado (`itemCount`).
+- `server/index.js`: evento `set_map_size` (solo máster, solo en la sala de espera, valor validado: `invalid_map_size`), `mapSize` en `room_update`, en `game_start` y en `GET /api/games/:id`. El tamaño sobrevive a «volver a la sala».
+- Cliente: selector de tamaño en la sala (tres botones de radio con descripción), etiqueta «Tamaño: …» visible para todos, aviso al lector de pantalla al elegir, textos en `i18n.js`. El minimapa calcula los píxeles por casilla según las columnas para no quedar diminuto en el pequeño ni enorme en el grande.
+- `test/smoke.js`: nueva parte A (generación de cada tamaño y tema: dimensiones, borde, 5 estanques, alcanzabilidad por relleno, 8 jugadores separados, gadgets proporcionales, Normal con las cantidades de siempre, bots sin salirse) y nueva parte E (por red: no-máster rechazado, valores inválidos, no se cambia en partida, `game_start` con 24×18 y 60×45, el tamaño sobrevive al volver a la sala y sale en la API).
+- Documentación: `README.md`, `CLAUDE.md` (sección 5: la norma del mapa 40×30 como constante estructural, `game_start`, evento nuevo y `config.js`) y `TODO.md`.
+**Decisiones y por qué:**
+- El alumno decidió los tres tamaños y que Normal no cambie. La IA propuso (y el alumno puede revisar) cómo escalar: posición de los estanques proporcional a las columnas y filas; radio de los estanques ×0,7 en Pequeño y ×1,25 en Grande; claro del centro de 2, 4 y 5 casillas. Con el radio de estanques de Normal en un mapa de 24×18, solo un 35 % del suelo quedaba utilizable y los 8 jugadores iban justos.
+- Los gadgets están calibrados con la media de casillas libres de los tres temas (unas 660 en Normal). Como el desierto tiene muchas menos casillas libres (unas 550) que el bosque (690) y las ruinas (735), con un solo valor el desierto Normal habría perdido gadgets. La IA añadió `THEME_DENSITY` para que Normal conserve las cantidades de antes en cada tema; el alumno puede quitarlo si prefiere que dependa solo de las casillas libres.
+- Los números siguen en `config.js` salvo la disposición base de los estanques (posiciones de un mapa 40×30 que se escalan), que se queda en `game.js` como ya estaba.
+**Qué falló y cómo se arregló:**
+- En Normal no se pueden dar exactamente 8 gadgets por tipo en todos los mapas: las casillas libres varían (±5 % en bosque y ruinas, ±10 % en desierto) y la cantidad con ellas. Normal da de media 8, 4 y 44, y la prueba comprueba la media, no cada mapa.
+- Primera versión de la prueba de red: colgaba porque `ask(socket, 'evento')` sin datos manda la función de respuesta como si fueran los datos. Se arregló pasando `undefined` explícito.
+- Dos pruebas de la parte A comparaban contra las cantidades fijas de antes; ahora comparan con la fórmula de cada mapa.
+**Pendiente de investigar por el alumno:** cómo funciona el relleno por inundación (flood fill) que garantiza que el mapa no queda partido; por qué la cantidad de objetos se reparte por casillas libres y no por área total; escalar posiciones y radios al cambiar el tamaño de una cuadrícula; validar en el servidor lo que manda el cliente (aquí, el tamaño).
+**Siguiente paso:** jugar con personas reales en Pequeño y Grande y ajustar los valores de `MAP_SIZES` y de los gadgets por cada 100 casillas libres (en el mapa Grande, quizá más estanques; en el Pequeño, quizá menos obstáculos).
+
+### Ampliación 7 de la sesión 27 — flecha al portador y mecha que parpadea
+
+**Autor:** Aleix.
+**Herramienta:** Claude (Cowork) con subagente, modelo Sonnet 5.5.
+**Qué se pidió:** dos ajustes de `TODO.md` en una rama `view-flecha-portador`: una flecha en el borde de la pantalla que señale al portador de la bomba cuando está fuera de la vista, y una mecha que se acorta y parpadea en los últimos 5 segundos, sin parpadeo con `prefers-reduced-motion`.
+**Qué se hizo:**
+
+- `public/js/game.js`: `drawHolderArrow` dibuja una flecha roja con insignia de bomba y la etiqueta «Bomba: nombre». Solo sale si el portador está fuera de la pantalla y no eres tú. Se desplaza para no tapar el minimapa.
+- La flecha de la lupa ya no pinta al portador (lo hace la nueva), así que no se solapan; las demás flechas de la lupa siguen igual.
+- `drawBombIcon` recibe un estado de mecha: longitud proporcional a `bomb.left / bombSeconds`, y en los últimos 5 s mecha y borde rojos, chispa más grande y parpadeo a 4 Hz. Con `prefers-reduced-motion: reduce` no parpadea: queda fija, roja y con la chispa grande.
+- La mecha se ve en la bomba junto al portador, en la insignia de la flecha y en el recuadro «Minimapa oculto». Los iconos de la leyenda y del marcador no cambian.
+- Texto nuevo `bomb_arrow_label` en `i18n.js`. `TODO.md`, `README.md` y `CLAUDE.md` actualizados.
+
+**Decisiones y por qué:**
+
+- Sin flecha para quien lleva la bomba: ya tiene el cartel «¡Tienes la bomba!» y su minimapa oculto es una regla del juego. No hay flecha en Coin Rush (no hay portador).
+- Solo se usa el portador que el servidor ya publica en `state` (también lo muestran el cartel y el marcador, incluso con bomba misteriosa, cuyo efecto sigue oculto hasta que explota). No se ha tocado `server/`.
+- La flecha se distingue de la de la lupa por forma (insignia redonda con bomba y puntero) y por el texto «Bomba: nombre», no solo por el color.
+- La mecha se interpola en el cliente entre estados para que se acorte con suavidad. El umbral de 5 s es un aviso visual del cliente (el cartel ya avisa a los 5 s); si se quiere configurable habría que enviarlo desde el servidor.
+
+**Qué falló y cómo se arregló:** la primera flecha tenía el puntero casi tapado por la insignia; se alargó. Las pruebas en pantalla pequeña mostraron que la flecha podía caer sobre el minimapa; se desplaza por el borde.
+**Pendiente de investigar por el alumno:** `matchMedia('(prefers-reduced-motion: reduce)')`, y cómo se calcula el punto del borde donde cae la flecha (la recta del centro de la pantalla al objetivo, recortada con un margen).
+**Siguiente paso:** fusionar con `FUSION.md`. Fallo ajeno visto: en `draw` de `game.js`, el anillo de explosión puede lanzar «radius is negative» (el instante del evento se mide con `performance.now()` y el fotograma puede traer un `now` anterior; el progreso sale negativo en el primer fotograma).
+
+### Ampliación 8 de la sesión 27 — selector de mapas al volver a la sala
+
+**Autor:** Aleix.
+**Herramienta:** Claude (Cowork) con subagente, modelo Sonnet 5.5.
+**Qué se pidió:** arreglar el fallo «al terminar una partida y volver a la sala de espera, a veces no aparece el selector de mapas» (`TODO.md`, sección Fallos; sesión 21), en la rama `fix-selector-mapas`. Primero reproducirlo; si no se reproduce, decirlo sin inventar un arreglo.
+**Qué se hizo:**
+- Se intentó reproducir con Playwright y dos jugadores (servidor local con tiempos reducidos: bomba de 2 s, Coin Rush de 3 s): partida de bomba, Coin Rush, serie al mejor de 3 hasta que termina (3 rondas) y vuelta a la sala, segunda partida y nueva vuelta, el máster se va durante la partida, el invitado se va durante la partida, el máster cierra la pestaña en la pantalla de resultados (el invitado pasa a ser máster y vuelve a la sala), y ventana baja (500 px) con la pantalla de resultados desplazada hacia abajo. En todos los casos, al volver, el máster ve los tres selectores (mapa, modo y formato) activos y el invitado los ve desactivados, en pantalla y con el mapa marcado.
+- No se cambió ningún código del juego. Se añadió a `test/smoke.js` una comprobación de lo que el servidor emite al volver a la sala: estado `lobby`, mismo máster, mapa, modo y formato conservados, el máster puede cambiar el mapa (`set_theme`) y el invitado recibe `not_host`.
+- `TODO.md`: fallo marcado con `[x]` (arreglado en la sesión 27, ampliación 8).
+- `npm test` termina con «Todo correcto».
+**Decisiones y por qué:** decidió la IA no tocar el cliente ni el servidor, porque el fallo no existe en el código actual y un parche sin causa sería ocultar un síntoma que no se ve. Causa más probable, por el historial de git: en la sesión 21 (`8e2f648`) la sala de espera **no tenía** selector de mapa; el selector solo estaba en la pantalla de inicio y la sala solo mostraba el texto «Mapa: …». El selector de la sala se añadió en la sesión 22 (`ecef1a0`, Adriana: «selector de mapa en la sala de espera»). Lo que se observó en la sesión 21 fue, con toda probabilidad, esa ausencia (función que aún no existía), no un fallo intermitente.
+**Qué falló y cómo se arregló:** nada falló en el navegador. Con el servidor rápido aparece un error ajeno en consola, `arc … radius is negative`, en el dibujo del canvas (ver abajo); no afecta a la sala.
+**Pendiente de investigar por el alumno:** cómo se mira el historial de un archivo con `git log -S` y `git show <commit>:<archivo>` para saber desde cuándo existe algo; y cómo `room_update` (estado de la sala) y `game_over` (resultado) se emiten en orden desde el servidor, de modo que el cliente siempre acaba en la pantalla correcta. Fallos ajenos anotados, sin tocar: (1) `Failed to execute 'arc' … radius is negative` en el canvas durante la partida, probablemente un radio de efecto animado que se vuelve negativo; (2) el servidor no envía `room_update` al empezar la partida, así que `room.status` del cliente sigue en `lobby` durante el juego (hoy no causa daño); (3) `GET /api/lan` ya conocido.
+**Siguiente paso:** si Aleix lo vuelve a ver en la web de Render, apuntar el modo, el formato, quién era máster y si era la primera partida, y mirar la consola del navegador.
+
+### Ampliación 9 de la sesión 27 — radio negativo del anillo de explosión
+
+**Qué se pidió:** nada expreso; lo detectaron los tres subagentes y yo mismo en la prueba de integración del día, y el alumno pidió seguir con las funciones pendientes (el fallo se avisó en la ampliación 4).
+
+**Qué se hizo** (rama `fix-radio-explosion`, desde `main`): en `public/js/game.js`, el anillo de la explosión usaba `(now - b.start) / 600` como progreso. El instante del suceso se mide con `performance.now()` al recibir el mensaje y el primer cuadro dibujado puede traer un `now` ligeramente anterior, así que el progreso salía negativo y `ctx.arc` lanzaba «The radius provided is negative», interrumpiendo ese cuadro (sin `ctx.restore`). Ahora el progreso nunca baja de 0.
+
+**Decisiones y por qué:** arreglo de una línea y sin cambiar el aspecto; no hay prueba automática porque es solo de cliente (la comprobación fue una partida con dos jugadores sin el error en consola).
+
+**Siguiente paso:** integrar con el resto de ramas del día según `FUSION.md`.
+
 ---
 
 ## Sesión 28 — 2026-11-30 — Interfaz transparente, minimapa oculto al portador, lupa e imán

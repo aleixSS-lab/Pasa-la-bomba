@@ -13,7 +13,7 @@ Abre el enlace, crea una sala y pasa el enlace de invitación a los demás. Est�
 ## Cómo se juega
 
 1. Escribe un apodo y **crea una sala**, eligiendo uno de los tres mapas pixelados, o **únete** con un código de 4 letras (o con el enlace de invitación).
-2. En la sala de espera, el máster puede cambiar el mapa, el modo y el **formato** (partida única, al mejor de 3 o al mejor de 5); cada jugador puede escoger una figura geométrica y su color. El máster puede añadir **bots** (jugadores controlados por el servidor, hasta completar 8) para jugar con menos gente o probar el juego solo; basta una persona y un bot para empezar. El máster inicia la partida cuando estén todos listos. En una serie, el máster pulsa «Siguiente ronda» al acabar cada una y gana quien llegue primero a 2 victorias (al mejor de 3) o a 3 (al mejor de 5). Al volver a la sala se puede cambiar el formato.
+2. En la sala de espera, el máster puede cambiar el mapa, su **tamaño** (pequeño 24×18, normal 40×30 o grande 60×45; los gadgets y las monedas se reparten según el espacio libre), el modo y el **formato** (partida única, al mejor de 3 o al mejor de 5); cada jugador puede escoger una figura geométrica y su color. El máster puede añadir **bots** (jugadores controlados por el servidor, hasta completar 8) para jugar con menos gente o probar el juego solo; basta una persona y un bot para empezar. El máster inicia la partida cuando estén todos listos. En una serie, el máster pulsa «Siguiente ronda» al acabar cada una y gana quien llegue primero a 2 victorias (al mejor de 3) o a 3 (al mejor de 5). Al volver a la sala se puede cambiar el formato.
 3. Tras una cuenta atrás, un jugador al azar recibe la **bomba**. Su temporizador no se reinicia al pasarla.
 4. Quien la lleva corre un poco más, pero **no ve el minimapa**. Para pasarla, **toca a otro jugador**. Quien la acaba de pasar es inmune un instante, y quien la recibe se queda parado un momento, para que no se la devuelvan sin parar.
 5. Los **estanques** del mapa te teletransportan a una zona lejana y despejada.
@@ -35,6 +35,8 @@ Gadgets repartidos por el mapa (al pisarlos se gastan y reaparecen en otro sitio
 | Hielo | Unos segundos patinando: sigues deslizándote al soltar las teclas y cuesta girar y frenar |
 | Escudo (solo Pasa la bomba) | Unos segundos en los que nadie puede pasarte la bomba (tú sí puedes pasarla) |
 | Reloj (solo Pasa la bomba) | Si lo pisa quien lleva la bomba, esta tarda 2,5 s más en explotar; si lo pisa otro jugador, explota 0,5 s antes |
+
+Si quien lleva la bomba queda fuera de tu pantalla, una flecha roja con una bomba y la etiqueta «Bomba: nombre» lo señala en el borde. La mecha del dibujo de la bomba se acorta según pasa el tiempo y en los últimos 5 segundos se pone roja y parpadea (con la preferencia del sistema «reducir movimiento» no parpadea: queda fija, roja y con la chispa grande).
 
 Los tiempos y multiplicadores exactos están en [`server/config.js`](server/config.js) y se pueden ajustar.
 
@@ -86,6 +88,7 @@ GET /api/games/:codigo
   "status": "finished",
   "mode": "bomb",
   "theme": "forest",
+  "mapSize": "normal",
   "bombSeconds": 30,
   "modeSeconds": 90,
   "players": [
@@ -109,7 +112,9 @@ GET /api/games/:codigo
 }
 ```
 
-`status` puede ser `lobby`, `playing` o `finished`. `winner` y `winners` son de la última ronda; `series` lleva las rondas ganadas por cada jugador (`best` es 1 en una partida única) y, cuando `over` es `true`, quién gana la serie. Si la partida no existe, responde `404` con `{ "error": "game_not_found" }`. El resultado sigue disponible aunque todos salgan de la sala.
+`status` puede ser `lobby`, `playing` o `finished`. `mapSize` es el tamaño del mapa de la sala: `small`, `normal` o `large`. `winner` y `winners` son de la última ronda; `series` lleva las rondas ganadas por cada jugador (`best` es 1 en una partida única) y, cuando `over` es `true`, quién gana la serie. Si la partida no existe, responde `404` con `{ "error": "game_not_found" }`. El resultado sigue disponible aunque todos salgan de la sala.
+
+Otro endpoint, `GET /api/lan`, devuelve `{ "addresses": ["192.168.1.20"], "port": 3000 }`: las direcciones del portátil en la red local (sin adaptadores virtuales), que usa el enlace de invitación cuando el máster entra por `localhost`.
 
 La partida en tiempo real va por **WebSockets** (Socket.IO). Los eventos están descritos en [`CLAUDE.md`](CLAUDE.md#5-arquitectura).
 

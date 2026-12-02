@@ -34,6 +34,30 @@ app.get('/api/games/:id', (req, res) => {
   res.json(data);
 });
 
+// Direcciones del portátil en la red local, para que el máster pueda invitar por IP en el plan B.
+// Se descartan los adaptadores virtuales (VirtualBox, WSL, Hyper-V, VMware, Docker...) y las
+// direcciones sin red (169.254.x.x); las de una red real van primero (192.168.x.x, 10.x, 172.16-31.x).
+const VIRTUAL_ADAPTER = /virtual|vbox|vmware|vmnet|vethernet|hyper-v|wsl|docker|loopback|bluetooth|tailscale|zerotier|npcap|tap-/i;
+
+function lanAddresses() {
+  const found = [];
+  for (const [name, list] of Object.entries(os.networkInterfaces())) {
+    if (VIRTUAL_ADAPTER.test(name)) continue;
+    for (const net of list || []) {
+      if (net.family !== 'IPv4' || net.internal) continue;
+      if (net.address.startsWith('169.254.') || net.address.startsWith('192.168.56.')) continue;
+      found.push(net.address);
+    }
+  }
+  const rank = (a) => (a.startsWith('192.168.') ? 0 : a.startsWith('10.') ? 1 : /^172\.(1[6-9]|2\d|3[01])\./.test(a) ? 2 : 3);
+  return found.sort((a, b) => rank(a) - rank(b));
+}
+
+// Direcciones para invitar a otros jugadores desde este portátil (lo usa el enlace de invitación del cliente).
+app.get('/api/lan', (req, res) => {
+  res.json({ addresses: lanAddresses(), port: Number(PORT) });
+});
+
 // ---------- Utilidades de sala ----------
 
 function newCode() {
@@ -55,6 +79,7 @@ function publicRoom(room) {
   return {
     code: room.code,
     theme: room.theme,
+    mapSize: room.mapSize,
     mode: room.mode || 'bomb',
     series: room.series,
     hostId: room.hostId,
@@ -155,6 +180,7 @@ function summary(room) {
     status: room.status,  // lobby | playing | finished
     mode,
     theme: room.theme,
+    mapSize: room.mapSize,
     bombSeconds: CONFIG.BOMB_SECONDS,
     modeSeconds: CONFIG.COIN_RUSH_SECONDS,
     players: room.game ? ranked.map((p) => ({ name: p.name, bot: p.bot, place: p.place, eliminated: p.eliminated }))
@@ -217,15 +243,16 @@ function removePlayer(socket) {
 // ---------- Partida ----------
 
 function startGame(room) {
-  room.game = game.createGame([...room.players.values()], room.theme, room.mode);
+  room.game = game.createGame([...room.players.values()], room.theme, room.mode, room.mapSize);
   room.status = 'playing';
   room.winner = null;
   room.winners = [];
 
   io.to(room.code).emit('game_start', {
     tile: game.TILE,
-    cols: game.COLS,
-    rows: game.ROWS,
+    cols: room.game.cols,
+    rows: room.game.rows,
+    mapSize: room.mapSize,
     radius: game.RADIUS,
     gadgetRadius: game.GADGET_RADIUS,
     theme: room.theme,
@@ -301,7 +328,7 @@ io.on('connection', (socket) => {
     const theme = game.MAP_THEMES.includes(data && data.theme) ? data.theme : 'forest';
     const mode = game.GAME_MODES.includes(data && data.mode) ? data.mode : 'bomb';
     const room = {
-      code: newCode(), theme, mode, hostId: socket.id, status: 'lobby',
+      code: newCode(), theme, mode, mapSize: CONFIG.DEFAULT_MAP_SIZE, hostId: socket.id, status: 'lobby',
       players: new Map(), game: null, timer: null, winner: null, winners: [],
       series: 1, round: 0, seriesWins: new Map(), seriesWinners: [], seriesOver: false, nextBotId: 1,
     };
@@ -405,6 +432,20 @@ io.on('connection', (socket) => {
     reply(ack, { ok: true });
   });
 
+  // El máster elige en la sala de espera el tamaño del mapa (pequeño, normal o grande). Se conserva al volver a la sala.
+  socket.on('set_map_size', (data, ack) => {
+    const room = myRoom();
+    if (!room) return reply(ack, { ok: false, error: 'room_not_found' });
+    if (room.hostId !== socket.id) return reply(ack, { ok: false, error: 'not_host' });
+    if (room.status !== 'lobby') return reply(ack, { ok: false, error: 'game_in_progress' });
+    if (!data || typeof data.size !== 'string' || !game.MAP_SIZES.includes(data.size)) {
+      return reply(ack, { ok: false, error: 'invalid_map_size' });
+    }
+    room.mapSize = data.size;
+    io.to(room.code).emit('room_update', publicRoom(room));
+    reply(ack, { ok: true });
+  });
+
   socket.on('set_game_mode', (data, ack) => {
     const room = myRoom();
     if (!room) return reply(ack, { ok: false, error: 'room_not_found' });
@@ -464,11 +505,9 @@ if (require.main === module) {
   start().then(() => {
     console.log(`\nPasa la bomba en marcha:`);
     console.log(`  En este portátil:  http://localhost:${PORT}`);
-    for (const list of Object.values(os.networkInterfaces())) {
-      for (const net of list) {
-        if (net.family === 'IPv4' && !net.internal) console.log(`  En la red local:   http://${net.address}:${PORT}`);
-      }
-    }
+    for (const address of lanAddresses()) console.log(`  En la red local:   http://${address}:${PORT}`);
+    console.log('\nSi otro PC no puede entrar por esa dirección, el cortafuegos de Windows está bloqueando Node.js:');
+    console.log('permítelo para redes privadas (Windows lo pregunta la primera vez) o usa start.bat (túnel) o la web de Render.');
     console.log('\nPulsa Ctrl+C para parar el servidor.\n');
   });
 }
