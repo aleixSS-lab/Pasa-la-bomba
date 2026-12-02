@@ -52,6 +52,7 @@ const Game = (() => {
     coins = new Map((data.coins || []).map((coin) => [coin.id, coin]));
     players = new Map(data.players.map((p) => [p.id, { ...p, drawX: p.x, drawY: p.y }]));
     minimapWalls = buildMinimap();
+    releaseBackground();   // el mapa es nuevo: la caché del anterior ya no vale
     overlays = [...document.querySelectorAll(OVERLAYS)];
     Object.keys(input).forEach((k) => { input[k] = false; });
     if (!running) {
@@ -66,6 +67,7 @@ const Game = (() => {
 
   function stop() {
     running = false;
+    releaseBackground();
     window.removeEventListener('keydown', onKey);
     window.removeEventListener('keyup', onKey);
     window.removeEventListener('blur', releaseKeys);
@@ -176,29 +178,11 @@ const Game = (() => {
 
     ctx.fillStyle = DARK;
     ctx.fillRect(0, 0, w, h);
+    const originX = Math.round(camX);
+    const originY = Math.round(camY);
+    drawBackground(originX, originY, w, h, dpr);
     ctx.save();
-    ctx.translate(-Math.round(camX), -Math.round(camY));
-
-    const colors = THEMES[map.theme] || THEMES.forest;
-    ctx.fillStyle = colors.floor;
-    ctx.fillRect(0, 0, mapW, mapH);
-    drawFloor(ctx, map.theme, camX, camY, w, h, mapW, mapH, map.tile);
-
-    // Solo se dibujan los muros visibles.
-    const T = map.tile;
-    const x0 = Math.max(0, Math.floor(camX / T));
-    const x1 = Math.min(map.cols - 1, Math.floor((camX + w) / T));
-    const y0 = Math.max(0, Math.floor(camY / T));
-    const y1 = Math.min(map.rows - 1, Math.floor((camY + h) / T));
-    for (let y = y0; y <= y1; y++) {
-      for (let x = x0; x <= x1; x++) {
-        if (map.walls[y][x] !== '1') continue;
-        drawObstacle(ctx, map.theme, x * T, y * T, T, x, y);
-      }
-    }
-
-    drawLandmark(ctx, map.theme, map.landmark);
-    drawPonds(ctx, map.ponds || [], map.theme);
+    ctx.translate(-originX, -originY);
 
     for (const coin of coins.values()) drawCoin(ctx, coin.x, coin.y, map.tile * 0.22);
     // Monedas atraídas por un imán: vuelan hacia el jugador y se encogen en un cuarto de segundo.
@@ -350,11 +334,98 @@ const Game = (() => {
     c.restore();
   }
 
-  function drawFloor(c, theme, camX, camY, w, h, mapW, mapH, tile) {
-    const x0 = Math.max(0, Math.floor(camX / tile));
-    const x1 = Math.min(Math.ceil(mapW / tile), Math.floor((camX + w) / tile) + 1);
-    const y0 = Math.max(0, Math.floor(camY / tile));
-    const y1 = Math.min(Math.ceil(mapH / tile), Math.floor((camY + h) / tile) + 1);
+  // ---------- Fondo en caché ----------
+  // Suelo, obstáculos, laguna y estanques no cambian durante la partida (el servidor envía las paredes
+  // y los estanques una sola vez, en game_start) ni se animan, así que se dibujan una vez en lienzos
+  // fuera de pantalla y cada cuadro solo se copian los trozos visibles. Para no crear un lienzo de
+  // decenas de MB (el mapa Grande, 2400 × 1800 px, serían unos 69 MB en uno solo con devicePixelRatio 2, y
+  // los navegadores limitan el tamaño de un lienzo), el mapa se trocea en bloques de 512 × 512 px del mapa y cada
+  // bloque se dibuja la primera vez que se ve. La caché se rehace si cambia el mapa (start) o la
+  // escala de pantalla, y se libera en stop().
+  const BG_BLOCK = 512;      // lado de cada bloque en px del mapa (no hace falta que sea múltiplo de la casilla)
+  const BG_MAX_SCALE = 2;    // más resolución que 2× no se nota y solo gasta memoria: con más, se amplía
+  let bg = null;             // { map, scale, nx, ny, blocks } con blocks[by * nx + bx] = lienzo o undefined
+
+  function releaseBackground() {
+    if (bg) for (const cv of bg.blocks) if (cv) { cv.width = 0; cv.height = 0; }   // libera el búfer ya, sin esperar al GC
+    bg = null;
+  }
+
+  function buildBackgroundBlock(bx, by) {
+    const T = map.tile;
+    const mapW = map.cols * T;
+    const mapH = map.rows * T;
+    const left = bx * BG_BLOCK;
+    const top = by * BG_BLOCK;
+    const bw = Math.min(BG_BLOCK, mapW - left);
+    const bh = Math.min(BG_BLOCK, mapH - top);
+    const cv = document.createElement('canvas');
+    cv.width = Math.round(bw * bg.scale);
+    cv.height = Math.round(bh * bg.scale);
+    const c = cv.getContext('2d', { alpha: false });
+    c.scale(cv.width / bw, cv.height / bh);
+    c.translate(-left, -top);
+    c.fillStyle = (THEMES[map.theme] || THEMES.forest).floor;
+    c.fillRect(left, top, bw, bh);
+    // Se dibujan también las casillas vecinas cuyo dibujo se asoma al bloque (los detalles del suelo
+    // sobresalen hasta 14 px de su casilla y los obstáculos unos 8); lo que cae fuera, se recorta solo.
+    const tx0 = Math.floor(left / T);
+    const tx1 = Math.ceil((left + bw) / T) - 1;
+    const ty0 = Math.floor(top / T);
+    const ty1 = Math.ceil((top + bh) / T) - 1;
+    drawFloor(c, map.theme, Math.max(0, tx0 - 1), Math.min(map.cols - 1, tx1), Math.max(0, ty0 - 1), Math.min(map.rows - 1, ty1), T);
+    for (let y = Math.max(0, ty0 - 1); y <= Math.min(map.rows - 1, ty1 + 1); y++) {
+      for (let x = Math.max(0, tx0 - 1); x <= Math.min(map.cols - 1, tx1 + 1); x++) {
+        if (map.walls[y][x] === '1') drawObstacle(c, map.theme, x * T, y * T, T, x, y);
+      }
+    }
+    const touches = (x, y, rx, ry) => x + rx > left && x - rx < left + bw && y + ry > top && y - ry < top + bh;
+    const lm = map.landmark;
+    if (lm && touches(lm.x, lm.y, 150, 110)) drawLandmark(c, map.theme, lm);
+    const ponds = (map.ponds || []).filter((p) => touches(p.x, p.y, p.rx * 1.2 + 8, p.ry * 1.2 + 8));
+    if (ponds.length) drawPonds(c, ponds, map.theme);
+    return cv;
+  }
+
+  // Copia al lienzo principal lo visible del fondo. (originX, originY) es la esquina de la vista en el
+  // mapa, ya redondeada (la misma que el translate del resto del dibujo). Se copia en píxeles de
+  // pantalla enteros, sin reescalar cuando la escala de la caché coincide con devicePixelRatio, para
+  // que no haya borrones ni costuras entre bloques.
+  function drawBackground(originX, originY, w, h, dpr) {
+    const T = map.tile;
+    const mapW = map.cols * T;
+    const mapH = map.rows * T;
+    const scale = Math.min(dpr, BG_MAX_SCALE);
+    if (!bg || bg.map !== map || bg.scale !== scale) {
+      releaseBackground();
+      const nx = Math.ceil(mapW / BG_BLOCK);
+      const ny = Math.ceil(mapH / BG_BLOCK);
+      bg = { map, scale, nx, ny, blocks: new Array(nx * ny) };
+    }
+    const offX = Math.round(originX * dpr);
+    const offY = Math.round(originY * dpr);
+    const bx0 = Math.max(0, Math.floor(originX / BG_BLOCK));
+    const bx1 = Math.min(bg.nx - 1, Math.floor((originX + w - 1) / BG_BLOCK));
+    const by0 = Math.max(0, Math.floor(originY / BG_BLOCK));
+    const by1 = Math.min(bg.ny - 1, Math.floor((originY + h - 1) / BG_BLOCK));
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    for (let by = by0; by <= by1; by++) {
+      const dy0 = Math.round(by * BG_BLOCK * dpr) - offY;
+      const dy1 = Math.round(Math.min((by + 1) * BG_BLOCK, mapH) * dpr) - offY;
+      for (let bx = bx0; bx <= bx1; bx++) {
+        const i = by * bg.nx + bx;
+        const cv = bg.blocks[i] || (bg.blocks[i] = buildBackgroundBlock(bx, by));
+        const dx0 = Math.round(bx * BG_BLOCK * dpr) - offX;
+        const dx1 = Math.round(Math.min((bx + 1) * BG_BLOCK, mapW) * dpr) - offX;
+        ctx.drawImage(cv, dx0, dy0, dx1 - dx0, dy1 - dy0);
+      }
+    }
+    ctx.restore();
+  }
+
+  // Césped, baldosas o dunas de las casillas [x0..x1] × [y0..y1] (índices de casilla).
+  function drawFloor(c, theme, x0, x1, y0, y1, tile) {
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
       const n = noise(x, y, 3);
       const px = x * tile + 5 + noise(x, y, 4) * (tile - 14);
