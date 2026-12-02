@@ -989,9 +989,11 @@ const Game = (() => {
 
   // ---------- Minimapa ----------
 
-  const MINI = 4; // píxeles por casilla
+  const MINIMAP_WIDTH = 160; // ancho aproximado del minimapa, sea cual sea el tamaño del mapa
+  let MINI = 4;              // píxeles por casilla: se calcula con las columnas del mapa (4 en el Normal)
 
   function buildMinimap() {
+    MINI = Math.max(2, Math.round(MINIMAP_WIDTH / map.cols));
     const off = document.createElement('canvas');
     off.width = map.cols * MINI;
     off.height = map.rows * MINI;

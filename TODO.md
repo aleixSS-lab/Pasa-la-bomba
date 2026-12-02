@@ -57,6 +57,7 @@ Lista de lo que queda por hacer en **Pasa la bomba**. Se amplía desde una conve
 
 ## Hecho (de las listas anteriores)
 
+- [x] Selector de tamaño de mapa (pequeño 24×18, normal 40×30 y grande 60×45), con gadgets y monedas en proporción a las casillas libres. *(Sesión 27, ampliación 6.)*
 - [x] Esprint con tiempo de recarga. *(Sesión 15.)*
 - [x] Tipos de mapa: tres mapas temáticos elegibles. *(Sesiones 16 a 19.)*
 - [x] Elegir color y forma en la sala. *(Sesión 22.)*

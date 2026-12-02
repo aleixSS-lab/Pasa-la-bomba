@@ -1277,6 +1277,29 @@ La IA eligió y explicó las tecnologías, pero el alumno tiene que poder defend
 
 **Siguiente paso:** subir esta rama y hacer el arreglo del selector de mapas.
 
+### Ampliación 6 de la sesión 27 — selector de tamaño de mapa
+
+**Autor:** Aleix.
+**Herramienta:** Claude (Cowork) con subagente, modelo Sonnet 5.5.
+**Qué se pidió:** un selector de tamaño de mapa (rama `game-tamano-mapa`, sesión 27, ampliación 6). El alumno decidió tres tamaños: Pequeño 24×18, Normal 40×30 (el de siempre, por defecto y con el mismo comportamiento) y Grande 60×45; los elige el máster en la sala de espera como ya elige mapa, modo y formato; los gadgets y las monedas se reparten en proporción a las casillas libres.
+**Qué se hizo:**
+- `server/config.js`: nuevo `MAP_SIZES` (columnas, filas, escala de estanques y claro del centro de cada tamaño) y `DEFAULT_MAP_SIZE`. Los gadgets (`GADGETS_PER_TYPE`, `LENS_GADGETS`, `MAGNET_GADGETS`, `ICE_GADGETS`, `SHIELD_GADGETS`, `CLOCK_GADGETS`) pasan a ser «por cada 100 casillas libres», y `COINS_ON_MAP` se sustituye por `COINS_PER_100_FREE`. Nuevo `THEME_DENSITY`.
+- `server/game.js`: `COLS` y `ROWS` desaparecen como constantes. `generateMap` y `createGame` reciben el tamaño y el mapa lleva sus `cols` y `rows`; los muros, la posición de los estanques y el claro del centro se escalan; los bots (búsqueda en anchura) usan las medidas de su partida. La cantidad de gadgets y monedas se calcula con las casillas libres reales del mapa generado (`itemCount`).
+- `server/index.js`: evento `set_map_size` (solo máster, solo en la sala de espera, valor validado: `invalid_map_size`), `mapSize` en `room_update`, en `game_start` y en `GET /api/games/:id`. El tamaño sobrevive a «volver a la sala».
+- Cliente: selector de tamaño en la sala (tres botones de radio con descripción), etiqueta «Tamaño: …» visible para todos, aviso al lector de pantalla al elegir, textos en `i18n.js`. El minimapa calcula los píxeles por casilla según las columnas para no quedar diminuto en el pequeño ni enorme en el grande.
+- `test/smoke.js`: nueva parte A (generación de cada tamaño y tema: dimensiones, borde, 5 estanques, alcanzabilidad por relleno, 8 jugadores separados, gadgets proporcionales, Normal con las cantidades de siempre, bots sin salirse) y nueva parte E (por red: no-máster rechazado, valores inválidos, no se cambia en partida, `game_start` con 24×18 y 60×45, el tamaño sobrevive al volver a la sala y sale en la API).
+- Documentación: `README.md`, `CLAUDE.md` (sección 5: la norma del mapa 40×30 como constante estructural, `game_start`, evento nuevo y `config.js`) y `TODO.md`.
+**Decisiones y por qué:**
+- El alumno decidió los tres tamaños y que Normal no cambie. La IA propuso (y el alumno puede revisar) cómo escalar: posición de los estanques proporcional a las columnas y filas; radio de los estanques ×0,7 en Pequeño y ×1,25 en Grande; claro del centro de 2, 4 y 5 casillas. Con el radio de estanques de Normal en un mapa de 24×18, solo un 35 % del suelo quedaba utilizable y los 8 jugadores iban justos.
+- Los gadgets están calibrados con la media de casillas libres de los tres temas (unas 660 en Normal). Como el desierto tiene muchas menos casillas libres (unas 550) que el bosque (690) y las ruinas (735), con un solo valor el desierto Normal habría perdido gadgets. La IA añadió `THEME_DENSITY` para que Normal conserve las cantidades de antes en cada tema; el alumno puede quitarlo si prefiere que dependa solo de las casillas libres.
+- Los números siguen en `config.js` salvo la disposición base de los estanques (posiciones de un mapa 40×30 que se escalan), que se queda en `game.js` como ya estaba.
+**Qué falló y cómo se arregló:**
+- En Normal no se pueden dar exactamente 8 gadgets por tipo en todos los mapas: las casillas libres varían (±5 % en bosque y ruinas, ±10 % en desierto) y la cantidad con ellas. Normal da de media 8, 4 y 44, y la prueba comprueba la media, no cada mapa.
+- Primera versión de la prueba de red: colgaba porque `ask(socket, 'evento')` sin datos manda la función de respuesta como si fueran los datos. Se arregló pasando `undefined` explícito.
+- Dos pruebas de la parte A comparaban contra las cantidades fijas de antes; ahora comparan con la fórmula de cada mapa.
+**Pendiente de investigar por el alumno:** cómo funciona el relleno por inundación (flood fill) que garantiza que el mapa no queda partido; por qué la cantidad de objetos se reparte por casillas libres y no por área total; escalar posiciones y radios al cambiar el tamaño de una cuadrícula; validar en el servidor lo que manda el cliente (aquí, el tamaño).
+**Siguiente paso:** jugar con personas reales en Pequeño y Grande y ajustar los valores de `MAP_SIZES` y de los gadgets por cada 100 casillas libres (en el mapa Grande, quizá más estanques; en el Pequeño, quizá menos obstáculos).
+
 ---
 
 ## Sesión 28 — 2026-11-30 — Interfaz transparente, minimapa oculto al portador, lupa e imán
