@@ -1339,6 +1339,16 @@ La IA eligió y explicó las tecnologías, pero el alumno tiene que poder defend
 **Pendiente de investigar por el alumno:** cómo se mira el historial de un archivo con `git log -S` y `git show <commit>:<archivo>` para saber desde cuándo existe algo; y cómo `room_update` (estado de la sala) y `game_over` (resultado) se emiten en orden desde el servidor, de modo que el cliente siempre acaba en la pantalla correcta. Fallos ajenos anotados, sin tocar: (1) `Failed to execute 'arc' … radius is negative` en el canvas durante la partida, probablemente un radio de efecto animado que se vuelve negativo; (2) el servidor no envía `room_update` al empezar la partida, así que `room.status` del cliente sigue en `lobby` durante el juego (hoy no causa daño); (3) `GET /api/lan` ya conocido.
 **Siguiente paso:** si Aleix lo vuelve a ver en la web de Render, apuntar el modo, el formato, quién era máster y si era la primera partida, y mirar la consola del navegador.
 
+### Ampliación 9 de la sesión 27 — radio negativo del anillo de explosión
+
+**Qué se pidió:** nada expreso; lo detectaron los tres subagentes y yo mismo en la prueba de integración del día, y el alumno pidió seguir con las funciones pendientes (el fallo se avisó en la ampliación 4).
+
+**Qué se hizo** (rama `fix-radio-explosion`, desde `main`): en `public/js/game.js`, el anillo de la explosión usaba `(now - b.start) / 600` como progreso. El instante del suceso se mide con `performance.now()` al recibir el mensaje y el primer cuadro dibujado puede traer un `now` ligeramente anterior, así que el progreso salía negativo y `ctx.arc` lanzaba «The radius provided is negative», interrumpiendo ese cuadro (sin `ctx.restore`). Ahora el progreso nunca baja de 0.
+
+**Decisiones y por qué:** arreglo de una línea y sin cambiar el aspecto; no hay prueba automática porque es solo de cliente (la comprobación fue una partida con dos jugadores sin el error en consola).
+
+**Siguiente paso:** integrar con el resto de ramas del día según `FUSION.md`.
+
 ---
 
 ## Sesión 28 — 2026-11-30 — Interfaz transparente, minimapa oculto al portador, lupa e imán
