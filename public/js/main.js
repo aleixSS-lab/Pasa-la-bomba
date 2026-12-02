@@ -127,6 +127,13 @@ function renderLobby() {
     input.checked = input.value === room.theme;
     input.disabled = !isHost();
   });
+  const mapSize = room.mapSize || 'normal';
+  $('lobby-size').textContent = t(`size_name_${mapSize}`);
+  document.querySelectorAll('#lobby-size-picker input').forEach((input) => {
+    input.checked = input.value === mapSize;
+    input.disabled = !isHost();
+  });
+  $('size-note').textContent = t(isHost() ? 'size_note_host' : 'size_note_guest');
   document.querySelectorAll('#lobby-series-picker input').forEach((input) => {
     input.checked = Number(input.value) === (room.series || 1);
     input.disabled = !isHost();
@@ -282,6 +289,16 @@ document.querySelectorAll('#lobby-map-picker input').forEach((input) => {
     if (!input.checked) return;
     socket.emit('set_theme', { theme: input.value }, (res) => {
       showError(res && res.ok ? null : (res && res.error), 'lobby-error');
+    });
+  });
+});
+
+document.querySelectorAll('#lobby-size-picker input').forEach((input) => {
+  input.addEventListener('change', () => {
+    if (!input.checked) return;
+    socket.emit('set_map_size', { size: input.value }, (res) => {
+      showError(res && res.ok ? null : (res && res.error), 'lobby-error');
+      if (res && res.ok) announce(t('announce_map_size', { name: t(`size_name_${input.value}`) }));
     });
   });
 });

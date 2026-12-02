@@ -2,13 +2,24 @@
 // Valores del juego. Cambia aquí los números para ajustar la partida y vuelve a arrancar el servidor.
 
 module.exports = {
+  // Tamaños de mapa que el máster puede elegir en la sala de espera (el de siempre es `normal`).
+  //   cols, rows: casillas de ancho y de alto.
+  //   pondScale: tamaño de los estanques respecto al mapa Normal (en el Pequeño son algo menores; en el Grande, algo mayores).
+  //   landmarkClearance: casillas libres de muros alrededor del estanque central.
+  MAP_SIZES: {
+    small: { cols: 24, rows: 18, pondScale: 0.7, landmarkClearance: 2 },
+    normal: { cols: 40, rows: 30, pondScale: 1, landmarkClearance: 4 },
+    large: { cols: 60, rows: 45, pondScale: 1.25, landmarkClearance: 5 },
+  },
+  DEFAULT_MAP_SIZE: 'normal',
+
   BOMB_SECONDS: 30,       // segundos que tarda la bomba en explotar
   BOMB_TYPES: ['standard', 'frozen', 'explosive', 'mystery'],
   FROZEN_RADIUS: 210,     // radio de jugadores ralentizados por la bomba congelada
   FROZEN_SECONDS: 3,      // duración de la ralentización de la bomba congelada
   EXPLOSIVE_RADIUS: 150,  // radio de eliminación de la bomba explosiva
   COIN_RUSH_SECONDS: 90,  // duración del modo Coin Rush
-  COINS_ON_MAP: 44,       // monedas visibles al mismo tiempo
+  COINS_PER_100_FREE: 6.68, // monedas visibles al mismo tiempo, por cada 100 casillas libres del mapa (en Normal, unas 44)
   COIN_RESPAWN_SECONDS: 2.5, // segundos para que reaparezca una moneda recogida
   START_COUNTDOWN: 3,     // segundos de espera al empezar, antes de repartir la primera bomba
   EXPLOSION_PAUSE: 3,     // segundos entre una explosión y la bomba siguiente
@@ -21,20 +32,25 @@ module.exports = {
   GUM_SECONDS: 3,         // chicle: duración
   BOOST_FACTOR: 1.5,      // acelerador: velocidad multiplicada por este valor
   BOOST_SECONDS: 3,       // acelerador: duración
-  GADGETS_PER_TYPE: 8,    // cuántos gadgets de cada tipo hay en el mapa
-  LENS_GADGETS: 4,        // lupas en el mapa (solo en Pasa la bomba)
-  MAGNET_GADGETS: 4,      // imanes en el mapa (solo en Coin Rush)
-  ICE_GADGETS: 8,         // hielos en el mapa (en los dos modos)
+  // Cantidad de gadgets: siempre por cada 100 casillas libres del mapa generado, así que crecen y bajan con su tamaño.
+  // Calibrados para que el mapa Normal (40×30) tenga lo de siempre: 8 de cada tipo básico y 4 de cada objeto propio de un modo.
+  GADGETS_PER_TYPE: 1.21, // gadgets de cada tipo (trampa, chicle y acelerador), por cada 100 casillas libres
+  LENS_GADGETS: 0.61,     // lupas (solo en Pasa la bomba), por cada 100 casillas libres
+  MAGNET_GADGETS: 0.61,   // imanes (solo en Coin Rush), por cada 100 casillas libres
+  ICE_GADGETS: 1.21,      // hielos (en los dos modos), por cada 100 casillas libres
   ICE_SECONDS: 3,         // hielo: segundos patinando
   ICE_GRIP: 1.5,          // hielo: lo rápido que obedece el jugador a las teclas (por segundo); más bajo = patina más
-  SHIELD_GADGETS: 4,      // escudos en el mapa (solo en Pasa la bomba)
+  SHIELD_GADGETS: 0.61,   // escudos (solo en Pasa la bomba), por cada 100 casillas libres
   SHIELD_SECONDS: 3,      // escudo: segundos en los que nadie te puede pasar la bomba
-  CLOCK_GADGETS: 4,       // relojes en el mapa (solo en Pasa la bomba)
+  CLOCK_GADGETS: 0.61,    // relojes (solo en Pasa la bomba), por cada 100 casillas libres
   CLOCK_BONUS: 2.5,       // reloj: segundos que suma a la bomba si lo pisa quien la lleva
   CLOCK_PENALTY: 0.5,     // reloj: segundos que resta a la bomba si lo pisa otro jugador
   MAGNET_SECONDS: 5,      // imán: segundos recogiendo solas las monedas cercanas
   MAGNET_RADIUS: 1.75,    // imán: distancia, en casillas, a la que recoge las monedas
   LENS_SECONDS: 3,        // lupa: segundos viendo a todos en el minimapa (aunque lleves la bomba) y con flechas hacia ellos
+  // Corrector de la densidad según el tema: el desierto tiene muros más grandes y menos casillas libres que el bosque o las ruinas.
+  // Con él, el mapa Normal de cada tema conserva la misma cantidad de gadgets y monedas que antes de existir los tamaños.
+  THEME_DENSITY: { forest: 0.96, desert: 1.19, ruins: 0.9 },
   POND_TELEPORT_COOLDOWN: 1.5, // estanques: pausa antes de poder teletransportarse otra vez
 
   SPRINT_FACTOR: 1.6,     // esprint (tecla Espacio): velocidad multiplicada por este valor

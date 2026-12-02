@@ -78,6 +78,7 @@
       <h1 id="lobby-title" tabindex="-1" data-i18n="lobby_title"></h1>
       <p class="code-line"><span data-i18n="room_code"></span> <strong id="lobby-code"></strong></p>
       <p class="room-theme"><span data-i18n="room_map"></span> <strong id="lobby-theme"></strong></p>
+      <p class="room-theme"><span data-i18n="room_size"></span> <strong id="lobby-size"></strong></p>
 
       <fieldset id="lobby-map-picker" class="map-picker lobby-map-picker">
         <legend data-i18n="map_lobby_title"></legend>
@@ -85,6 +86,14 @@
         <label class="map-option desert-option"><input type="radio" name="lobby-theme" value="desert"><span data-i18n="map_desert"></span></label>
         <label class="map-option ruins-option"><input type="radio" name="lobby-theme" value="ruins"><span data-i18n="map_ruins"></span></label>
       </fieldset>
+
+      <fieldset id="lobby-size-picker" class="mode-picker series-picker" aria-describedby="size-note">
+        <legend data-i18n="size_title"></legend>
+        <label class="mode-option"><input type="radio" name="lobby-size" value="small"><span class="mode-copy"><strong data-i18n="size_small"></strong><small data-i18n="size_small_desc"></small></span></label>
+        <label class="mode-option"><input type="radio" name="lobby-size" value="normal"><span class="mode-copy"><strong data-i18n="size_normal"></strong><small data-i18n="size_normal_desc"></small></span></label>
+        <label class="mode-option"><input type="radio" name="lobby-size" value="large"><span class="mode-copy"><strong data-i18n="size_large"></strong><small data-i18n="size_large_desc"></small></span></label>
+      </fieldset>
+      <p id="size-note" class="note"></p>
 
       <fieldset id="lobby-mode-picker" class="mode-picker">
         <legend data-i18n="mode_lobby_title"></legend>
