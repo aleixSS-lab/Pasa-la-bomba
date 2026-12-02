@@ -111,6 +111,8 @@ GET /api/games/:codigo
 
 `status` puede ser `lobby`, `playing` o `finished`. `winner` y `winners` son de la última ronda; `series` lleva las rondas ganadas por cada jugador (`best` es 1 en una partida única) y, cuando `over` es `true`, quién gana la serie. Si la partida no existe, responde `404` con `{ "error": "game_not_found" }`. El resultado sigue disponible aunque todos salgan de la sala.
 
+Otro endpoint, `GET /api/lan`, devuelve `{ "addresses": ["192.168.1.20"], "port": 3000 }`: las direcciones del portátil en la red local (sin adaptadores virtuales), que usa el enlace de invitación cuando el máster entra por `localhost`.
+
 La partida en tiempo real va por **WebSockets** (Socket.IO). Los eventos están descritos en [`CLAUDE.md`](CLAUDE.md#5-arquitectura).
 
 ## Cómo está hecho

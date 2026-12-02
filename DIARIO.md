@@ -1260,6 +1260,23 @@ La IA eligió y explicó las tecnologías, pero el alumno tiene que poder defend
 
 **Siguiente paso:** fusionar `fix-integracion-dia` según `FUSION.md`, comprobar Render y avisar a Adriana de que haga `git pull`.
 
+
+### Ampliación 5 de la sesión 27 — funciones pendientes de `TODO.md`
+
+**Qué se pidió:** «Vamos a seguir con las funciones pendientes». Entre las opciones de `TODO.md`, Aleix eligió «arreglar los 2 fallos» (`GET /api/lan` y el selector de mapas al volver a la sala). Más tarde pidió hacer también el selector de mapas y más funciones nuevas con subagentes, respetando todas las normas.
+
+**Arreglo 1 — `GET /api/lan`** (rama `fix-api-lan`, desde `main`):
+
+- Había quedado sin guardar en la sesión 3 y se descubrió en la 5; el cliente lo pedía y recibía un 404.
+- `server/index.js`: nueva función `lanAddresses()` que descarta adaptadores virtuales (VirtualBox, WSL, Hyper-V, VMware, Docker…) y direcciones `169.254.*` y `192.168.56.*`, ordena las de red real primero, y el endpoint `GET /api/lan` devuelve `{ addresses, port }`. Al arrancar, el servidor usa la misma lista y avisa de que el cortafuegos de Windows puede bloquear a otros PC.
+- `npm test` comprueba el endpoint. `README.md`, `CLAUDE.md` y `TODO.md` actualizados.
+
+**Decisiones y por qué:** el filtro es por nombre de adaptador y por direcciones sin red, porque en Windows el primer resultado de `networkInterfaces()` suele ser el adaptador de VirtualBox y el enlace de invitación quedaba mal.
+
+**Qué falló y cómo se arregló:** al crear la rama, el árbol de trabajo mostraba cambios de la rama anterior en `DIARIO.md` y `TODO.md`; se restauraron desde `HEAD` antes de editar.
+
+**Siguiente paso:** subir esta rama y hacer el arreglo del selector de mapas.
+
 ---
 
 ## Sesión 28 — 2026-11-30 — Interfaz transparente, minimapa oculto al portador, lupa e imán

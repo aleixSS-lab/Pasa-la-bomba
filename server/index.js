@@ -34,6 +34,30 @@ app.get('/api/games/:id', (req, res) => {
   res.json(data);
 });
 
+// Direcciones del portátil en la red local, para que el máster pueda invitar por IP en el plan B.
+// Se descartan los adaptadores virtuales (VirtualBox, WSL, Hyper-V, VMware, Docker...) y las
+// direcciones sin red (169.254.x.x); las de una red real van primero (192.168.x.x, 10.x, 172.16-31.x).
+const VIRTUAL_ADAPTER = /virtual|vbox|vmware|vmnet|vethernet|hyper-v|wsl|docker|loopback|bluetooth|tailscale|zerotier|npcap|tap-/i;
+
+function lanAddresses() {
+  const found = [];
+  for (const [name, list] of Object.entries(os.networkInterfaces())) {
+    if (VIRTUAL_ADAPTER.test(name)) continue;
+    for (const net of list || []) {
+      if (net.family !== 'IPv4' || net.internal) continue;
+      if (net.address.startsWith('169.254.') || net.address.startsWith('192.168.56.')) continue;
+      found.push(net.address);
+    }
+  }
+  const rank = (a) => (a.startsWith('192.168.') ? 0 : a.startsWith('10.') ? 1 : /^172\.(1[6-9]|2\d|3[01])\./.test(a) ? 2 : 3);
+  return found.sort((a, b) => rank(a) - rank(b));
+}
+
+// Direcciones para invitar a otros jugadores desde este portátil (lo usa el enlace de invitación del cliente).
+app.get('/api/lan', (req, res) => {
+  res.json({ addresses: lanAddresses(), port: Number(PORT) });
+});
+
 // ---------- Utilidades de sala ----------
 
 function newCode() {
@@ -464,11 +488,9 @@ if (require.main === module) {
   start().then(() => {
     console.log(`\nPasa la bomba en marcha:`);
     console.log(`  En este portátil:  http://localhost:${PORT}`);
-    for (const list of Object.values(os.networkInterfaces())) {
-      for (const net of list) {
-        if (net.family === 'IPv4' && !net.internal) console.log(`  En la red local:   http://${net.address}:${PORT}`);
-      }
-    }
+    for (const address of lanAddresses()) console.log(`  En la red local:   http://${address}:${PORT}`);
+    console.log('\nSi otro PC no puede entrar por esa dirección, el cortafuegos de Windows está bloqueando Node.js:');
+    console.log('permítelo para redes privadas (Windows lo pregunta la primera vez) o usa start.bat (túnel) o la web de Render.');
     console.log('\nPulsa Ctrl+C para parar el servidor.\n');
   });
 }
