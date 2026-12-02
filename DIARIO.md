@@ -8,7 +8,7 @@ Registro de cómo se ha construido el juego con agentes de IA. Tiene dos partes:
 
 # Resumen para la presentación
 
-*Última actualización: sesión 36, 30-11-2026.*
+*Última actualización: sesión 37, 02-12-2026.*
 
 ## Estado actual
 
@@ -68,6 +68,7 @@ Registro de cómo se ha construido el juego con agentes de IA. Tiene dos partes:
 | 34 | 30-11 | Fondo de bosque pixelado en todos los mapas | El mismo paisaje y césped de bosque queda en los tres mapas; se conservan sus obstáculos temáticos |
 | 35 | 30-11 | Volver a figuras geométricas y colores | Ocho figuras y selector de color restaurados para cada jugador |
 | 36 | 30-11 | Lista de pendientes `TODO.md` | Recoge lo pendiente de las sesiones 4, 5, 12, 14 y 28 y el ajuste nuevo de la descripción por modo; los agentes la marcan al terminar |
+| 37 | 02-12 | `AGENTS.md` ordenado | Reescrito por fases de trabajo; quitadas una contradicción sobre quién fusiona y dos repeticiones; añadido cómo evitar números de sesión repetidos |
 
 ## 1. Herramientas de IA
 
@@ -1609,3 +1610,33 @@ La IA eligió y explicó las tecnologías, pero el alumno tiene que poder defend
 
 **Siguiente paso:** seguir apuntando ajustes en esta conversación; Adriana empieza por la descripción según el modo.
 
+---
+
+## Sesión 37 — 2026-12-02 — `AGENTS.md` ordenado por fases de trabajo
+
+**Autor:** Aleix.
+**Herramienta:** Claude en la aplicación de escritorio, modelo `claude-opus-5-5`. Misma conversación que las sesiones 5, 9, 13 y 30.
+
+**Qué se pidió:** «Mejora el AGENT.md» (es `AGENTS.md`, el archivo que lee el Codex de Adriana).
+
+**Qué se hizo:**
+
+- **`AGENTS.md` reescrito en seis apartados, en el orden del trabajo:** con quién trabajas (y la tabla de tareas ligeras y pesadas para Adriana), reglas que no cambian, antes de empezar, al terminar cada tarea, fusionar en `main`, y comandos y atajos.
+- Antes era una lista de 17 puntos sin orden. Se han corregido tres cosas:
+  - **Contradicción:** un punto decía que «lo fusiona el otro coautor» y otro, como `FUSION.md`, que basta el «sí» de quien está con el agente. Se deja lo de `FUSION.md` (sesión 11).
+  - **Repeticiones:** «una rama por cada cosa» y «una rama por petición» decían lo mismo, igual que «actualiza la documentación» y «entrada en el diario». Ahora cada norma aparece una vez.
+  - **Faltaba:** las reglas básicas de código (textos en `i18n.js`, números en `config.js`, servidor autoritativo, accesibilidad) y cómo evitar números de sesión repetidos en el diario.
+- **Norma nueva, sacada de la sesión 30:** antes de escribir en el diario, comprobar que el número de sesión que da `npm run agente -- diario` no lo usa ya una rama sin fusionar. Las sesiones 26 a 29 de Adriana chocaron con las de `main` por eso.
+- La tabla de comandos y la de prefijos de rama están dentro, para que Codex no tenga que buscarlas en `CLAUDE.md`.
+- Se comprobó que todas las referencias existen: las órdenes de `scripts/agente.js` y las secciones de `CLAUDE.md` y `FUSION.md`.
+
+**Decisiones y por qué:**
+
+- **`AGENTS.md` sigue siendo un resumen y `CLAUDE.md` manda** (decisión de la IA): si no cuadran, el agente avisa. Así no hay dos documentos de normas que se contradigan.
+- La rama `docs-agents-md` sale de `main` sin cambiar de rama en el portátil, porque otra conversación estaba usando la carpeta (`fix-integracion-funciones`).
+
+**Qué falló y cómo se arregló:** nada en esta tarea. El número 37 se eligió después de comprobar que ninguna rama pendiente lo usa (`docs-todo-tamano-mapa` y `fix-integracion-funciones` llegan a la 36); si `fix-integracion-funciones` añade una sesión 37 antes de fusionarse, chocará con esta.
+
+**Pendiente de investigar por el alumno:** por qué Codex lee `AGENTS.md` y Claude lee `CLAUDE.md`, y cómo se evita que dos archivos de normas se contradigan.
+
+**Siguiente paso:** subir `docs-agents-md` y fusionarla en `main`; avisar a Adriana de que haga `git pull` para que su Codex lea la versión nueva.
