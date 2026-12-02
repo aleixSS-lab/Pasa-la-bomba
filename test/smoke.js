@@ -561,6 +561,17 @@ async function testNetwork() {
   while (room.status !== 'lobby') room = await once(luis, 'room_update');
   ok('el máster devuelve a todos a la sala de espera');
 
+  // La sala de espera necesita estos datos para mostrar los selectores de mapa, modo y formato
+  // (sesión 27): el estado vuelve a «lobby», con el mismo máster, y el máster puede cambiar el mapa.
+  assert.strictEqual(room.hostId, ana.id);
+  assert.strictEqual(room.theme, 'desert');
+  assert.ok(game.GAME_MODES.includes(room.mode) && room.series === 1);
+  const themeAfter = Promise.all([once(ana, 'room_update'), once(luis, 'room_update')]);
+  assert.ok((await ask(ana, 'set_theme', { theme: 'forest' })).ok);
+  assert.ok((await themeAfter).every((r) => r.status === 'lobby' && r.theme === 'forest'));
+  assert.strictEqual((await ask(luis, 'set_theme', { theme: 'ruins' })).error, 'not_host');
+  ok('al volver a la sala, el máster conserva el control del mapa, el modo y el formato');
+
   const afterLeave = once(luis, 'room_update');
   ana.close();
   room = await afterLeave;
