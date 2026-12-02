@@ -64,6 +64,7 @@ Lista de lo que queda por hacer en **Pasa la bomba**. Se amplía desde una conve
 
 ## Hecho (de las listas anteriores)
 
+- [x] Optimización del dibujo: gadgets y monedas recortados y desde imágenes. *(Sesión 27, ampliación 13.)*
 - [x] Selector de tamaño de mapa (pequeño 24×18, normal 40×30 y grande 60×45), con gadgets y monedas en proporción a las casillas libres. *(Sesión 27, ampliación 6.)*
 - [x] Optimización del dibujo: fondo del mapa en caché *(sesión 27, ampliación 12)*.
 - [x] Esprint con tiempo de recarga. *(Sesión 15.)*

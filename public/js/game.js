@@ -35,6 +35,10 @@ const Game = (() => {
   let pulled = [];                  // monedas que el imán está atrayendo (solo animación)
   let overlays = [];                // paneles de la interfaz que flotan sobre el mapa
   const spectator = { x: 0, y: 0 }; // cámara libre cuando estás eliminado
+  const onScreen = [];              // dónde cae cada jugador vivo en la pantalla (se reutiliza en cada cuadro)
+  const view = { tx: 0, ty: 0, dpr: 1 };   // desplazamiento de la cámara y píxeles por unidad del cuadro que se dibuja
+  const gadgetSprites = {};         // imagen precreada de cada tipo de gadget (con su sombra)
+  let coinSprite = null;            // y la de la moneda
   const input = { up: false, down: false, left: false, right: false };
 
   function start(data, id, onInput) {
@@ -53,7 +57,11 @@ const Game = (() => {
     players = new Map(data.players.map((p) => [p.id, { ...p, drawX: p.x, drawY: p.y }]));
     minimapWalls = buildMinimap();
     releaseBackground();   // el mapa es nuevo: la caché del anterior ya no vale
+    resetSprites();
     overlays = [...document.querySelectorAll(OVERLAYS)];
+    overlayFaded.length = 0;
+    for (const el of overlays) el.classList.remove('see-through');
+    watchOverlays();
     Object.keys(input).forEach((k) => { input[k] = false; });
     if (!running) {
       running = true;
@@ -160,6 +168,7 @@ const Game = (() => {
 
   function draw(now) {
     const dpr = window.devicePixelRatio || 1;
+    if (dpr !== view.dpr) { view.dpr = dpr; resetSprites(); }   // las imágenes precreadas están hechas para una densidad
     const w = canvas.clientWidth;
     const h = canvas.clientHeight;
     if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
@@ -182,11 +191,22 @@ const Game = (() => {
     const originY = Math.round(camY);
     drawBackground(originX, originY, w, h, dpr);
     ctx.save();
-    ctx.translate(-originX, -originY);
+    view.tx = -originX;
+    view.ty = -originY;
+    ctx.translate(view.tx, view.ty);
 
-    for (const coin of coins.values()) drawCoin(ctx, coin.x, coin.y, map.tile * 0.22);
+    // Solo se dibujan las monedas y los gadgets que caen dentro de la pantalla (con margen para su sombra y su trazo).
+    const coinR = map.tile * 0.22;
+    const coinM = coinR * 1.25 + 6;
+    if (!coinSprite) coinSprite = makeSprite(coinM, (c, cx, cy) => drawCoin(c, cx, cy, coinR));
+    for (const coin of coins.values()) {
+      if (coin.x + coinM < camX || coin.x - coinM > camX + w || coin.y + coinM < camY || coin.y - coinM > camY + h) continue;
+      blit(coinSprite, coin.x, coin.y);
+    }
     // Monedas atraídas por un imán: vuelan hacia el jugador y se encogen en un cuarto de segundo.
-    pulled = pulled.filter((c) => now - c.start < 250 && players.has(c.by));
+    let alive = 0;
+    for (const c of pulled) if (now - c.start < 250 && players.has(c.by)) pulled[alive++] = c;
+    pulled.length = alive;
     for (const c of pulled) {
       const k = (now - c.start) / 250;
       const p = players.get(c.by);
@@ -196,12 +216,12 @@ const Game = (() => {
     // Gadgets: cada uno dibujado como lo que es, sobre una sombra para que destaque del suelo.
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
+    const gadgetM = map.gadgetRadius * 2.2;
     for (const g of gadgets.values()) {
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
-      ctx.beginPath();
-      ctx.ellipse(g.x + 2, g.y + 4, map.gadgetRadius * (g.type === 'trap' ? 1.6 : 1.15), map.gadgetRadius * 0.9, 0, 0, Math.PI * 2);
-      ctx.fill();
-      drawIcon(ctx, g.type, g.x, g.y, map.gadgetRadius * (g.type === 'trap' ? 1.3 : 1.2));
+      if (g.x + gadgetM < camX || g.x - gadgetM > camX + w || g.y + gadgetM < camY || g.y - gadgetM > camY + h) continue;
+      const type = g.type;
+      if (!gadgetSprites[type]) gadgetSprites[type] = makeSprite(gadgetM, (c, cx, cy) => paintGadget(c, type, cx, cy));
+      blit(gadgetSprites[type], g.x, g.y);
     }
 
     const fuse = bombFuse(now);
@@ -265,12 +285,18 @@ const Game = (() => {
       // Apodo encima y efectos activos debajo, con el mismo dibujo que el gadget.
       ctx.font = 'bold 14px system-ui, sans-serif';
       label(p.name, p.drawX, p.drawY - map.radius - 14, '#ffffff');
-      const fx = [...p.fx].map((letter) => EFFECTS[letter]).filter(Boolean);
-      fx.forEach((type, i) => drawIcon(ctx, type, p.drawX + (i - (fx.length - 1) / 2) * 20, p.drawY + map.radius + 13, 8));
+      let fxCount = 0;
+      for (let i = 0; i < p.fx.length; i++) if (EFFECTS[p.fx[i]]) fxCount++;
+      for (let i = 0, n = 0; i < p.fx.length; i++) {
+        const type = EFFECTS[p.fx[i]];
+        if (type) drawIcon(ctx, type, p.drawX + (n++ - (fxCount - 1) / 2) * 20, p.drawY + map.radius + 13, 8);
+      }
     }
 
     // Explosiones: un anillo que crece durante medio segundo.
-    blasts = blasts.filter((b) => now - b.start < 600);
+    let live = 0;
+    for (const b of blasts) if (now - b.start < 600) blasts[live++] = b;
+    blasts.length = live;
     for (const b of blasts) {
       const progress = Math.max(0, (now - b.start) / 600);   // nunca negativo: el primer cuadro puede traer un «now» anterior al del evento
       ctx.strokeStyle = b.effectType === 'frozen' ? '#64e7ff' : (b.effectType === 'explosive' ? '#ff713c' : '#ffd43b');
@@ -285,8 +311,15 @@ const Game = (() => {
     drawHolderArrow(w, h, camX, camY, fuse);
 
     // Dónde cae cada jugador vivo en la pantalla, para aclarar los paneles que lo tapan.
-    const onScreen = [...players.values()].filter((p) => p.alive)
-      .map((p) => ({ x: p.drawX - camX, y: p.drawY - camY }));
+    let count = 0;
+    for (const p of players.values()) {
+      if (!p.alive) continue;
+      const point = onScreen[count] || (onScreen[count] = { x: 0, y: 0 });
+      point.x = p.drawX - camX;
+      point.y = p.drawY - camY;
+      count++;
+    }
+    onScreen.length = count;
     drawMinimap(w, h, onScreen);
     fadeOverlays(onScreen);
   }
@@ -300,22 +333,111 @@ const Game = (() => {
   // ¿Algún jugador toca el rectángulo (en coordenadas del canvas)? El margen cubre el apodo y los efectos.
   function playerUnder(points, left, top, right, bottom) {
     const m = map.radius + 18;
-    return points.some((pt) => pt.x + m > left && pt.x - m < right && pt.y + m > top && pt.y - m < bottom);
+    for (const pt of points) {
+      if (pt.x + m > left && pt.x - m < right && pt.y + m > top && pt.y - m < bottom) return true;
+    }
+    return false;
+  }
+
+  // Los rectángulos de los paneles (en coordenadas del canvas) solo se miden cuando pueden haber cambiado:
+  // al cambiar el tamaño de la ventana, el del canvas o el de un panel (texto nuevo, marcador, panel que se muestra
+  // o se oculta; un ResizeObserver lo avisa) y al empezar la partida. Medirlos en cada cuadro obligaba al
+  // navegador a recalcular la maquetación seis veces por cuadro.
+  const overlayRects = [];     // { left, top, right, bottom } de cada panel visible, en el mismo orden que `overlays`
+  const overlayShown = [];     // si cada panel estaba visible cuando se midió
+  const overlayFaded = [];     // si cada panel lleva ahora la clase see-through (así solo se toca el DOM cuando cambia)
+  let overlaysStale = true;
+  let overlayObserver = null;
+
+  const staleOverlays = () => { overlaysStale = true; };
+  window.addEventListener('resize', staleOverlays);
+
+  function watchOverlays() {
+    overlaysStale = true;
+    if (typeof ResizeObserver !== 'function') return;   // sin él, se mide en cada cuadro (como antes)
+    if (!overlayObserver) overlayObserver = new ResizeObserver(staleOverlays);
+    overlayObserver.disconnect();
+    overlayObserver.observe(canvas);
+    for (const el of overlays) overlayObserver.observe(el);
+  }
+
+  function measureOverlays() {
+    const base = canvas.getBoundingClientRect();
+    for (let i = 0; i < overlays.length; i++) {
+      const el = overlays[i];
+      overlayShown[i] = !el.hidden;
+      const rect = overlayRects[i] || (overlayRects[i] = { left: 0, top: 0, right: 0, bottom: 0 });
+      if (el.hidden) continue;
+      const r = el.getBoundingClientRect();
+      rect.left = r.left - base.left;
+      rect.top = r.top - base.top;
+      rect.right = r.right - base.left;
+      rect.bottom = r.bottom - base.top;
+    }
+    overlaysStale = typeof ResizeObserver !== 'function';
   }
 
   function fadeOverlays(points) {
-    const base = canvas.getBoundingClientRect();
-    for (const el of overlays) {
-      if (el.hidden) { el.classList.remove('see-through'); continue; }
-      const r = el.getBoundingClientRect();
-      el.classList.toggle('see-through',
-        playerUnder(points, r.left - base.left, r.top - base.top, r.right - base.left, r.bottom - base.top));
+    for (let i = 0; i < overlays.length; i++) {
+      if (overlays[i].hidden !== !overlayShown[i]) overlaysStale = true;   // un panel se ha mostrado o se ha ocultado
+    }
+    if (overlaysStale) measureOverlays();
+    for (let i = 0; i < overlays.length; i++) {
+      const el = overlays[i];
+      const r = overlayRects[i];
+      const faded = !el.hidden && playerUnder(points, r.left, r.top, r.right, r.bottom);
+      if (faded !== Boolean(overlayFaded[i])) {
+        overlayFaded[i] = faded;
+        el.classList.toggle('see-through', faded);
+      }
     }
   }
 
   function noise(x, y, salt = 0) {
     const n = Math.sin(x * 127.1 + y * 311.7 + salt * 74.7) * 43758.5453;
     return n - Math.floor(n);
+  }
+
+  // ---------- Imágenes precreadas ----------
+  // Los gadgets y las monedas no cambian de aspecto mientras dure la partida, así que se dibujan una sola vez en
+  // un canvas pequeño, a la resolución real de la pantalla (devicePixelRatio), y cada cuadro solo se copian.
+  // Se rehacen al empezar una partida y si cambia la densidad de píxeles (otra pantalla o zoom del navegador).
+
+  function resetSprites() {
+    for (const type of Object.keys(gadgetSprites)) delete gadgetSprites[type];
+    coinSprite = null;
+  }
+
+  // Crea la imagen de un dibujo centrado y de radio máximo `half` (en unidades del mapa).
+  // El centro cae justo en un píxel entero para que al copiarla no se emborrone.
+  function makeSprite(half, paint) {
+    const dpr = view.dpr;
+    const hd = Math.ceil(half * dpr);
+    const off = document.createElement('canvas');
+    off.width = hd * 2;
+    off.height = hd * 2;
+    const c = off.getContext('2d');
+    c.scale(dpr, dpr);
+    c.lineCap = 'round';   // el contexto principal ya lo tiene así al dibujar los gadgets (lo deja drawFloor): se conserva el aspecto de la franja del escudo
+    paint(c, hd / dpr, hd / dpr);
+    return { canvas: off, hd, size: (hd * 2) / dpr };
+  }
+
+  // Copia la imagen con su centro en (x, y) del mapa, ajustado al píxel de pantalla más cercano (nítida con cualquier dpr).
+  function blit(sprite, x, y) {
+    const dx = Math.round((x + view.tx) * view.dpr) - sprite.hd;
+    const dy = Math.round((y + view.ty) * view.dpr) - sprite.hd;
+    ctx.drawImage(sprite.canvas, dx / view.dpr - view.tx, dy / view.dpr - view.ty, sprite.size, sprite.size);
+  }
+
+  // Un gadget del suelo: sombra para que destaque y su icono.
+  function paintGadget(c, type, x, y) {
+    const trap = type === 'trap';
+    c.fillStyle = 'rgba(0, 0, 0, 0.35)';
+    c.beginPath();
+    c.ellipse(x + 2, y + 4, map.gadgetRadius * (trap ? 1.6 : 1.15), map.gadgetRadius * 0.9, 0, 0, Math.PI * 2);
+    c.fill();
+    drawIcon(c, type, x, y, map.gadgetRadius * (trap ? 1.3 : 1.2));
   }
 
   function drawCoin(c, x, y, r) {
@@ -687,12 +809,19 @@ const Game = (() => {
     c.arc(x, y, r, 0, Math.PI * 2);
   }
 
+  // Listas fijas de los iconos: se crean una vez aquí en vez de en cada llamada (cada cuadro).
+  const SIDES = [-1, 1];
+  const TRAP_JAWS = [[Math.PI + 0.45, Math.PI * 2 - 0.45], [0.45, Math.PI - 0.45]];   // arco de cada mandíbula
+  const GUM_BLOBS = [[-0.3, 0.15, 0.55], [0.28, 0.25, 0.5], [0, -0.15, 0.58], [-0.05, 0.42, 0.42]];
+  const BOOST_BOLT = [[0.18, -1], [-0.55, 0.12], [-0.05, 0.12], [-0.2, 1], [0.55, -0.16], [0.05, -0.16]];
+  const ICE_TURNS = [-0.7, 0.7];
+
   // Trampa de oso abierta vista desde arriba: dos mandíbulas con dientes, placa en el centro
   // y los muelles a los lados, que es lo que la distingue a simple vista.
   function drawTrap(c, x, y, s) {
     c.lineJoin = 'round';
     c.lineCap = 'round';
-    for (const side of [-1, 1]) {                 // muelles en zigzag
+    for (const side of SIDES) {                   // muelles en zigzag
       c.beginPath();
       for (let i = 0; i <= 6; i++) {
         const px = x + side * (s * 0.62 + i * s * 0.1);
@@ -713,7 +842,7 @@ const Game = (() => {
     c.lineWidth = s * 0.08;
     c.stroke();
     // Mandíbulas: arriba y abajo, con un hueco a cada lado donde van los muelles.
-    for (const [a0, a1] of [[Math.PI + 0.45, Math.PI * 2 - 0.45], [0.45, Math.PI - 0.45]]) {
+    for (const [a0, a1] of TRAP_JAWS) {
       c.beginPath();
       c.arc(x, y, s * 0.62, a0, a1);
       c.strokeStyle = DARK;
@@ -739,7 +868,7 @@ const Game = (() => {
         c.stroke();
       }
     }
-    for (const side of [-1, 1]) {                 // bisagras
+    for (const side of SIDES) {                   // bisagras
       circle(c, x + side * s * 0.62, y, s * 0.12);
       c.fillStyle = '#495057';
       c.fill();
@@ -751,11 +880,10 @@ const Game = (() => {
 
   // Chicle masticado: mancha rosa con una pompa.
   function drawGum(c, x, y, s) {
-    const blobs = [[-0.3, 0.15, 0.55], [0.28, 0.25, 0.5], [0, -0.15, 0.58], [-0.05, 0.42, 0.42]];
     c.fillStyle = '#a61e4d';                      // contorno: los mismos círculos un poco más grandes
-    for (const [dx, dy, r] of blobs) { circle(c, x + dx * s, y + dy * s, r * s + s * 0.12); c.fill(); }
+    for (const [dx, dy, r] of GUM_BLOBS) { circle(c, x + dx * s, y + dy * s, r * s + s * 0.12); c.fill(); }
     c.fillStyle = '#f783ac';
-    for (const [dx, dy, r] of blobs) { circle(c, x + dx * s, y + dy * s, r * s); c.fill(); }
+    for (const [dx, dy, r] of GUM_BLOBS) { circle(c, x + dx * s, y + dy * s, r * s); c.fill(); }
     c.fillStyle = 'rgba(255, 255, 255, 0.55)';    // brillo
     c.beginPath();
     c.ellipse(x - s * 0.2, y - s * 0.32, s * 0.22, s * 0.12, -0.5, 0, Math.PI * 2);
@@ -781,9 +909,8 @@ const Game = (() => {
     c.lineWidth = s * 0.1;
     c.stroke();
     const k = s * 0.72;
-    const bolt = [[0.18, -1], [-0.55, 0.12], [-0.05, 0.12], [-0.2, 1], [0.55, -0.16], [0.05, -0.16]];
     c.beginPath();
-    bolt.forEach(([px, py], i) => c[i ? 'lineTo' : 'moveTo'](x + px * k, y + py * k));
+    BOOST_BOLT.forEach(([px, py], i) => c[i ? 'lineTo' : 'moveTo'](x + px * k, y + py * k));
     c.closePath();
     c.fillStyle = '#ffd43b';
     c.fill();
@@ -842,10 +969,10 @@ const Game = (() => {
       c.moveTo(x - dx, y - dy);
       c.lineTo(x + dx, y + dy);
       c.stroke();
-      for (const sign of [-1, 1]) {               // puntas en V al final de cada eje
+      for (const sign of SIDES) {                 // puntas en V al final de cada eje
         const ex = x + sign * dx;
         const ey = y + sign * dy;
-        for (const turn of [-0.7, 0.7]) {
+        for (const turn of ICE_TURNS) {
           c.beginPath();
           c.moveTo(ex, ey);
           c.lineTo(ex - sign * Math.cos(a + turn) * s * 0.22, ey - sign * Math.sin(a + turn) * s * 0.22);
@@ -939,7 +1066,7 @@ const Game = (() => {
     c.lineWidth = s * 0.4;
     c.stroke();
     c.strokeStyle = '#dee2e6';                    // puntas plateadas
-    for (const side of [-1, 1]) {
+    for (const side of SIDES) {
       c.beginPath();
       c.moveTo(x + side * r, top);
       c.lineTo(x + side * r, top + s * 0.3);
