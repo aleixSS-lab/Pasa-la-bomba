@@ -24,6 +24,14 @@ module.exports = {
   GADGETS_PER_TYPE: 8,    // cuántos gadgets de cada tipo hay en el mapa
   LENS_GADGETS: 4,        // lupas en el mapa (solo en Pasa la bomba)
   MAGNET_GADGETS: 4,      // imanes en el mapa (solo en Coin Rush)
+  ICE_GADGETS: 8,         // hielos en el mapa (en los dos modos)
+  ICE_SECONDS: 3,         // hielo: segundos patinando
+  ICE_GRIP: 1.5,          // hielo: lo rápido que obedece el jugador a las teclas (por segundo); más bajo = patina más
+  SHIELD_GADGETS: 4,      // escudos en el mapa (solo en Pasa la bomba)
+  SHIELD_SECONDS: 3,      // escudo: segundos en los que nadie te puede pasar la bomba
+  CLOCK_GADGETS: 4,       // relojes en el mapa (solo en Pasa la bomba)
+  CLOCK_BONUS: 2.5,       // reloj: segundos que suma a la bomba si lo pisa quien la lleva
+  CLOCK_PENALTY: 0.5,     // reloj: segundos que resta a la bomba si lo pisa otro jugador
   MAGNET_SECONDS: 5,      // imán: segundos recogiendo solas las monedas cercanas
   MAGNET_RADIUS: 1.75,    // imán: distancia, en casillas, a la que recoge las monedas
   LENS_SECONDS: 3,        // lupa: segundos viendo a todos en el minimapa (aunque lleves la bomba) y con flechas hacia ellos

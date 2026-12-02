@@ -95,6 +95,72 @@ function testRules() {
   assert.ok(!game.effectsOf(g, seer).includes('l'), 'la lupa se acaba a los LENS_SECONDS');
   ok(`lupa: solo en Pasa la bomba, ${CONFIG.LENS_GADGETS} en el mapa y ${CONFIG.LENS_SECONDS} s de efecto`);
 
+  // Hielo: en los dos modos; patinas (sigues deslizándote al soltar las teclas) durante ICE_SECONDS y luego vuelves a frenar al instante.
+  for (const mode of ['bomb', 'coinRush']) assert.strictEqual(types(mode).filter((x) => x === 'ice').length, CONFIG.ICE_GADGETS);
+  g = arena(['A', 'B']);
+  const skater = g.players.get('A');
+  g.gadgets.set(999, { id: 999, type: 'ice', x: skater.x, y: skater.y });
+  assert.ok(run(g, 0.05).events.some((e) => e.type === 'gadget' && e.kind === 'ice' && e.added.type === 'ice'));
+  g.gadgets.clear();
+  assert.ok(game.effectsOf(g, skater).includes('i'), 'con el hielo recién cogido, efecto «i»');
+  skater.input.right = true;
+  run(g, 0.5);
+  assert.ok(skater.x - 100 < game.SPEED * 0.5 * 0.9, 'en el hielo se arranca más despacio que sin él');
+  skater.input.right = false;
+  const releasedAt = skater.x;
+  run(g, 0.5);
+  assert.ok(skater.x > releasedAt + 15, 'al soltar las teclas en el hielo se sigue deslizando');
+  run(g, CONFIG.ICE_SECONDS);
+  assert.ok(!game.effectsOf(g, skater).includes('i'), 'el hielo se acaba a los ICE_SECONDS');
+  const stoppedAt = skater.x;
+  run(g, 0.5);
+  near(skater.x, stoppedAt, 0.01, 'sin hielo y sin teclas el jugador no se mueve');
+  ok(`hielo: en los dos modos, ${CONFIG.ICE_GADGETS} en el mapa, ${CONFIG.ICE_SECONDS} s patinando con inercia`);
+
+  // Escudo: solo en Pasa la bomba; durante SHIELD_SECONDS nadie le puede pasar la bomba a quien lo lleva (él sí puede pasarla).
+  assert.strictEqual(types('bomb').filter((x) => x === 'shield').length, CONFIG.SHIELD_GADGETS);
+  assert.strictEqual(types('coinRush').filter((x) => x === 'shield').length, 0);
+  g = arena(['A', 'B', 'C']);
+  Object.assign(g.players.get('A'), { x: 600, y: 600 });
+  Object.assign(g.players.get('B'), { x: 625.5, y: 600 });  // casi pegado: toca al portador (< 26) pero queda fuera del alcance del escudo del portador (>= 25)
+  g.bomb = { holderId: 'A', left: 99, pause: 0, type: 'standard' };
+  g.gadgets.set(999, { id: 999, type: 'shield', x: 625.5, y: 600 });
+  assert.ok(run(g, 0.05).events.some((e) => e.type === 'gadget' && e.kind === 'shield' && e.added.type === 'shield'));
+  g.gadgets.clear();
+  assert.ok(game.effectsOf(g, g.players.get('B')).includes('h'), 'con el escudo recién cogido, efecto «h»');
+  assert.ok(!run(g, CONFIG.SHIELD_SECONDS - 0.3).events.some((e) => e.type === 'pass'), 'con escudo no se puede recibir la bomba');
+  assert.strictEqual(g.bomb.holderId, 'A');
+  assert.ok(run(g, 0.5).events.some((e) => e.type === 'pass' && e.to === 'B'), 'al acabarse el escudo se puede recibir la bomba');
+  assert.ok(!game.effectsOf(g, g.players.get('B')).includes('h'), 'el escudo se acaba a los SHIELD_SECONDS');
+  g = arena(['A', 'B', 'C']);
+  Object.assign(g.players.get('A'), { x: 600, y: 600 });
+  Object.assign(g.players.get('B'), { x: 625.5, y: 600 });  // casi pegado: toca al portador (< 26) pero queda fuera del alcance del escudo del portador (>= 25)
+  g.bomb = { holderId: 'A', left: 99, pause: 0, type: 'standard' };
+  g.gadgets.set(999, { id: 999, type: 'shield', x: 600, y: 600 });
+  assert.ok(run(g, 0.1).events.some((e) => e.type === 'pass' && e.from === 'A'), 'el portador con escudo sí puede pasar la bomba');
+  ok(`escudo: solo en Pasa la bomba, ${CONFIG.SHIELD_GADGETS} en el mapa, ${CONFIG.SHIELD_SECONDS} s sin poder recibir la bomba`);
+
+  // Reloj: solo en Pasa la bomba; +CLOCK_BONUS si lo pisa el portador, -CLOCK_PENALTY si lo pisa otro, nada sin bomba.
+  assert.strictEqual(types('bomb').filter((x) => x === 'clock').length, CONFIG.CLOCK_GADGETS);
+  assert.strictEqual(types('coinRush').filter((x) => x === 'clock').length, 0);
+  g = arena(['A', 'B', 'C']);
+  g.bomb = { holderId: 'A', left: 10, pause: 0, type: 'standard' };
+  g.gadgets.set(999, { id: 999, type: 'clock', x: 100, y: 100 });
+  let clockEvents = run(g, 0.05).events;
+  near(g.bomb.left, 10 + CONFIG.CLOCK_BONUS - 0.05, 0.01, 'el reloj del portador suma tiempo a la bomba');
+  assert.ok(clockEvents.some((e) => e.type === 'gadget' && e.kind === 'clock' && e.delta === CONFIG.CLOCK_BONUS && e.added.type === 'clock'));
+  g.gadgets.clear();
+  g.gadgets.set(998, { id: 998, type: 'clock', x: 100, y: 300 });
+  clockEvents = run(g, 0.05).events;
+  near(g.bomb.left, 10 + CONFIG.CLOCK_BONUS - 0.1 - CONFIG.CLOCK_PENALTY, 0.01, 'el reloj de otro jugador resta tiempo a la bomba');
+  assert.ok(clockEvents.some((e) => e.kind === 'clock' && e.delta === -CONFIG.CLOCK_PENALTY));
+  g = arena(['A', 'B']);
+  g.gadgets.set(999, { id: 999, type: 'clock', x: 100, y: 100 });
+  clockEvents = run(g, 0.05).events;
+  assert.strictEqual(g.bomb.left, 0, 'sin bomba en juego el reloj no cambia nada');
+  assert.ok(clockEvents.some((e) => e.kind === 'clock' && e.delta === 0));
+  ok(`reloj: solo en Pasa la bomba, ${CONFIG.CLOCK_GADGETS} en el mapa, +${CONFIG.CLOCK_BONUS} s al portador y -${CONFIG.CLOCK_PENALTY} s a los demás`);
+
   // Esprint: más rápido durante SPRINT_SECONDS y después recarga; mantener la tecla no lo repite.
   g = arena(['A', 'B']);
   const s = g.players.get('A');
@@ -424,7 +490,8 @@ async function testNetwork() {
   assert.strictEqual((await ask(luis, 'customize_player', { shape: 'circle', color: '#123456' })).error, 'game_in_progress');
   const lenses = map.mode === 'bomb' ? CONFIG.LENS_GADGETS : 0;
   const magnets = map.mode === 'coinRush' ? CONFIG.MAGNET_GADGETS : 0;
-  assert.strictEqual(map.gadgets.length, 3 * CONFIG.GADGETS_PER_TYPE + lenses + magnets);
+  const bombOnly = map.mode === 'bomb' ? CONFIG.SHIELD_GADGETS + CONFIG.CLOCK_GADGETS : 0;
+  assert.strictEqual(map.gadgets.length, 3 * CONFIG.GADGETS_PER_TYPE + CONFIG.ICE_GADGETS + lenses + magnets + bombOnly);
   for (const type of ['trap', 'gum', 'boost']) {
     assert.strictEqual(map.gadgets.filter((g) => g.type === type).length, CONFIG.GADGETS_PER_TYPE);
   }

@@ -134,12 +134,17 @@ function addGadget(game, type, pos) {
   return gadget;
 }
 
-// Gadgets de la partida: los tres de siempre en los dos modos y, según el modo, su objeto propio
-// (la lupa en Pasa la bomba y el imán en Coin Rush).
+// Gadgets de la partida: los tres de siempre y el hielo en los dos modos y, según el modo, sus objetos propios
+// (lupa, escudo y reloj en Pasa la bomba; imán en Coin Rush).
 function gadgetList(mode) {
   const list = [];
   for (let i = 0; i < CONFIG.GADGETS_PER_TYPE; i++) list.push(...GADGET_TYPES);
-  if (mode === 'bomb') for (let i = 0; i < CONFIG.LENS_GADGETS; i++) list.push('lens');
+  for (let i = 0; i < CONFIG.ICE_GADGETS; i++) list.push('ice');
+  if (mode === 'bomb') {
+    for (let i = 0; i < CONFIG.LENS_GADGETS; i++) list.push('lens');
+    for (let i = 0; i < CONFIG.SHIELD_GADGETS; i++) list.push('shield');
+    for (let i = 0; i < CONFIG.CLOCK_GADGETS; i++) list.push('clock');
+  }
   if (mode === 'coinRush') for (let i = 0; i < CONFIG.MAGNET_GADGETS; i++) list.push('magnet');
   return list;
 }
@@ -205,6 +210,8 @@ function createGame(playerList, theme = 'forest', mode = 'bomb') {
       bot: !!info.bot,                    // jugador controlado por el servidor (sin navegador)
       alive: true, outOrder: 0, inPond: false, teleportReadyAt: 0, // eliminación y salto de estanque
       frozenUntil: 0, slowUntil: 0, boostUntil: 0, immuneUntil: 0, lensUntil: 0, magnetUntil: 0,
+      iceUntil: 0, vx: 0, vy: 0,          // hielo: hasta cuándo patina y su velocidad actual (con inercia)
+      shieldUntil: 0,                     // escudo: hasta cuándo no pueden pasarle la bomba
       sprintUntil: 0, sprintReadyAt: 0,   // esprint: hasta cuándo dura y desde cuándo se puede repetir
       coins: 0,
       wins: Number.isInteger(info.wins) ? info.wins : 0,
@@ -250,10 +257,17 @@ function trySprint(game, p, events) {
 }
 
 function movePlayer(game, p, dt) {
-  if (game.time < p.frozenUntil) return;
+  if (game.time < p.frozenUntil) {
+    p.vx = p.vy = 0;
+    return;
+  }
   const dx = (p.input.right ? 1 : 0) - (p.input.left ? 1 : 0);
   const dy = (p.input.down ? 1 : 0) - (p.input.up ? 1 : 0);
-  if (!dx && !dy) return;
+  const onIce = game.time < p.iceUntil;
+  if (!onIce) {
+    p.vx = p.vy = 0;
+    if (!dx && !dy) return;
+  }
 
   let speed = SPEED;
   if (game.bomb.holderId === p.id) speed *= CONFIG.BOMB_SPEED;
@@ -261,17 +275,37 @@ function movePlayer(game, p, dt) {
   if (game.time < p.boostUntil) speed *= CONFIG.BOOST_FACTOR;
   if (game.time < p.sprintUntil) speed *= CONFIG.SPRINT_FACTOR;
 
+  // Velocidad deseada según las teclas. En el hielo la velocidad real se acerca a ella poco a poco (inercia):
+  // se sigue deslizando al soltar las teclas y los giros cuestan.
+  const len = Math.hypot(dx, dy);
+  const wantX = len ? (dx / len) * speed : 0;
+  const wantY = len ? (dy / len) * speed : 0;
+  let vx = wantX;
+  let vy = wantY;
+  if (onIce) {
+    const k = 1 - Math.exp(-CONFIG.ICE_GRIP * dt);
+    p.vx += (wantX - p.vx) * k;
+    p.vy += (wantY - p.vy) * k;
+    vx = p.vx;
+    vy = p.vy;
+    if (Math.hypot(vx, vy) < 1) {
+      p.vx = p.vy = 0;
+      return;
+    }
+  }
+
   const startX = p.x;
   const startY = p.y;
   // Movimiento en pasos pequeños y por ejes, para deslizarse a lo largo de los muros.
-  const dist = speed * dt;
+  const dist = Math.hypot(vx, vy) * dt;
   const steps = Math.ceil(dist / 2);
-  const len = Math.hypot(dx, dy);
-  const sx = (dx / len) * (dist / steps);
-  const sy = (dy / len) * (dist / steps);
+  const sx = (vx * dt) / steps;
+  const sy = (vy * dt) / steps;
   for (let i = 0; i < steps; i++) {
     if (!hitsWall(game.walls, p.x + sx, p.y)) p.x += sx;
+    else if (onIce) p.vx = 0;                     // contra un muro se pierde esa parte del impulso
     if (!hitsWall(game.walls, p.x, p.y + sy)) p.y += sy;
+    else if (onIce) p.vy = 0;
   }
   p.stats.distance += Math.hypot(p.x - startX, p.y - startY);
 }
@@ -332,9 +366,17 @@ function useGadgets(game, p, events) {
     if (g.type === 'boost') p.boostUntil = game.time + CONFIG.BOOST_SECONDS;
     if (g.type === 'lens') p.lensUntil = game.time + CONFIG.LENS_SECONDS;
     if (g.type === 'magnet') p.magnetUntil = game.time + CONFIG.MAGNET_SECONDS;
+    if (g.type === 'ice') p.iceUntil = game.time + CONFIG.ICE_SECONDS;
+    if (g.type === 'shield') p.shieldUntil = game.time + CONFIG.SHIELD_SECONDS;
+    // Reloj: suma tiempo a la bomba si lo pisa quien la lleva y se lo resta si lo pisa otro. Sin bomba en juego no hace nada.
+    let delta = 0;
+    if (g.type === 'clock' && game.bomb.holderId !== null) {
+      delta = game.bomb.holderId === p.id ? CONFIG.CLOCK_BONUS : -CONFIG.CLOCK_PENALTY;
+      game.bomb.left = Math.max(0, game.bomb.left + delta);
+    }
     if (g.type === 'boost') p.stats.boosts++;
     if (g.type === 'trap') p.stats.traps++;
-    events.push({ type: 'gadget', kind: g.type, by: p.id, removed: g.id, added: respawnGadget(game, g.type) });
+    events.push({ type: 'gadget', kind: g.type, by: p.id, removed: g.id, added: respawnGadget(game, g.type), delta });
   }
 }
 
@@ -460,6 +502,7 @@ function updateBomb(game, dt, events) {
   // Pasar la bomba al tocar a otro jugador que no sea inmune.
   const target = alive.find((p) => p.id !== holder.id
     && game.time >= p.immuneUntil
+    && game.time >= p.shieldUntil      // con escudo nadie puede pasarte la bomba
     && Math.hypot(p.x - holder.x, p.y - holder.y) < RADIUS * 2 + 2);
   if (target) {
     holder.immuneUntil = game.time + CONFIG.PASS_IMMUNITY;
@@ -504,7 +547,10 @@ function distancesFrom(game, sx, sy, blocked) {
   return { dist, prev };
 }
 
-// Casillas que un bot esquiva: estanques (teletransportan al azar) y gadgets malos (trampa y chicle).
+// Gadgets que un bot esquiva: los que le estorban (trampa, chicle y hielo). Los demás no le importan.
+const BOT_AVOIDS = ['trap', 'gum', 'ice'];
+
+// Casillas que un bot esquiva: estanques (teletransportan al azar) y gadgets malos.
 function avoidCells(game) {
   if (!game.pondCells) {
     game.pondCells = new Set();
@@ -516,7 +562,7 @@ function avoidCells(game) {
     }
   }
   const cells = new Set(game.pondCells);
-  for (const g of game.gadgets.values()) if (g.type !== 'boost') cells.add(cellIndex(...cellAt(g.x, g.y)));
+  for (const g of game.gadgets.values()) if (BOT_AVOIDS.includes(g.type)) cells.add(cellIndex(...cellAt(g.x, g.y)));
   return cells;
 }
 
@@ -672,10 +718,11 @@ function findWinner(game) {
 }
 
 // Efectos activos de un jugador, para que el cliente los dibuje: t = trampa, g = chicle, b = acelerador, s = esprint,
-// l = lupa, m = imán.
+// l = lupa, m = imán, i = hielo, h = escudo.
 function effectsOf(game, p) {
   return (game.time < p.frozenUntil ? 't' : '') + (game.time < p.slowUntil ? 'g' : '') + (game.time < p.boostUntil ? 'b' : '')
-    + (game.time < p.sprintUntil ? 's' : '') + (game.time < p.lensUntil ? 'l' : '') + (game.time < p.magnetUntil ? 'm' : '');
+    + (game.time < p.sprintUntil ? 's' : '') + (game.time < p.lensUntil ? 'l' : '') + (game.time < p.magnetUntil ? 'm' : '')
+    + (game.time < p.iceUntil ? 'i' : '') + (game.time < p.shieldUntil ? 'h' : '');
 }
 
 // Segundos que faltan para poder volver a esprintar (0 = listo).
