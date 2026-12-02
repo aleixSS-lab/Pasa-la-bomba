@@ -42,7 +42,7 @@ Lista de lo que queda por hacer en **Pasa la bomba**. Se amplía desde una conve
 ## Fallos (`fix-`)
 
 - [x] El endpoint `GET /api/lan` no existía en el servidor: el enlace de invitación decía `localhost` si el máster entraba así. Solo afectaba al plan B del portátil. *(Sesiones 3 y 5; arreglado en la sesión 27, ampliación 5.)*
-- [ ] Al volver a la sala de espera tras una partida, a veces no aparece el selector de mapas. *(Sesión 21.)*
+- [x] Al volver a la sala de espera tras una partida, a veces no aparece el selector de mapas. *(Sesión 21; arreglado en la sesión 27, ampliación 8: no se reproduce, el selector de la sala de espera se añadió en la sesión 22.)*
 
 ## Pruebas
 

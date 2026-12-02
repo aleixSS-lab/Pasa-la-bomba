@@ -1324,6 +1324,21 @@ La IA eligió y explicó las tecnologías, pero el alumno tiene que poder defend
 **Pendiente de investigar por el alumno:** `matchMedia('(prefers-reduced-motion: reduce)')`, y cómo se calcula el punto del borde donde cae la flecha (la recta del centro de la pantalla al objetivo, recortada con un margen).
 **Siguiente paso:** fusionar con `FUSION.md`. Fallo ajeno visto: en `draw` de `game.js`, el anillo de explosión puede lanzar «radius is negative» (el instante del evento se mide con `performance.now()` y el fotograma puede traer un `now` anterior; el progreso sale negativo en el primer fotograma).
 
+### Ampliación 8 de la sesión 27 — selector de mapas al volver a la sala
+
+**Autor:** Aleix.
+**Herramienta:** Claude (Cowork) con subagente, modelo Sonnet 5.5.
+**Qué se pidió:** arreglar el fallo «al terminar una partida y volver a la sala de espera, a veces no aparece el selector de mapas» (`TODO.md`, sección Fallos; sesión 21), en la rama `fix-selector-mapas`. Primero reproducirlo; si no se reproduce, decirlo sin inventar un arreglo.
+**Qué se hizo:**
+- Se intentó reproducir con Playwright y dos jugadores (servidor local con tiempos reducidos: bomba de 2 s, Coin Rush de 3 s): partida de bomba, Coin Rush, serie al mejor de 3 hasta que termina (3 rondas) y vuelta a la sala, segunda partida y nueva vuelta, el máster se va durante la partida, el invitado se va durante la partida, el máster cierra la pestaña en la pantalla de resultados (el invitado pasa a ser máster y vuelve a la sala), y ventana baja (500 px) con la pantalla de resultados desplazada hacia abajo. En todos los casos, al volver, el máster ve los tres selectores (mapa, modo y formato) activos y el invitado los ve desactivados, en pantalla y con el mapa marcado.
+- No se cambió ningún código del juego. Se añadió a `test/smoke.js` una comprobación de lo que el servidor emite al volver a la sala: estado `lobby`, mismo máster, mapa, modo y formato conservados, el máster puede cambiar el mapa (`set_theme`) y el invitado recibe `not_host`.
+- `TODO.md`: fallo marcado con `[x]` (arreglado en la sesión 27, ampliación 8).
+- `npm test` termina con «Todo correcto».
+**Decisiones y por qué:** decidió la IA no tocar el cliente ni el servidor, porque el fallo no existe en el código actual y un parche sin causa sería ocultar un síntoma que no se ve. Causa más probable, por el historial de git: en la sesión 21 (`8e2f648`) la sala de espera **no tenía** selector de mapa; el selector solo estaba en la pantalla de inicio y la sala solo mostraba el texto «Mapa: …». El selector de la sala se añadió en la sesión 22 (`ecef1a0`, Adriana: «selector de mapa en la sala de espera»). Lo que se observó en la sesión 21 fue, con toda probabilidad, esa ausencia (función que aún no existía), no un fallo intermitente.
+**Qué falló y cómo se arregló:** nada falló en el navegador. Con el servidor rápido aparece un error ajeno en consola, `arc … radius is negative`, en el dibujo del canvas (ver abajo); no afecta a la sala.
+**Pendiente de investigar por el alumno:** cómo se mira el historial de un archivo con `git log -S` y `git show <commit>:<archivo>` para saber desde cuándo existe algo; y cómo `room_update` (estado de la sala) y `game_over` (resultado) se emiten en orden desde el servidor, de modo que el cliente siempre acaba en la pantalla correcta. Fallos ajenos anotados, sin tocar: (1) `Failed to execute 'arc' … radius is negative` en el canvas durante la partida, probablemente un radio de efecto animado que se vuelve negativo; (2) el servidor no envía `room_update` al empezar la partida, así que `room.status` del cliente sigue en `lobby` durante el juego (hoy no causa daño); (3) `GET /api/lan` ya conocido.
+**Siguiente paso:** si Aleix lo vuelve a ver en la web de Render, apuntar el modo, el formato, quién era máster y si era la primera partida, y mirar la consola del navegador.
+
 ---
 
 ## Sesión 28 — 2026-11-30 — Interfaz transparente, minimapa oculto al portador, lupa e imán
