@@ -1260,6 +1260,31 @@ La IA eligió y explicó las tecnologías, pero el alumno tiene que poder defend
 
 **Siguiente paso:** fusionar `fix-integracion-dia` según `FUSION.md`, comprobar Render y avisar a Adriana de que haga `git pull`.
 
+
+### Ampliación 7 de la sesión 27 — flecha al portador y mecha que parpadea
+
+**Autor:** Aleix.
+**Herramienta:** Claude (Cowork) con subagente, modelo Sonnet 5.5.
+**Qué se pidió:** dos ajustes de `TODO.md` en una rama `view-flecha-portador`: una flecha en el borde de la pantalla que señale al portador de la bomba cuando está fuera de la vista, y una mecha que se acorta y parpadea en los últimos 5 segundos, sin parpadeo con `prefers-reduced-motion`.
+**Qué se hizo:**
+
+- `public/js/game.js`: `drawHolderArrow` dibuja una flecha roja con insignia de bomba y la etiqueta «Bomba: nombre». Solo sale si el portador está fuera de la pantalla y no eres tú. Se desplaza para no tapar el minimapa.
+- La flecha de la lupa ya no pinta al portador (lo hace la nueva), así que no se solapan; las demás flechas de la lupa siguen igual.
+- `drawBombIcon` recibe un estado de mecha: longitud proporcional a `bomb.left / bombSeconds`, y en los últimos 5 s mecha y borde rojos, chispa más grande y parpadeo a 4 Hz. Con `prefers-reduced-motion: reduce` no parpadea: queda fija, roja y con la chispa grande.
+- La mecha se ve en la bomba junto al portador, en la insignia de la flecha y en el recuadro «Minimapa oculto». Los iconos de la leyenda y del marcador no cambian.
+- Texto nuevo `bomb_arrow_label` en `i18n.js`. `TODO.md`, `README.md` y `CLAUDE.md` actualizados.
+
+**Decisiones y por qué:**
+
+- Sin flecha para quien lleva la bomba: ya tiene el cartel «¡Tienes la bomba!» y su minimapa oculto es una regla del juego. No hay flecha en Coin Rush (no hay portador).
+- Solo se usa el portador que el servidor ya publica en `state` (también lo muestran el cartel y el marcador, incluso con bomba misteriosa, cuyo efecto sigue oculto hasta que explota). No se ha tocado `server/`.
+- La flecha se distingue de la de la lupa por forma (insignia redonda con bomba y puntero) y por el texto «Bomba: nombre», no solo por el color.
+- La mecha se interpola en el cliente entre estados para que se acorte con suavidad. El umbral de 5 s es un aviso visual del cliente (el cartel ya avisa a los 5 s); si se quiere configurable habría que enviarlo desde el servidor.
+
+**Qué falló y cómo se arregló:** la primera flecha tenía el puntero casi tapado por la insignia; se alargó. Las pruebas en pantalla pequeña mostraron que la flecha podía caer sobre el minimapa; se desplaza por el borde.
+**Pendiente de investigar por el alumno:** `matchMedia('(prefers-reduced-motion: reduce)')`, y cómo se calcula el punto del borde donde cae la flecha (la recta del centro de la pantalla al objetivo, recortada con un margen).
+**Siguiente paso:** fusionar con `FUSION.md`. Fallo ajeno visto: en `draw` de `game.js`, el anillo de explosión puede lanzar «radius is negative» (el instante del evento se mide con `performance.now()` y el fotograma puede traer un `now` anterior; el progreso sale negativo en el primer fotograma).
+
 ---
 
 ## Sesión 28 — 2026-11-30 — Interfaz transparente, minimapa oculto al portador, lupa e imán

@@ -17,6 +17,7 @@ const Game = (() => {
   };
   const DARK = '#0d101a';
   const DANGER = '#ff6b6b';
+  const FUSE_URGENT_SECONDS = 5;   // aviso visual de la mecha (no es un valor de equilibrio: la bomba dura lo que diga el servidor)
   const KEYS = {
     ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down',
     ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
@@ -25,6 +26,8 @@ const Game = (() => {
   let canvas, ctx, map, gadgets, players, myId, sendInput, minimapWalls;
   let holderId = null;
   let bombType = 'standard';
+  let bombLeft = 0;                 // segundos de mecha según el último estado (se afina al dibujar)
+  let bombStamp = 0;                // instante en que llegó ese estado
   let coins = new Map();
   let running = false;
   let lastTime = 0;
@@ -42,6 +45,7 @@ const Game = (() => {
     sendInput = onInput;
     holderId = null;
     bombType = 'standard';
+    bombLeft = 0;
     blasts = [];
     pulled = [];
     gadgets = new Map(data.gadgets.map((g) => [g.id, g]));
@@ -71,6 +75,8 @@ const Game = (() => {
   function onState(state) {
     holderId = state.bomb.holder;
     bombType = state.bomb.type || 'standard';
+    bombLeft = state.bomb.left || 0;
+    bombStamp = performance.now();
     const present = new Set();
     for (const s of state.players) {
       present.add(s.id);
@@ -214,6 +220,7 @@ const Game = (() => {
       drawIcon(ctx, g.type, g.x, g.y, map.gadgetRadius * (g.type === 'trap' ? 1.3 : 1.2));
     }
 
+    const fuse = bombFuse(now);
     for (const p of players.values()) {
       if (!p.alive) continue;
       const hasBomb = p.id === holderId;
@@ -269,7 +276,7 @@ const Game = (() => {
       ctx.lineWidth = p.id === myId ? 2.5 : 1.5;
       ctx.strokeStyle = '#f1f3f5';
       ctx.stroke();
-      if (hasBomb) drawIcon(ctx, 'bomb', p.drawX + map.radius + 16, p.drawY + 2, 12, bombType);
+      if (hasBomb) drawIcon(ctx, 'bomb', p.drawX + map.radius + 16, p.drawY + 2, 12, bombType, fuse);
 
       // Apodo encima y efectos activos debajo, con el mismo dibujo que el gadget.
       ctx.font = 'bold 14px system-ui, sans-serif';
@@ -290,7 +297,8 @@ const Game = (() => {
     }
     ctx.restore();
 
-    if (lensActive()) drawLensArrows(w, h, camX, camY);
+    if (lensActive()) drawLensArrows(w, h, camX, camY, fuse);
+    drawHolderArrow(w, h, camX, camY, fuse);
 
     // Dónde cae cada jugador vivo en la pantalla, para aclarar los paneles que lo tapan.
     const onScreen = [...players.values()].filter((p) => p.alive)
@@ -869,7 +877,10 @@ const Game = (() => {
   }
 
   // Bomba clásica: esfera negra con borde claro, boquilla, mecha y chispa.
-  function drawBombIcon(c, x, y, s, variant = 'standard') {
+  function drawBombIcon(c, x, y, s, variant = 'standard', fuse = null) {
+    const f = fuse ? fuse.frac : 1;
+    const urgent = Boolean(fuse && fuse.urgent);
+    const lit = !fuse || !urgent || fuse.on;      // en los últimos segundos la chispa y el borde parpadean
     const bx = x - s * 0.1;
     const by = y + s * 0.15;
     c.save();                                     // boquilla, inclinada hacia arriba a la derecha
@@ -887,42 +898,53 @@ const Game = (() => {
     c.fillStyle = variant === 'frozen' ? '#1c8cae'
       : (variant === 'explosive' ? '#a63c22' : (variant === 'mystery' ? '#624091' : '#212529'));
     c.fill();
-    c.strokeStyle = '#f1f3f5';
+    c.strokeStyle = urgent && lit ? DANGER : '#f1f3f5';   // borde rojo en los últimos segundos
     c.lineWidth = s * 0.12;
     c.stroke();
     c.fillStyle = 'rgba(255, 255, 255, 0.35)';    // brillo
     c.beginPath();
     c.ellipse(bx - s * 0.28, by - s * 0.3, s * 0.2, s * 0.12, -0.7, 0, Math.PI * 2);
     c.fill();
-    c.strokeStyle = '#e9d8a6';                    // mecha
-    c.lineWidth = s * 0.12;
+    // Mecha: un tramo de la curva entera. Cuanto menos tiempo queda, más corta (nunca desaparece).
+    const p0 = { x: bx + s * 0.68, y: by - s * 0.68 };
+    const p1 = { x: bx + s * 0.75, y: by - s * 1.1 };
+    const p2 = { x: bx + s * 1.0, y: by - s * 1.05 };
+    const k = 0.18 + 0.82 * f;
+    const mix = (a, b) => ({ x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k });
+    const q1 = mix(p0, p1);
+    const end = mix(q1, mix(p1, p2));
+    c.strokeStyle = urgent ? DANGER : '#e9d8a6';
+    c.lineWidth = s * (urgent ? 0.16 : 0.12);
     c.lineCap = 'round';
     c.beginPath();
-    c.moveTo(bx + s * 0.68, by - s * 0.68);
-    c.quadraticCurveTo(bx + s * 0.75, by - s * 1.1, bx + s * 1.0, by - s * 1.05);
+    c.moveTo(p0.x, p0.y);
+    c.quadraticCurveTo(q1.x, q1.y, end.x, end.y);
     c.stroke();
     c.lineCap = 'butt';
-    const sx = bx + s * 1.05;                     // chispa en forma de estrella
-    const sy = by - s * 1.08;
-    c.beginPath();
-    for (let i = 0; i < 16; i++) {
-      const a = (i * Math.PI) / 8;
-      const r = i % 2 ? s * 0.14 : s * 0.38;
-      c[i ? 'lineTo' : 'moveTo'](sx + Math.cos(a) * r, sy + Math.sin(a) * r);
+    if (lit) {
+      const sx = end.x + s * 0.05;                // chispa en forma de estrella, al final de la mecha
+      const sy = end.y - s * 0.03;
+      const big = urgent ? 1.25 : 1;
+      c.beginPath();
+      for (let i = 0; i < 16; i++) {
+        const a = (i * Math.PI) / 8;
+        const r = (i % 2 ? s * 0.14 : s * 0.38) * big;
+        c[i ? 'lineTo' : 'moveTo'](sx + Math.cos(a) * r, sy + Math.sin(a) * r);
+      }
+      c.closePath();
+      c.fillStyle = '#ff922b';
+      c.fill();
+      circle(c, sx, sy, s * 0.13 * big);
+      c.fillStyle = '#fff3bf';
+      c.fill();
     }
-    c.closePath();
-    c.fillStyle = '#ff922b';
-    c.fill();
-    circle(c, sx, sy, s * 0.13);
-    c.fillStyle = '#fff3bf';
-    c.fill();
   }
 
   const ICONS = { trap: drawTrap, gum: drawGum, boost: drawBoost, lens: drawLens, magnet: drawMagnet, ice: drawIce, shield: drawShield, clock: drawClock, bomb: drawBombIcon };
 
-  function drawIcon(c, type, x, y, s, variant) {
+  function drawIcon(c, type, x, y, s, variant, fuse) {
     c.save();
-    ICONS[type](c, x, y, s, variant);
+    ICONS[type](c, x, y, s, variant, fuse);
     c.restore();
   }
 
@@ -1061,6 +1083,94 @@ const Game = (() => {
   // La lupa devuelve el minimapa a quien lleva la bomba mientras dura.
   const minimapHidden = () => holderId !== null && holderId === myId && !lensActive();
 
+  // ---------- Mecha de la bomba ----------
+  // Estado de la mecha para dibujar: fracción que queda, si estamos en los últimos segundos y,
+  // con animación, en qué fase del parpadeo. Con prefers-reduced-motion no hay parpadeo: la
+  // mecha acortada, roja y con la chispa grande ya es el aviso (no depende solo del color).
+  const reducedMotion = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
+
+  function bombFuse(now) {
+    if (holderId === null || !map.bombSeconds) return null;
+    const left = Math.max(0, bombLeft - (now - bombStamp) / 1000);
+    return {
+      frac: clamp(left / map.bombSeconds, 0, 1),
+      urgent: left <= FUSE_URGENT_SECONDS,
+      on: reducedMotion.matches || Math.floor(now / 125) % 2 === 0,
+    };
+  }
+
+  // ---------- Flecha al portador de la bomba ----------
+  // Cuando quien lleva la bomba está fuera de la pantalla, una flecha roja con una bomba en el
+  // borde lo señala. Es distinta de las de la lupa (que son del color de cada jugador con borde
+  // amarillo): tiene insignia redonda con la bomba y una etiqueta «Bomba: nombre». No se dibuja
+  // si la llevas tú (ya está el cartel «¡Tienes la bomba!»), y el servidor ya publica el portador
+  // en cada estado, así que no revela nada que el juego oculte (el minimapa del portador sigue oculto).
+
+  function drawHolderArrow(w, h, camX, camY, fuse) {
+    if (holderId === null || holderId === myId) return;
+    const p = players.get(holderId);
+    if (!p || !p.alive) return;
+    const sx = p.drawX - camX;
+    const sy = p.drawY - camY;
+    if (sx > 0 && sx < w && sy > 0 && sy < h) return;   // ya se ve
+    const pad = 52;
+    const cx = w / 2;
+    const cy = h / 2;
+    const dx = sx - cx;
+    const dy = sy - cy;
+    const k = Math.min((w / 2 - pad) / Math.abs(dx || 1e-6), (h / 2 - pad) / Math.abs(dy || 1e-6));
+    let ax = cx + dx * k;
+    let ay = cy + dy * k;
+    const angle = Math.atan2(dy, dx);
+    // Que no tape el minimapa (abajo a la derecha): se desplaza por el borde hasta quedar fuera.
+    if (minimapWalls && w >= minimapWalls.width * 2.5) {
+      const mx = w - minimapWalls.width - 12 - 40;
+      const my = h - minimapWalls.height - 12 - 40;
+      if (ax > mx && ay > my) {
+        if (Math.abs(dx) > Math.abs(dy) * (w / h)) ay = my; else ax = mx;
+      }
+    }
+    // Puntero triangular hacia el portador, y detrás la insignia con la bomba.
+    ctx.save();
+    ctx.translate(ax, ay);
+    ctx.rotate(angle);
+    ctx.beginPath();
+    ctx.moveTo(40, 0);
+    ctx.lineTo(18, -13);
+    ctx.lineTo(18, 13);
+    ctx.closePath();
+    ctx.fillStyle = DANGER;
+    ctx.fill();
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = '#f1f3f5';
+    ctx.lineJoin = 'round';
+    ctx.stroke();
+    ctx.restore();
+    ctx.beginPath();
+    ctx.arc(ax, ay, 19, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(13, 16, 26, 0.92)';
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = DANGER;
+    ctx.stroke();
+    drawIcon(ctx, 'bomb', ax - 1, ay + 2, 11, bombType, fuse);
+    // Etiqueta hacia dentro de la pantalla.
+    ctx.font = 'bold 13px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const text = t('bomb_arrow_label', { name: p.name });
+    const tw = ctx.measureText(text).width + 14;
+    const lx = clamp(ax - Math.cos(angle) * (tw / 2 + 30), tw / 2 + 4, w - tw / 2 - 4);
+    const ly = clamp(ay - Math.sin(angle) * 32, 14, h - 14);
+    ctx.fillStyle = 'rgba(13, 16, 26, 0.92)';
+    ctx.fillRect(lx - tw / 2, ly - 11, tw, 22);
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = DANGER;
+    ctx.strokeRect(lx - tw / 2, ly - 11, tw, 22);
+    ctx.fillStyle = '#f1f3f5';
+    ctx.fillText(text, lx, ly);
+  }
+
   // ---------- Lupa ----------
 
   const LENS_COLOR = '#ffd43b';
@@ -1071,11 +1181,12 @@ const Game = (() => {
   }
 
   // Flechas en el borde de la pantalla hacia cada jugador vivo que no se ve, con su apodo
-  // (y la bomba si la lleva), para no depender solo del color.
-  function drawLensArrows(w, h, camX, camY) {
+  // para no depender solo del color. Al portador de la bomba lo señala su propia flecha.
+  function drawLensArrows(w, h, camX, camY, fuse) {
     const pad = 34;
     for (const p of players.values()) {
       if (!p.alive || p.id === myId) continue;
+      if (p.id === holderId) continue;   // al portador ya lo señala su propia flecha (con bomba y nombre)
       const sx = p.drawX - camX;
       const sy = p.drawY - camY;
       if (sx > 0 && sx < w && sy > 0 && sy < h) continue; // ya se ve en la pantalla
@@ -1118,7 +1229,6 @@ const Game = (() => {
       ctx.fillRect(lx - tw / 2, ly - 10, tw, 20);
       ctx.fillStyle = '#f1f3f5';
       ctx.fillText(label, lx, ly);
-      if (p.id === holderId) drawIcon(ctx, 'bomb', lx + tw / 2 + 12, ly, 8, bombType);
     }
   }
 
@@ -1129,7 +1239,7 @@ const Game = (() => {
     ctx.strokeStyle = DANGER;
     ctx.lineWidth = 2;
     ctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
-    drawIcon(ctx, 'bomb', x + 20, y + h / 2 + 2, 11, bombType);
+    drawIcon(ctx, 'bomb', x + 20, y + h / 2 + 2, 11, bombType, bombFuse(performance.now()));
     ctx.fillStyle = '#f1f3f5';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';

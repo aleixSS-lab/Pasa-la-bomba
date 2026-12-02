@@ -173,6 +173,7 @@ const I18N = {
     announce_left: '{name} ha salido.',
     announce_start: 'Empieza la partida. Prepárate.',
     announce_bomb_you: '¡Tienes la bomba! Toca a otro jugador. Mientras la lleves no ves el minimapa.',
+    bomb_arrow_label: 'Bomba: {name}',
     minimap_hidden: 'Minimapa oculto',
     minimap_hidden_why: 'Llevas la bomba',
     announce_bomb_other: '{name} tiene la bomba.',

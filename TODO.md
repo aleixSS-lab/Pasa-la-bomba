@@ -14,9 +14,9 @@ Lista de lo que queda por hacer en **Pasa la bomba**. Se amplía desde una conve
 
 - [ ] **Descripción del modo según lo elegido.** En la pantalla de inicio (y en la sala de espera), al seleccionar Pasa la bomba o Coin Rush, la explicación de «Cómo se juega» cambia para contar las reglas de ese juego (objetivo, gadgets propios: lupa o imán). Hoy solo explica Pasa la bomba. *(Pedido el 30-11.)*
 - [ ] Que los jugadores se distingan mejor en el mapa. *(Sesiones 4 y 12.)*
-- [ ] Flecha en el borde de la pantalla que señale siempre al portador de la bomba (o a ti, si la llevas). Ahora solo hay flechas mientras dura la lupa. *(Sesión 12.)*
+- [x] Flecha en el borde de la pantalla que señale siempre al portador de la bomba (o a ti, si la llevas). Ahora solo hay flechas mientras dura la lupa. *(Sesión 12; hecho en la sesión 27, ampliación 7.)* Si la llevas tú no hay flecha: ya está el cartel «¡Tienes la bomba!».
 - [ ] Explosión con partículas y un pequeño temblor de pantalla, desactivados con `prefers-reduced-motion`. *(Sesión 12.)*
-- [ ] Mecha que se acorta y parpadea en los últimos 5 segundos. *(Sesión 12.)*
+- [x] Mecha que se acorta y parpadea en los últimos 5 segundos. *(Sesión 12; hecho en la sesión 27, ampliación 7.)*
 - [ ] Iconos animados en «Cómo se juega». *(Sesión 12.)*
 
 ## Accesibilidad (`view-`, sin asignar)
