@@ -12,7 +12,15 @@ Lista de lo que queda por hacer en **Pasa la bomba**. Se amplía desde una conve
 
 ## Estética y usabilidad (`view-`, Adriana)
 
-- [ ] **Descripción del modo según lo elegido.** En la pantalla de inicio (y en la sala de espera), al seleccionar Pasa la bomba o Coin Rush, la explicación de «Cómo se juega» cambia para contar las reglas de ese juego (objetivo, gadgets propios: lupa o imán). Hoy solo explica Pasa la bomba. *(Pedido el 30-11.)*
+- [ ] **Estilo visual nuevo: fondo.** Cambiar el fondo del juego (hoy, el paisaje de bosque pixelado de la sesión 34) por el del estilo nuevo. *(Pedido el 2-12.)* Antes hay que decidir:
+  - **Qué estilo**, o qué dos estilos, que sustituyan o acompañen al pixel art. Ideas que salieron en la conversación del 2-12: plano vectorial (*flat*), neón/synthwave, cuaderno dibujado a mano, plano de arquitecto (*blueprint*) y papel recortado. La IA recomendó *flat* y neón: son los más distintos entre sí y del pixel art, y los más fáciles de dibujar bien con código.
+  - **Quién lo elige:** cada jugador para sí o el máster para toda la sala, como el mapa.
+  - Comprobar el contraste de jugadores, gadgets y bomba sobre el fondo nuevo (3:1, sección 6.4).
+- [ ] **Estilo visual nuevo: menú.** Rediseñar con el mismo estilo las pantallas de menú: inicio, sala de espera y resultados (paneles, botones, letra). *(Pedido el 2-12.)*
+- [ ] **Logo en el menú que lleva al inicio.** En las pantallas de menú (inicio, sala de espera y resultados), el logo de la aplicación, la bomba del icono de la pestaña (`favicon.svg`), arriba a la izquierda. Es también un botón que lleva a la pantalla de inicio. *(Pedido el 2-12.)* A tener en cuenta:
+  - Desde la sala de espera o los resultados, ir al inicio es salir de la sala: lo mismo que el botón «Salir».
+  - Accesible: un `<button>` con nombre para el lector de pantalla («Ir al inicio») y foco visible.
+  - No sale durante la partida.
 - [ ] Que los jugadores se distingan mejor en el mapa. *(Sesiones 4 y 12.)*
 - [ ] Flecha en el borde de la pantalla que señale siempre al portador de la bomba (o a ti, si la llevas). Ahora solo hay flechas mientras dura la lupa. *(Sesión 12.)*
 - [ ] Explosión con partículas y un pequeño temblor de pantalla, desactivados con `prefers-reduced-motion`. *(Sesión 12.)*
@@ -66,4 +74,5 @@ Lista de lo que queda por hacer en **Pasa la bomba**. Se amplía desde una conve
 - [x] Aviso para el lector de pantalla a los 5 s de la explosión.
 - [x] Interfaz que se aclara si un jugador pasa por debajo; minimapa oculto al portador; lupa; imán. *(Sesión 28.)*
 - [x] Bots en la sala. *(Sesión 29.)*
+- [x] Descripción de «Cómo se juega» según el modo elegido (Pasa la bomba o Coin Rush), en la pantalla de inicio. *(Sesión 32; pedido el 30-11.)*
 - [x] Botón para volver a jugar con la misma sala.

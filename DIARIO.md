@@ -68,6 +68,7 @@ Registro de cómo se ha construido el juego con agentes de IA. Tiene dos partes:
 | 34 | 30-11 | Fondo de bosque pixelado en todos los mapas | El mismo paisaje y césped de bosque queda en los tres mapas; se conservan sus obstáculos temáticos |
 | 35 | 30-11 | Volver a figuras geométricas y colores | Ocho figuras y selector de color restaurados para cada jugador |
 | 36 | 30-11 | Lista de pendientes `TODO.md` | Recoge lo pendiente de las sesiones 4, 5, 12, 14 y 28 y el ajuste nuevo de la descripción por modo; los agentes la marcan al terminar |
+| 37 | 2-12 | Estilo visual nuevo y logo en el menú, apuntados en `TODO.md` | Ideas de estilos completos; apuntados fondo, menú y logo-botón al inicio, sin programar |
 
 ## 1. Herramientas de IA
 
@@ -1608,4 +1609,35 @@ La IA eligió y explicó las tecnologías, pero el alumno tiene que poder defend
 **Pendiente de investigar por el alumno:** qué es una lista de tareas en Markdown (`- [ ]` y `- [x]`) y cómo la muestra GitHub.
 
 **Siguiente paso:** seguir apuntando ajustes en esta conversación; Adriana empieza por la descripción según el modo.
+
+---
+
+## Sesión 37 — 2026-12-02 — Estilo visual nuevo y logo en el menú (apuntados en `TODO.md`)
+
+**Autor:** Aleix.
+**Herramienta:** Claude en la aplicación de escritorio, modelo `claude-opus-5-5`. Misma conversación que la sesión 36 (la de apuntar ajustes pendientes).
+
+**Qué se pidió:**
+
+1. «Para la parte de view queremos aplicar dos aspectos visuales diferentes […] dime aspectos visuales para tener ideas».
+2. Aclaración: «queremos cambiar completamente el estilo del juego: ahora tenemos el aspecto pixel art y queremos crear dos aspectos nuevos».
+3. «Apunta que el background se tiene que cambiar, el menú también, que se tiene que añadir el logo de la aplicación (la bomba) arriba a la izquierda de la pantalla cuando se está en el menú, y que a la vez será un botón que te manda al home».
+
+**Qué se hizo:**
+
+- La IA propuso cinco estilos completos (menús, partida y dos mapas para cada uno): plano vectorial, neón, cuaderno a mano, plano de arquitecto y papel recortado. Recomendó *flat* y neón, y avisó de los problemas de contraste de algunos (jugador azul sobre fondo azul, trazo fino sobre papel claro).
+- En `TODO.md`, sección `view-`, tres tareas nuevas, **sin programar**: fondo del estilo nuevo, menú del estilo nuevo y logo de la bomba arriba a la izquierda que lleva al inicio. Quedan apuntadas las decisiones pendientes (qué estilo y quién lo elige) y las notas de accesibilidad del botón.
+- Al revisar `main`, la IA vio que «Descripción del modo según lo elegido» ya se hizo en la sesión 32 (instrucciones por modo en la pantalla de inicio): pasa a «Hecho».
+
+**Decisiones y por qué:**
+
+- **El estilo no se decide todavía**: el alumno pidió apuntar, no elegir. Los candidatos quedan escritos en la tarea para quien la haga.
+- **Ir al inicio desde la sala de espera equivale a salir de la sala** (propuesta de la IA): si no, el jugador seguiría dentro de una sala que ya no ve.
+- Rama `docs-todo-estilo-menu`, desde `main` como pide la norma nueva. `docs-todo-tamano-mapa` (sesión 36) sigue sin fusionar y las dos tocan el final del diario: al fusionar la segunda habrá que conservar las dos partes.
+
+**Qué falló y cómo se arregló:** la primera respuesta dio ideas de mapas sueltos; el alumno aclaró que quería un estilo para todo el juego y se rehízo la propuesta.
+
+**Pendiente de investigar por el alumno:** qué es una guía de estilo visual (paleta, tipografía, formas) y por qué conviene definirla antes de rediseñar pantallas.
+
+**Siguiente paso:** decidir los dos estilos y quién los elige; después, Adriana hace las tres tareas en ramas `view-`.
 
