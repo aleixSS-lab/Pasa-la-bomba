@@ -8,7 +8,7 @@ Registro de cómo se ha construido el juego con agentes de IA. Tiene dos partes:
 
 # Resumen para la presentación
 
-*Última actualización: sesión 37, 02-12-2026.*
+*Última actualización: sesión 38, 02-12-2026.*
 
 ## Estado actual
 
@@ -68,7 +68,7 @@ Registro de cómo se ha construido el juego con agentes de IA. Tiene dos partes:
 | 34 | 30-11 | Fondo de bosque pixelado en todos los mapas | El mismo paisaje y césped de bosque queda en los tres mapas; se conservan sus obstáculos temáticos |
 | 35 | 30-11 | Volver a figuras geométricas y colores | Ocho figuras y selector de color restaurados para cada jugador |
 | 36 | 30-11 | Lista de pendientes `TODO.md` | Recoge lo pendiente de las sesiones 4, 5, 12, 14 y 28 y el ajuste nuevo de la descripción por modo; los agentes la marcan al terminar |
-| 37 | 02-12 | `AGENTS.md` ordenado | Reescrito por fases de trabajo; quitadas una contradicción sobre quién fusiona y dos repeticiones; añadido cómo evitar números de sesión repetidos |
+| 38 | 02-12 | `AGENTS.md` ordenado | Reescrito por fases de trabajo; quitadas una contradicción sobre quién fusiona y dos repeticiones; añadido cómo evitar números de sesión repetidos |
 
 ## 1. Herramientas de IA
 
@@ -1612,7 +1612,7 @@ La IA eligió y explicó las tecnologías, pero el alumno tiene que poder defend
 
 ---
 
-## Sesión 37 — 2026-12-02 — `AGENTS.md` ordenado por fases de trabajo
+## Sesión 38 — 2026-12-02 — `AGENTS.md` ordenado por fases de trabajo
 
 **Autor:** Aleix.
 **Herramienta:** Claude en la aplicación de escritorio, modelo `claude-opus-5-5`. Misma conversación que las sesiones 5, 9, 13 y 30.
@@ -1635,7 +1635,15 @@ La IA eligió y explicó las tecnologías, pero el alumno tiene que poder defend
 - **`AGENTS.md` sigue siendo un resumen y `CLAUDE.md` manda** (decisión de la IA): si no cuadran, el agente avisa. Así no hay dos documentos de normas que se contradigan.
 - La rama `docs-agents-md` sale de `main` sin cambiar de rama en el portátil, porque otra conversación estaba usando la carpeta (`fix-integracion-funciones`).
 
-**Qué falló y cómo se arregló:** nada en esta tarea. El número 37 se eligió después de comprobar que ninguna rama pendiente lo usa (`docs-todo-tamano-mapa` y `fix-integracion-funciones` llegan a la 36); si `fix-integracion-funciones` añade una sesión 37 antes de fusionarse, chocará con esta.
+**Segundo prompt:** «¿En el `AGENTS.md` está puesto como norma que el Codex, antes de hacer nada…? Igual primero actualiza al estado actual de los docs».
+
+- Ya estaba, pero en el paso 1 del apartado 3, en medio del documento. Ahora es el **apartado 0, «Antes de hacer nada: ponte al día»**, al principio y marcado como obligatorio: traer lo último de GitHub, volver a leer los documentos tal como están en `main` aunque se crea conocerlos, y mirar las ramas sin fusionar. Si el agente no llega a GitHub, pide un `git pull` y espera.
+- Antes de editar, la IA hizo eso mismo: `main` no había cambiado y ninguna de las ocho ramas nuevas cambia normas que resuma `AGENTS.md` (solo tamaño del mapa, `/api/lan` y la flecha del portador).
+
+**Qué falló y cómo se arregló:**
+
+- **El número de sesión chocaba, justo lo que la norma nueva quería evitar.** La entrada se escribió como sesión 37 tras comprobar las ramas que el portátil conocía, pero el portátil aún no había traído `docs-todo-estilo-menu`, que ya usaba la 37. Al ponerse al día de nuevo apareció; esta entrada pasó a ser la 38. Por eso la norma del diario en `AGENTS.md` dice ahora que la comprobación se hace justo después de un `git fetch`.
+- **La rama se subió sin que esta conversación lo pidiera:** otra conversación pidió una subida y la tarea de Windows sube todas las ramas con commits nuevos. No hizo daño (la rama no choca con `main`), pero significa que el «¿Subo?» de una conversación sube también lo que ha hecho otra.
 
 **Pendiente de investigar por el alumno:** por qué Codex lee `AGENTS.md` y Claude lee `CLAUDE.md`, y cómo se evita que dos archivos de normas se contradigan.
 

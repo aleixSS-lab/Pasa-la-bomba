@@ -2,6 +2,16 @@
 
 Guía rápida para agentes de IA (Codex, ChatGPT y otros) que trabajen en este proyecto, **en el orden en que se hace el trabajo**. Las normas completas están en [`CLAUDE.md`](CLAUDE.md), que vale para cualquier agente, y las de fusionar en [`FUSION.md`](FUSION.md). Si algo de aquí no cuadra con ellos, mandan ellos: avisa al usuario de la diferencia.
 
+## 0. Antes de hacer nada: ponte al día
+
+**Norma obligatoria, antes de leer código, responder sobre el estado del proyecto o tocar ningún archivo.** Varias conversaciones y dos agentes trabajan a la vez, así que lo que recuerdas o lo que tienes en la carpeta puede estar viejo.
+
+1. **Trae lo último de GitHub:** `npm run agente -- estado` (hace `git fetch` y te enseña la rama actual, `main` y las ramas sin fusionar). Si tu entorno no llega a GitHub, **no supongas que estás al día**: pide al usuario que haga `git pull` y espera.
+2. **Vuelve a leer los documentos tal como están ahora en `main`**, aunque creas que los conoces: `CLAUDE.md`, `FUSION.md`, el resumen y la última entrada de `DIARIO.md`, y `TODO.md`. Si alguno contradice lo que recordabas, manda el documento.
+3. **Mira qué hay pendiente en las ramas sin fusionar** antes de empezar, para no duplicar trabajo ni repetir un número de sesión del diario (apartado 3).
+
+Hasta que no hayas hecho esto, no empieces la tarea.
+
 ## 1. Con quién trabajas
 
 - El proyecto es de **Aleix** (trabaja con Claude) y **Adriana** (trabaja con Codex/ChatGPT). Si no sabes con quién hablas, pregúntalo: hace falta para el campo **Autor** del diario.
@@ -25,12 +35,11 @@ Guía rápida para agentes de IA (Codex, ChatGPT y otros) que trabajen en este p
 
 ## 3. Antes de empezar
 
-1. **Ponte al día:** `npm run agente -- estado` (o `git fetch --all` y `git pull` en `main`). Si tu entorno no llega a GitHub, no supongas que estás al día: pide al usuario que haga `git pull`.
-2. **Lee** `CLAUDE.md` (puede haber cambiado), el resumen y la última entrada de `DIARIO.md`, y `TODO.md` (pendientes por secciones `view-`, `game-`…).
-3. **Mira las ramas sin fusionar** (`git branch -r --no-merged origin/main`): si alguien ya está haciendo lo que te piden, avisa antes de duplicarlo.
-4. **Si has clonado el repositorio de cero**, no trae `node_modules/`: pide al usuario que haga doble clic en `probar.bat` en esa carpeta y lee `prueba.log`. Mejor: trabaja en la copia que el usuario ya tiene instalada.
-5. `npm test` para partir de algo que funciona. Si falla, díselo al usuario antes de seguir.
-6. **Crea la rama:** `npm run agente -- rama <prefijo-nombre>`. Sale **siempre de `main` actualizado** y nunca se trabaja en `main`.
+1. **Hecho el apartado 0** (al día con GitHub y documentos releídos). En `TODO.md`, mira si lo que te piden ya está en la lista de pendientes.
+2. **Ramas sin fusionar** (`git branch -r --no-merged origin/main`, después del `git fetch`): si alguien ya está haciendo lo que te piden, avisa antes de duplicarlo.
+3. **Si has clonado el repositorio de cero**, no trae `node_modules/`: pide al usuario que haga doble clic en `probar.bat` en esa carpeta y lee `prueba.log`. Mejor: trabaja en la copia que el usuario ya tiene instalada.
+4. `npm test` para partir de algo que funciona. Si falla, díselo al usuario antes de seguir.
+5. **Crea la rama:** `npm run agente -- rama <prefijo-nombre>`. Sale **siempre de `main` actualizado** y nunca se trabaja en `main`.
 
    | Prefijo | Para qué |
    |---|---|
@@ -48,7 +57,7 @@ Guía rápida para agentes de IA (Codex, ChatGPT y otros) que trabajen en este p
 1. **Prueba:** `npm test`. Si cambia la interfaz, compruébala en el navegador (para Adriana, con una sola pestaña). Lo que no hayas podido probar, dilo.
 2. **Documenta en la misma rama** (`CLAUDE.md` 0 bis):
    - **`DIARIO.md`, siempre:** una entrada al final con **Autor**, **Herramienta** (agente y modelo) y la plantilla de `CLAUDE.md` 7, y el resumen de arriba al día (última actualización y línea de la tabla).
-   - **Número de sesión:** pídelo con `npm run agente -- diario` y **comprueba que ninguna rama sin fusionar lo usa ya** (`git show origin/<rama>:DIARIO.md`). Dos ramas con el mismo número chocan al fusionar; ya pasó con las sesiones 26 a 29.
+   - **Número de sesión:** pídelo con `npm run agente -- diario` y **comprueba que ninguna rama sin fusionar lo usa ya** (`git show origin/<rama>:DIARIO.md`), justo después de un `git fetch`: con una copia vieja de GitHub no ves las ramas más nuevas. Dos ramas con el mismo número chocan al fusionar; ya pasó con las sesiones 26 a 29.
    - **`TODO.md`:** marca con `[x]` y la sesión lo que hayas terminado.
    - **`README.md`, `CLAUDE.md` o este archivo**, si lo que has cambiado les afecta.
 3. **Commit** en tu rama, en castellano, con la dirección anónima de GitHub del usuario como autor (nunca su correo personal).
