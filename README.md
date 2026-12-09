@@ -59,6 +59,7 @@ No hace falta para jugar (usa el enlace de arriba), pero sirve como plan B o par
 |---|---|
 | `probar.bat` | Instala las dependencias y ejecuta la prueba automática. Deja el resultado en `prueba.log`. |
 | `start.bat` | Arranca el servidor y, si está instalado `cloudflared`, el túnel para jugar por internet. Muestra la dirección que hay que compartir. |
+| `empaquetar.bat` | Genera la versión `.exe` (`dist\pasa-la-bomba.exe`). Ver «Versión .exe» más abajo. |
 | `instalar-autosubida.bat` | Para quien desarrolla (una vez por ordenador): permite que los agentes de IA suban los cambios a GitHub cuando les dices que sí, sin clics. Nunca sube `main`. También pone al día con `main` las ramas sin fusionar que se quedan atrás. `quitar-autosubida.bat` lo quita. |
 
 ### Desde la terminal
@@ -74,6 +75,22 @@ npm test        comprueba las reglas y simula una partida con 3 jugadores (unos 
 - **Mismo ordenador:** `http://localhost:3000` (solo sirve para probar).
 - **Misma red WiFi:** `http://IP-del-servidor:3000`. La IP aparece en la consola al arrancar. Si otro PC no puede entrar, permite Node.js en el Firewall de Windows. Algunas redes de centros educativos aíslan los dispositivos entre sí; en ese caso, usa el túnel.
 - **Por internet:** instala `cloudflared` gratis (`winget install --id Cloudflare.cloudflared`) y ejecuta `start.bat`. Comparte la dirección `https://….trycloudflare.com` que aparece; cambia cada vez que se arranca.
+
+### Versión .exe (Windows, sin instalar Node.js)
+
+Además de la web hay una versión que se abre con doble clic en un PC con Windows de 64 bits **sin Node.js**: es el mismo servidor y el mismo cliente empaquetados en un solo archivo, `pasa-la-bomba.exe`. Al abrirlo, la ventana negra muestra la dirección del juego en este PC y la de la red local (la que han de escribir los demás jugadores) y se abre el navegador en `http://localhost:3000`.
+
+**Generarlo** (una vez, en un PC con Windows, [Node.js](https://nodejs.org) 22 o superior e internet):
+
+1. Doble clic en `empaquetar.bat` (o `npm install` y `npm run empaquetar` en la terminal).
+2. La primera vez tarda unos minutos: instala `@yao-pkg/pkg` y descarga el Node base del `.exe`.
+3. El resultado es `dist\pasa-la-bomba.exe` (unos 60-90 MB). `dist\` no se sube a GitHub.
+
+**Usarlo:** copia el `.exe` donde quieras y ábrelo. Windows preguntará por el cortafuegos: permite el acceso en redes privadas, o los demás jugadores no podrán entrar. Para parar el juego, cierra la ventana negra. Si el puerto 3000 está ocupado (otra ventana del juego abierta), lo dice y no arranca; para otro puerto, abre `cmd` en su carpeta y escribe `set PORT=3001` y luego el nombre del `.exe`.
+
+**Cómo funciona:** [`@yao-pkg/pkg`](https://github.com/yao-pkg/pkg) mete en el `.exe` un Node.js, el código del servidor y la carpeta `public/` (`pkg.assets` en `package.json`); el punto de entrada es `scripts/exe.js`. La carpeta del cliente se puede cambiar con la variable `PUBLIC_DIR`. Las razones de esta herramienta están en el `DIARIO.md`.
+
+**Limitaciones:** el `.exe` no está firmado, así que SmartScreen o el antivirus pueden avisar («Windows protegió su PC»: Más información → Ejecutar de todos modos). No incluye el túnel de `cloudflared`; para jugar por internet sigue valiendo la web de Render o `start.bat`.
 
 ## API
 

@@ -11,6 +11,10 @@ const CONFIG = require('./config');
 const game = require('./game');
 
 const PORT = process.env.PORT || 3000;
+// Carpeta con el cliente (HTML, CSS, JS). Por defecto, la de al lado del servidor; PUBLIC_DIR permite
+// ponerla en otro sitio (por ejemplo junto al .exe). Dentro del .exe, __dirname apunta al sistema de
+// archivos virtual de pkg y la carpeta va incluida (ver «assets» en package.json).
+const PUBLIC_DIR = process.env.PUBLIC_DIR || path.join(__dirname, '..', 'public');
 const MIN_PLAYERS = 2;
 const MAX_PLAYERS = 8;
 const CODE_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -31,7 +35,7 @@ const app = express();
 const server = http.createServer(app);
 const io = new Server(server);
 
-app.use(express.static(path.join(__dirname, '..', 'public')));
+app.use(express.static(PUBLIC_DIR));
 
 // Endpoint que devuelve el estado de una partida y quién ha ganado.
 app.get('/api/games/:id', (req, res) => {
@@ -726,4 +730,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { start, io };
+module.exports = { start, io, server, lanAddresses };

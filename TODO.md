@@ -57,14 +57,17 @@ Lista de lo que queda por hacer en **Pasa la bomba**. Se amplía desde una conve
 
 - [ ] Una partida real con otra persona desde otro PC, en la web de Render. *(Sesiones 3, 7 y 12.)*
 - [ ] Probar `start.bat` y el túnel (plan B). *(Sesión 1.)*
+- [ ] Construir y probar el `.exe` en Windows: doble clic en `empaquetar.bat`, abrir `dist\pasa-la-bomba.exe`, comprobar que sale el navegador y que entra un segundo PC por la IP de la red. Si pkg falla con `node24-win-x64`, ver «Problemas» en la entrada del diario. *(Sesión 27, ampliación 21.)*
+- [ ] Tras el primer `npm install` con internet, subir el `package-lock.json` actualizado (no se ha podido regenerar desde la nube). *(Sesión 27, ampliación 21.)*
 
 ## Solo si se pide expresamente (`CLAUDE.md` los excluye)
 
 - [ ] Sonido con la Web Audio API, sin archivos ni dependencias y con botón de silencio. *(Sesión 12.)*
 - [ ] Selector de idiomas con catalán (`i18n.js` ya lo prepara). *(Sesiones 5 y 12.)*
-- [ ] Versión `.exe` además de la web (sin decidir qué incluye; necesita una herramienta de empaquetado). *(Sesión 5.)*
 
 ## Hecho (de las listas anteriores)
+
+- [x] Versión `.exe` además de la web: servidor + cliente empaquetados con `@yao-pkg/pkg` (`empaquetar.bat`, `npm run empaquetar`). Falta probar el build real en Windows. *(Sesión 27, ampliación 21.)*
 
 - [x] Optimización del dibujo: gadgets y monedas recortados y desde imágenes. *(Sesión 27, ampliación 13.)*
 - [x] Selector de tamaño de mapa (pequeño 24×18, normal 40×30 y grande 60×45), con gadgets y monedas en proporción a las casillas libres. *(Sesión 27, ampliación 6.)*

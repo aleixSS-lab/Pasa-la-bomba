@@ -100,6 +100,7 @@ Requisitos del enunciado que no se pueden perder:
 - **Plan B: el portátil del alumno** (Windows x64, Ryzen 7 7435HS) con `npm start`, por la misma WiFi (`http://IP-del-portátil:3000`) o por internet con el túnel de `start.bat`. El mismo código tiene que funcionar en los dos sitios sin cambios.
 - Nunca escribas una URL fija en el código. El cliente usa siempre rutas relativas y `window.location`.
 - No hay base de datos. El estado de las partidas vive en memoria.
+- **Versión `.exe` (sesión 27, ampliación 21).** Además de la web, `empaquetar.bat` (o `npm run empaquetar`) genera `dist/pasa-la-bomba.exe` con **`@yao-pkg/pkg`** (devDependency, solo para construir; nada nuevo en el código del juego). Configuración en `package.json`: `bin` = `scripts/exe.js` (punto de entrada: arranca `server/index.js`, enseña la IP local y la de la red y abre el navegador en `http://localhost:PORT`), `pkg.assets` = `public/**/*` y `pkg.targets` = `node24-win-x64`. Reglas para no romper el empaquetado: la carpeta del cliente la da `PUBLIC_DIR` (por defecto `public/` junto al servidor); no leas archivos con rutas que pkg no detecte (`path.join(__dirname, ...)` con más de dos argumentos o variables) sin añadirlos a `pkg.assets`; no guardes nada en disco; el servidor sigue siendo el mismo que en Render. Prueba sin Windows: `test/exe.js`. **El build real solo se puede hacer en Windows con internet (los agentes de la nube no pueden):** pide al alumno que haga doble clic en `empaquetar.bat` y abra el `.exe`. Motivos de la elección y alternativas (Node SEA, nexe) en `DIARIO.md`.
 - **Descartados** (sesión 7): Vercel, porque en el plan gratuito cada conexión se corta a los 5 minutos y cada jugador puede caer en una instancia distinta; y Supabase, porque obligaba a mover el servidor del juego al navegador del máster.
 
 ## 3. Stack cerrado
@@ -110,6 +111,7 @@ Requisitos del enunciado que no se pueden perder:
 | Cliente | HTML, CSS, Canvas 2D y JavaScript sin framework ni paso de compilación |
 | Pruebas | `socket.io-client` como dependencia de desarrollo, para simular jugadores |
 | Publicación | Render, plan gratuito (sección 2); túnel `cloudflared` como plan B |
+| Versión `.exe` | `@yao-pkg/pkg`, solo como devDependency de construcción (sección 2); autorizada por el usuario en la sesión 27, ampliación 21 |
 
 Está prohibido añadir cualquier otra librería, framework, bundler o servicio externo sin permiso explícito del usuario. Si crees que hace falta una, explica por qué, espera el visto bueno y anótalo en el diario.
 
@@ -132,6 +134,7 @@ DevChallenge3/
 ├── TODO.md                ajustes pendientes por sección (view-, game-, net-, fix-…); se marcan al hacerlos
 ├── package.json
 ├── start.bat              arranca servidor + túnel y muestra la URL
+├── empaquetar.bat         genera la versión .exe (dist/pasa-la-bomba.exe) con @yao-pkg/pkg; ver «Versión .exe» en la sección 2
 ├── probar.bat             instala dependencias, ejecuta la prueba y guarda prueba.log (ignorado por git)
 ├── subir.bat              sube a GitHub la rama actual con doble clic (local, ignorado por git; ahora es el plan B)
 ├── autosubida.ps1         sube las ramas con commits nuevos cuando existe .subir-ahora, y avanza main hasta una rama cuando existe .fusionar-main; en cada vuelta pone al día con main las ramas sin fusionar que se han quedado atrás
@@ -332,7 +335,6 @@ Es lo primero que ve quien abre el repositorio en GitHub (el profesorado incluid
 
 Ideas sin decidir (no las empieces sin que el usuario lo pida y concrete):
 
-- **Versión `.exe`** además de la web. Todavía no está decidido si el `.exe` solo arranca el servidor (para no instalar Node.js) o es el juego completo en una ventana. Cualquiera de las dos necesita una herramienta de empaquetado que hoy no está en el stack (sección 3): propón opciones, espera el visto bueno y anótalo en el diario.
 - Selector de idiomas.
 
 Se juega **solo en PC con teclado**. No hacen falta controles táctiles.
@@ -346,6 +348,7 @@ npm install     instala dependencias
 npm start       arranca el servidor en http://localhost:3000
 npm test        comprueba las reglas y simula una partida completa (tarda unos 10 segundos)
 https://pasa-la-bomba-0db0.onrender.com   el juego publicado (rama main)
+npm run empaquetar   genera dist/pasa-la-bomba.exe (solo en Windows; lo hace empaquetar.bat con doble clic)
 start.bat       plan B: arranca servidor y túnel en el portátil, y muestra la URL para compartir
 npm run agente -- <orden>   comandos para agentes (ver «9 bis»): estado, rama, subir, fusionar, diario
 probar.bat      npm install + npm test con doble clic; deja el resultado en prueba.log

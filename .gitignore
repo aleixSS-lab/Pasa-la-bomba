@@ -6,3 +6,4 @@ subir.bat
 .fusionar-main
 
 .servidor.pid
+dist/
