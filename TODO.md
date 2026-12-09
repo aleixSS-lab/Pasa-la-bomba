@@ -81,5 +81,6 @@ Lista de lo que queda por hacer en **Pasa la bomba**. Se amplía desde una conve
 - [x] Interfaz que se aclara si un jugador pasa por debajo; minimapa oculto al portador; lupa; imán. *(Sesión 28.)*
 - [x] Bots en la sala. *(Sesión 29.)*
 - [x] Gadgets nuevos: hielo y escudo (y además reloj). Los portales ya los cubren los estanques. *(Sesión 39.)*
+- [x] Más gadgets: intercambio (Pasa la bomba) y moneda doble (Coin Rush), equilibrados con `scripts/simular-gadgets.js`. *(Sesión 27, ampliación 22.)* Quedan sin hacer: niebla y salto.
 - [x] Descripción de «Cómo se juega» según el modo elegido (Pasa la bomba o Coin Rush), en la pantalla de inicio. *(Sesión 32; pedido el 30-11.)*
 - [x] Botón para volver a jugar con la misma sala.

@@ -666,7 +666,10 @@ socket.on('game_event', (event) => {
     if (event.effectType === 'explosive') announce(t('announce_explosive_bomb'));
     if (event.bombType === 'mystery') announce(t('announce_mystery_bomb'));
   } else if (event.type === 'gadget' && event.by === me) {
-    notify(t(event.kind === 'clock' ? (event.delta > 0 ? 'announce_clock_up' : (event.delta < 0 ? 'announce_clock_down' : 'announce_clock_none')) : `announce_${event.kind}`));
+    if (event.kind === 'swap') notify(event.with ? t('announce_swap', { name: playerById(event.with).name }) : t('announce_swap_none'));
+    else notify(t(event.kind === 'clock' ? (event.delta > 0 ? 'announce_clock_up' : (event.delta < 0 ? 'announce_clock_down' : 'announce_clock_none')) : `announce_${event.kind}`));
+  } else if (event.type === 'gadget' && event.kind === 'swap' && event.with === me) {
+    notify(t('announce_swapped', { name: playerById(event.by).name }));
   } else if (event.type === 'zone_warn') {
     announce(t('announce_zone_warn', { n: event.seconds }));
   } else if (event.type === 'zone_shrink') {
@@ -675,7 +678,7 @@ socket.on('game_event', (event) => {
   } else if (event.type === 'teleport' && event.by === me) {
     notify(t('announce_teleport'));
   } else if (event.type === 'coin' && event.by === me) {
-    notify(t('coin_collected'));
+    notify(t(event.value > 1 ? 'coin_collected_2' : 'coin_collected'));
   }
 });
 

@@ -24,6 +24,8 @@ const Sound = (() => {
     explosion: [{ noise: true, filter: [2400, 120], d: 0.7, g: 1 }, { f: [140, 35], d: 0.6, type: 'sine', g: 1 }],
     coin:      [{ f: [988, 988], d: 0.07, type: 'sine', g: 0.7 }, { at: 0.07, f: [1319, 1319], d: 0.16, type: 'sine', g: 0.7 }],
     gadget:    [{ f: [523, 784], d: 0.14, type: 'triangle', g: 0.8 }],
+    swap:      [{ f: [392, 784], d: 0.1, type: 'triangle', g: 0.8 }, { at: 0.1, f: [784, 392], d: 0.1, type: 'triangle', g: 0.8 }],
+    coin2:     [{ f: [988, 988], d: 0.06, type: 'sine', g: 0.7 }, { at: 0.06, f: [1319, 1319], d: 0.06, type: 'sine', g: 0.7 }, { at: 0.12, f: [1760, 1760], d: 0.16, type: 'sine', g: 0.7 }],
     tick:      [{ f: [880, 880], d: 0.05, type: 'square', g: 0.45 }],
     tickFast:  [{ f: [1320, 1320], d: 0.06, type: 'square', g: 0.6 }],
     zoneWarn:  [{ f: [196, 196], d: 0.18, type: 'triangle', g: 0.9 }, { at: 0.26, f: [196, 196], d: 0.18, type: 'triangle', g: 0.9 }],
@@ -49,8 +51,10 @@ const Sound = (() => {
         return event.from === me ? 'pass' : null;   // la bomba de otros no suena: ya está el marcador y el aviso
       }
       case 'explosion': return 'explosion';
-      case 'gadget': return event.by === me ? 'gadget' : null;
-      case 'coin': return event.by === me ? 'coin' : null;
+      case 'gadget':
+        if (event.kind === 'swap' && event.with) return event.by === me || event.with === me ? 'swap' : null;   // suena a los dos que cambian de sitio
+        return event.by === me ? 'gadget' : null;
+      case 'coin': return event.by === me ? (event.value > 1 ? 'coin2' : 'coin') : null;
       case 'sprint': return event.by === me ? 'sprint' : null;
       case 'zone_warn': return 'zoneWarn';
       case 'zone_shrink': return 'zoneShrink';

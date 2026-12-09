@@ -150,7 +150,7 @@ function itemCount(per100, free, theme) {
 }
 
 // Gadgets de la partida: los tres de siempre y el hielo en los dos modos y, según el modo, sus objetos propios
-// (lupa, escudo y reloj en Pasa la bomba; imán en Coin Rush). La cantidad depende de las casillas libres del mapa.
+// (lupa, escudo, reloj e intercambio en Pasa la bomba; imán y moneda doble en Coin Rush). La cantidad depende de las casillas libres del mapa.
 function gadgetList(mode, free, theme) {
   const count = (per100) => itemCount(per100, free, theme);
   const countSpecial = (per100) => Math.max(CONFIG.LENS_MAGNET_MIN, count(per100));   // lupas e imanes: nunca menos del mínimo
@@ -161,8 +161,12 @@ function gadgetList(mode, free, theme) {
     for (let i = 0; i < countSpecial(CONFIG.LENS_GADGETS); i++) list.push('lens');
     for (let i = 0; i < count(CONFIG.SHIELD_GADGETS); i++) list.push('shield');
     for (let i = 0; i < count(CONFIG.CLOCK_GADGETS); i++) list.push('clock');
+    for (let i = 0; i < count(CONFIG.SWAP_GADGETS); i++) list.push('swap');
   }
-  if (mode === 'coinRush') for (let i = 0; i < countSpecial(CONFIG.MAGNET_GADGETS); i++) list.push('magnet');
+  if (mode === 'coinRush') {
+    for (let i = 0; i < countSpecial(CONFIG.MAGNET_GADGETS); i++) list.push('magnet');
+    for (let i = 0; i < count(CONFIG.DOUBLE_GADGETS); i++) list.push('double');
+  }
   return list;
 }
 
@@ -238,6 +242,7 @@ function createGame(playerList, theme = 'forest', mode = 'bomb', size = 'normal'
       alive: true, outOrder: 0, inPond: false, teleportReadyAt: 0, // eliminación y salto de estanque
       frozenUntil: 0, slowUntil: 0, boostUntil: 0, immuneUntil: 0, lensUntil: 0, magnetUntil: 0,
       iceUntil: 0, vx: 0, vy: 0,          // hielo: hasta cuándo patina y su velocidad actual (con inercia)
+      doubleUntil: 0,                     // moneda doble: hasta cuándo cada moneda recogida vale 2
       shieldUntil: 0,                     // escudo: hasta cuándo no pueden pasarle la bomba
       sprintUntil: 0, sprintReadyAt: 0,   // esprint: hasta cuándo dura y desde cuándo se puede repetir
       coins: 0,
@@ -496,6 +501,25 @@ function usePonds(game, p, events) {
   events.push({ type: 'teleport', by: p.id, from, to: { x: p.x, y: p.y } });
 }
 
+// Intercambio: quien lo pisa cambia de sitio con un jugador vivo al azar. Nunca con quien lleva una bomba (ni si el que lo pisa
+// la lleva: así no sirve para colocarse junto al portador ni para librarse de él a golpe de suerte), ni con quien está en un
+// estanque (al aparecer allí se teletransportaría). Los dos quedan SWAP_IMMUNITY segundos sin poder recibir la bomba, para que
+// un cambio al azar nunca sea la causa de que alguien la reciba. Sin candidato, se gasta sin efecto. Devuelve el otro jugador.
+function swapPlaces(game, p) {
+  const options = alivePlayers(game).filter((o) => o.id !== p.id && !holdsBomb(game, o.id) && !pondAt(game, o.x, o.y));
+  if (!options.length) return null;
+  const other = options[rand(options.length)];
+  const from = { x: other.x, y: other.y };
+  [p.x, other.x] = [other.x, p.x];
+  [p.y, other.y] = [other.y, p.y];
+  for (const q of [p, other]) {
+    q.vx = 0;                                     // sin la inercia del hielo del sitio anterior
+    q.vy = 0;
+    q.immuneUntil = Math.max(q.immuneUntil, game.time + CONFIG.SWAP_IMMUNITY);
+  }
+  return { other, from };
+}
+
 function useGadgets(game, p, events) {
   for (const g of game.gadgets.values()) {
     if (Math.hypot(g.x - p.x, g.y - p.y) >= RADIUS + GADGET_RADIUS) continue;
@@ -507,6 +531,8 @@ function useGadgets(game, p, events) {
     if (g.type === 'magnet') p.magnetUntil = game.time + CONFIG.MAGNET_SECONDS;
     if (g.type === 'ice') p.iceUntil = game.time + CONFIG.ICE_SECONDS;
     if (g.type === 'shield') p.shieldUntil = game.time + CONFIG.SHIELD_SECONDS;
+    if (g.type === 'double') p.doubleUntil = game.time + CONFIG.DOUBLE_SECONDS;
+    const swapped = g.type === 'swap' ? swapPlaces(game, p) : null;
     // Reloj: suma tiempo a la bomba de quien la lleva (solo a la suya) y se lo resta a todas las bombas en juego si lo pisa
     // alguien que no lleva ninguna. Sin bomba en juego no hace nada.
     let delta = 0;
@@ -525,7 +551,9 @@ function useGadgets(game, p, events) {
     }
     if (g.type === 'boost') p.stats.boosts++;
     if (g.type === 'trap') p.stats.traps++;
-    events.push({ type: 'gadget', kind: g.type, by: p.id, removed: g.id, added: respawnGadget(game, g.type), delta });
+    const event = { type: 'gadget', kind: g.type, by: p.id, removed: g.id, added: respawnGadget(game, g.type), delta };
+    if (g.type === 'swap') Object.assign(event, { with: swapped ? swapped.other.id : null, a: { x: p.x, y: p.y }, b: swapped ? swapped.from : null });
+    events.push(event);
   }
 }
 
@@ -608,10 +636,11 @@ function updateCoins(game, events) {
     for (const coin of game.coins.values()) {
       if (Math.hypot(coin.x - p.x, coin.y - p.y) > reach) continue;
       game.coins.delete(coin.id);
-      p.coins++;
-      p.stats.coins++;
+      const value = game.time < p.doubleUntil ? 2 : 1;   // con la moneda doble, cada moneda vale 2
+      p.coins += value;
+      p.stats.coins += value;
       game.pendingCoins.push({ id: coin.id, at: game.time + CONFIG.COIN_RESPAWN_SECONDS });
-      events.push({ type: 'coin', by: p.id, id: coin.id, x: coin.x, y: coin.y, magnet });
+      events.push({ type: 'coin', by: p.id, id: coin.id, x: coin.x, y: coin.y, magnet, value });
       if (!magnet) break;
     }
   }
@@ -911,11 +940,11 @@ function findWinner(game) {
 }
 
 // Efectos activos de un jugador, para que el cliente los dibuje: t = trampa, g = chicle, b = acelerador, s = esprint,
-// l = lupa, m = imán, i = hielo, h = escudo.
+// l = lupa, m = imán, i = hielo, h = escudo, d = moneda doble.
 function effectsOf(game, p) {
   return (game.time < p.frozenUntil ? 't' : '') + (game.time < p.slowUntil ? 'g' : '') + (game.time < p.boostUntil ? 'b' : '')
     + (game.time < p.sprintUntil ? 's' : '') + (game.time < p.lensUntil ? 'l' : '') + (game.time < p.magnetUntil ? 'm' : '')
-    + (game.time < p.iceUntil ? 'i' : '') + (game.time < p.shieldUntil ? 'h' : '');
+    + (game.time < p.iceUntil ? 'i' : '') + (game.time < p.shieldUntil ? 'h' : '') + (game.time < p.doubleUntil ? 'd' : '');
 }
 
 // Segundos que faltan para poder volver a esprintar (0 = listo).

@@ -8,8 +8,8 @@ const Game = (() => {
   const SHAPES = ['circle', 'square', 'triangle', 'diamond', 'star', 'hexagon', 'cross', 'pentagon'];
   const SYMBOLS = ['●', '■', '▲', '◆', '★', '⬢', '✚', '⬟'];
   // Efectos activos que envía el servidor para cada jugador: t = trampa, g = chicle, b = acelerador, l = lupa, m = imán,
-  // i = hielo, h = escudo (el esprint, s, no tiene icono).
-  const EFFECTS = { t: 'trap', g: 'gum', b: 'boost', l: 'lens', m: 'magnet', i: 'ice', h: 'shield' };
+  // i = hielo, h = escudo, d = moneda doble (el esprint, s, no tiene icono).
+  const EFFECTS = { t: 'trap', g: 'gum', b: 'boost', l: 'lens', m: 'magnet', i: 'ice', h: 'shield', d: 'double' };
   const THEMES = {
     forest: { floor: '#75cf7a', detail: '#a4e584', shade: '#55ad6c', obstacle: '#207353' },
     desert: { floor: '#75cf7a', detail: '#a4e584', shade: '#55ad6c', obstacle: '#8c573a' },
@@ -48,9 +48,10 @@ const Game = (() => {
     frozen: ['#64e7ff', '#e9fbff', '#2ea8d4'],
     explosive: ['#ff713c', '#ffd43b', '#a63c22'],
     normal: ['#ffd43b', '#fff3bf', '#ff9f1c'],
+    swap: ['#b197fc', '#ece5ff', '#7048e8'],
   };
-  const BLAST_FLAT = [].concat(BLAST_COLORS.normal, BLAST_COLORS.frozen, BLAST_COLORS.explosive);   // color de chispa = tipo * 3 + tono
-  const BLAST_KIND = { normal: 0, frozen: 1, explosive: 2 };
+  const BLAST_FLAT = [].concat(BLAST_COLORS.normal, BLAST_COLORS.frozen, BLAST_COLORS.explosive, BLAST_COLORS.swap);   // color de chispa = tipo * 3 + tono
+  const BLAST_KIND = { normal: 0, frozen: 1, explosive: 2, swap: 3 };
   const SHAKE_MS = 260;             // temblor corto y suave de la pantalla al explotar
   const SHAKE_PX = 5;
   const shake = { start: -1e9, amp: 0, x: 0, y: 0 };
@@ -131,6 +132,13 @@ const Game = (() => {
     if (event.type === 'gadget') {
       gadgets.delete(event.removed);
       gadgets.set(event.added.id, event.added);
+      if (event.kind === 'swap' && event.with) {      // intercambio: los dos saltan al sitio del otro sin deslizarse, con un anillo violeta en cada punto
+        for (const [id, at] of [[event.by, event.a], [event.with, event.b]]) {
+          const q = players.get(id);
+          if (q) Object.assign(q, { x: at.x, y: at.y, drawX: at.x, drawY: at.y });
+          blasts.push({ x: at.x, y: at.y, radius: 60, effectType: 'swap', start: performance.now() });
+        }
+      }
     } else if (event.type === 'teleport') {
       const p = players.get(event.by);
       if (p) Object.assign(p, { x: event.to.x, y: event.to.y, drawX: event.to.x, drawY: event.to.y });
@@ -337,6 +345,15 @@ const Game = (() => {
         ctx.beginPath();
         ctx.arc(p.drawX, p.drawY, map.magnetRadius, 0, Math.PI * 2);
         ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+      if (p.fx.includes('d')) {                       // moneda doble: aro dorado alrededor del jugador
+        ctx.save();
+        ctx.strokeStyle = '#ffd43b';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(p.drawX, p.drawY, map.radius + 5, 0, Math.PI * 2);
         ctx.stroke();
         ctx.restore();
       }
@@ -1255,6 +1272,55 @@ const Game = (() => {
     c.lineCap = 'butt';
   }
 
+  // Intercambio: disco violeta con dos flechas que se cruzan, una hacia cada lado.
+  function drawSwap(c, x, y, s) {
+    circle(c, x, y, s * 0.95);
+    c.fillStyle = '#7048e8';
+    c.fill();
+    c.strokeStyle = DARK;
+    c.lineWidth = s * 0.2;
+    c.stroke();
+    c.strokeStyle = '#f3f0ff';
+    c.fillStyle = '#f3f0ff';
+    c.lineWidth = s * 0.15;
+    c.lineCap = 'round';
+    c.lineJoin = 'round';
+    for (const side of SIDES) {                   // arriba hacia la derecha (side = 1) y abajo hacia la izquierda (side = -1)
+      const yy = y - side * s * 0.3;
+      c.beginPath();
+      c.moveTo(x - side * s * 0.5, yy);
+      c.lineTo(x + side * s * 0.3, yy);
+      c.stroke();
+      c.beginPath();                              // punta de la flecha
+      c.moveTo(x + side * s * 0.58, yy);
+      c.lineTo(x + side * s * 0.22, yy - s * 0.26);
+      c.lineTo(x + side * s * 0.22, yy + s * 0.26);
+      c.closePath();
+      c.fill();
+    }
+    c.lineCap = 'butt';
+    c.lineJoin = 'miter';
+  }
+
+  // Moneda doble: moneda dorada con un 2 grande en el centro.
+  function drawDouble(c, x, y, s) {
+    circle(c, x, y, s * 0.95);
+    c.fillStyle = '#fcc419';
+    c.fill();
+    c.strokeStyle = DARK;
+    c.lineWidth = s * 0.2;
+    c.stroke();
+    circle(c, x, y, s * 0.68);
+    c.strokeStyle = '#e67700';
+    c.lineWidth = s * 0.1;
+    c.stroke();
+    c.fillStyle = DARK;                           // el número 2 con el mismo trazo en todas las paletas
+    c.font = `bold ${Math.round(s * 1.15)}px system-ui, sans-serif`;
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillText('2', x, y + s * 0.06);
+  }
+
   // Imán de herradura: rojo con las puntas plateadas, abierto hacia arriba.
   function drawMagnet(c, x, y, s) {
     const r = s * 0.5;
@@ -1349,7 +1415,7 @@ const Game = (() => {
     }
   }
 
-  const ICONS = { trap: drawTrap, gum: drawGum, boost: drawBoost, lens: drawLens, magnet: drawMagnet, ice: drawIce, shield: drawShield, clock: drawClock, bomb: drawBombIcon };
+  const ICONS = { trap: drawTrap, gum: drawGum, boost: drawBoost, lens: drawLens, magnet: drawMagnet, ice: drawIce, shield: drawShield, clock: drawClock, swap: drawSwap, double: drawDouble, bomb: drawBombIcon };
 
   function drawIcon(c, type, x, y, s, variant, fuse) {
     c.save();

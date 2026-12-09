@@ -157,6 +157,43 @@ function testRules() {
   assert.ok(run(g, 0.1).events.some((e) => e.type === 'pass' && e.from === 'A'), 'el portador con escudo sí puede pasar la bomba');
   ok(`escudo: solo en Pasa la bomba, ${CONFIG.SHIELD_GADGETS} por cada 100 casillas libres, ${CONFIG.SHIELD_SECONDS} s sin poder recibir la bomba`);
 
+  // Intercambio: solo en Pasa la bomba; cambias de sitio con un jugador vivo al azar que no lleve bomba (ni en un estanque) y ninguno
+  // de los dos puede recibir la bomba durante SWAP_IMMUNITY segundos. Sin candidato se gasta sin efecto.
+  c = counts('bomb');
+  assert.strictEqual(c.found.swap, c.expected(CONFIG.SWAP_GADGETS));
+  assert.strictEqual(types('coinRush').filter((x) => x === 'swap').length, 0);
+  g = arena(['A', 'B', 'C', 'D']);
+  const spot = (name) => [g.players.get(name).x, g.players.get(name).y];
+  const [aAt, bAt, cAt, dAt] = ['A', 'B', 'C', 'D'].map(spot);
+  g.bombs = [{ holderId: 'C', left: 99, pause: 0, type: 'standard' }];   // C lleva la bomba: nunca es candidato
+  g.gadgets.set(999, { id: 999, type: 'swap', x: aAt[0], y: aAt[1] });
+  let swapEvent = run(g, 0.05).events.find((e) => e.type === 'gadget' && e.kind === 'swap');
+  g.gadgets.clear();
+  assert.ok(swapEvent && swapEvent.added.type === 'swap');
+  assert.ok(['B', 'D'].includes(swapEvent.with), 'solo cambia con jugadores sin bomba');
+  assert.deepStrictEqual(spot('C'), cAt, 'el portador no se mueve');
+  const swapPartner = g.players.get(swapEvent.with);
+  assert.deepStrictEqual(spot('A'), swapEvent.with === 'B' ? bAt : dAt);
+  assert.deepStrictEqual([swapPartner.x, swapPartner.y], aAt, 'el otro jugador acaba donde estaba quien lo pisó');
+  assert.deepStrictEqual(swapEvent.a, { x: g.players.get('A').x, y: g.players.get('A').y });
+  assert.ok(g.players.get('A').immuneUntil > g.time && swapPartner.immuneUntil > g.time, 'los dos quedan sin poder recibir la bomba');
+  // Sin otros candidatos (solo A y el portador): se gasta sin efecto y A se queda donde está.
+  g = arena(['A', 'C']);
+  g.bombs = [{ holderId: 'C', left: 99, pause: 0, type: 'standard' }];
+  g.gadgets.set(999, { id: 999, type: 'swap', x: 100, y: 100 });
+  swapEvent = run(g, 0.05).events.find((e) => e.type === 'gadget' && e.kind === 'swap');
+  assert.ok(swapEvent && swapEvent.with === null);
+  assert.deepStrictEqual([g.players.get('A').x, g.players.get('A').y], [100, 100]);
+  // El portador que lo pisa también cambia con un jugador sin bomba, y quien llega a su sitio no recibe la bomba de golpe.
+  g = arena(['A', 'B', 'C']);
+  Object.assign(g.players.get('C'), { x: 130, y: 100 });   // C pegado a A: al llegar a su sitio quedaría tocando al portador
+  g.bombs = [{ holderId: 'A', left: 99, pause: 0, type: 'standard' }];
+  g.gadgets.set(999, { id: 999, type: 'swap', x: 100, y: 100 });
+  swapEvent = run(g, 0.05).events.find((e) => e.type === 'gadget' && e.kind === 'swap');
+  assert.ok(swapEvent && ['B', 'C'].includes(swapEvent.with));
+  assert.ok(!run(g, CONFIG.SWAP_IMMUNITY - 0.3).events.some((e) => e.type === 'pass'), 'tras el intercambio nadie recibe la bomba durante SWAP_IMMUNITY');
+  ok(`intercambio: solo en Pasa la bomba, ${CONFIG.SWAP_GADGETS} por cada 100 casillas libres, cambia con un jugador sin bomba y da ${CONFIG.SWAP_IMMUNITY} s sin recibirla`);
+
   // Reloj: solo en Pasa la bomba; +CLOCK_BONUS si lo pisa el portador, -CLOCK_PENALTY si lo pisa otro, nada sin bomba.
   c = counts('bomb');
   assert.strictEqual(c.found.clock, c.expected(CONFIG.CLOCK_GADGETS));
@@ -305,6 +342,7 @@ function testRules() {
   assert.strictEqual(g.coins.size, game.itemCount(CONFIG.COINS_PER_100_FREE, g.reachable.length, g.theme));
   // Aísla una única moneda para que las apariciones aleatorias no puedan empatar.
   g.coins.clear();
+  g.gadgets.clear();                              // un gadget justo ahí (p. ej. moneda doble) cambiaría lo que vale la moneda
   const coin = { id: g.nextCoinId++, x: 100, y: 100 };
   g.coins.set(coin.id, coin);
   Object.assign(g.players.get('A'), { x: coin.x, y: coin.y });
@@ -347,6 +385,34 @@ function testRules() {
   run(g, CONFIG.MAGNET_SECONDS);
   assert.ok(!game.effectsOf(g, holder).includes('m'), 'el imán se acaba a los MAGNET_SECONDS');
   ok(`imán: solo en Coin Rush, ${CONFIG.MAGNET_GADGETS} por cada 100 casillas libres, ${CONFIG.MAGNET_SECONDS} s recogiendo monedas a ${CONFIG.MAGNET_RADIUS} casillas`);
+
+  // Moneda doble: solo en Coin Rush; durante DOUBLE_SECONDS cada moneda vale 2 (también en las estadísticas) y luego vuelve a valer 1.
+  c = counts('coinRush');
+  assert.strictEqual(c.found.double, c.expected(CONFIG.DOUBLE_GADGETS));
+  assert.strictEqual(types('bomb').filter((x) => x === 'double').length, 0);
+  g.coins.clear();
+  g.pendingCoins = [];                            // sin reapariciones al azar que caigan sobre el jugador y cambien la cuenta
+  Object.assign(holder, { x: 400, y: 400, coins: 0 });
+  holder.stats.coins = 0;
+  g.gadgets.set(999, { id: 999, type: 'double', x: holder.x, y: holder.y });
+  assert.ok(game.step(g, 0.05).events.some((e) => e.type === 'gadget' && e.kind === 'double' && e.added.type === 'double'));
+  g.gadgets.clear();
+  assert.ok(game.effectsOf(g, holder).includes('d'), 'con la moneda doble recién cogida, efecto «d»');
+  const putCoin = () => { g.pendingCoins = []; const k = { id: g.nextCoinId++, x: holder.x, y: holder.y }; g.coins.set(k.id, k); };
+  putCoin();
+  r = game.step(g, 0.05);
+  assert.strictEqual(holder.coins, 2, 'con la moneda doble, una moneda vale 2');
+  assert.strictEqual(holder.stats.coins, 2);
+  assert.ok(r.events.some((e) => e.type === 'coin' && e.value === 2));
+  g.pendingCoins = [];
+  run(g, CONFIG.DOUBLE_SECONDS);
+  g.coins.clear();
+  assert.ok(!game.effectsOf(g, holder).includes('d'), 'la moneda doble se acaba a los DOUBLE_SECONDS');
+  putCoin();
+  r = game.step(g, 0.05);
+  assert.strictEqual(holder.coins, 3, 'sin la moneda doble, una moneda vuelve a valer 1');
+  assert.ok(r.events.some((e) => e.type === 'coin' && e.value === 1));
+  ok(`moneda doble: solo en Coin Rush, ${CONFIG.DOUBLE_GADGETS} por cada 100 casillas libres, monedas a 2 durante ${CONFIG.DOUBLE_SECONDS} s`);
 }
 
 // Bots: el portador persigue, quien no la lleva huye, en Coin Rush recogen monedas y aguantan partidas enteras.
@@ -1012,7 +1078,7 @@ function testMapSizes() {
 
         // Cantidad de gadgets: la que da la fórmula con las casillas libres de este mapa.
         const per100 = [CONFIG.GADGETS_PER_TYPE, CONFIG.GADGETS_PER_TYPE, CONFIG.GADGETS_PER_TYPE, CONFIG.ICE_GADGETS,
-          CONFIG.SHIELD_GADGETS, CONFIG.CLOCK_GADGETS];
+          CONFIG.SHIELD_GADGETS, CONFIG.CLOCK_GADGETS, CONFIG.SWAP_GADGETS];
         const lenses = Math.max(CONFIG.LENS_MAGNET_MIN, game.itemCount(CONFIG.LENS_GADGETS, g.reachable.length, theme));
         assert.strictEqual(g.gadgets.size, lenses + per100.reduce((sum, v) => sum + game.itemCount(v, g.reachable.length, theme), 0));
         densities[size].gadgets += g.gadgets.size;
@@ -1039,9 +1105,10 @@ function testMapSizes() {
       const rush = game.createGame([], theme, 'coinRush', 'normal');
       coins += rush.coins.size;
       total.magnet = (total.magnet || 0) + [...rush.gadgets.values()].filter((x) => x.type === 'magnet').length;
+      total.double = (total.double || 0) + [...rush.gadgets.values()].filter((x) => x.type === 'double').length;
     }
     for (const type of ['trap', 'gum', 'boost', 'ice']) near(total[type] / maps, 8, 0.4, `Normal/${theme}: ${type}`);
-    for (const type of ['lens', 'shield', 'clock', 'magnet']) near(total[type] / maps, 4, 0.4, `Normal/${theme}: ${type}`);
+    for (const type of ['lens', 'shield', 'clock', 'swap', 'magnet', 'double']) near(total[type] / maps, 4, 0.4, `Normal/${theme}: ${type}`);
     near(coins / maps, 44, 1.5, `Normal/${theme}: monedas`);
   }
   ok('el mapa Normal conserva de media 8 gadgets de cada tipo, 4 propios del modo y 44 monedas en los tres temas');

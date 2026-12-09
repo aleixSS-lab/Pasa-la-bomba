@@ -86,8 +86,10 @@ function jugar(modo, tam, n, tema) {
   const tipoPropio = modo === 'bomb' ? 'lens' : 'magnet';
   const r = {
     libres: g.reachable.length,
-    hay: { lens: 0, magnet: 0 },
-    recogidos: { lens: 0, magnet: 0 },
+    hay: { lens: 0, magnet: 0, swap: 0, double: 0 },
+    recogidos: { lens: 0, magnet: 0, swap: 0, double: 0 },
+    swapsConCambio: 0,   // intercambios que sí movieron a alguien
+    monedasExtra: 0,     // monedas de más que han dado las monedas dobles
     segundosHasta: segundosHastaMasCercano(g, tipoPropio),
     monedasConIman: 0, monedas: 0,
     segundosActivo: 0,   // segundos de jugador con el efecto propio del modo activo
@@ -106,7 +108,8 @@ function jugar(modo, tam, n, tema) {
     const res = game.step(g, DT);
     for (const e of res.events) {
       if (e.type === 'gadget' && e.kind in r.recogidos) r.recogidos[e.kind]++;
-      if (e.type === 'coin') { r.monedas++; if (e.magnet) r.monedasConIman++; }
+      if (e.type === 'coin') { r.monedas++; if (e.magnet) r.monedasConIman++; r.monedasExtra += (e.value || 1) - 1; }
+      if (e.type === 'gadget' && e.kind === 'swap' && e.with) r.swapsConCambio++;
     }
     if (res.winnerIds.length) fin = true;
   }
@@ -137,6 +140,10 @@ for (const modo of MODOS) {
         terminadas: partidas.filter((r) => r.terminada).length,
         segundosHasta: media(partidas.map((r) => r.segundosHasta).filter((v) => v !== null)),
         monedas, conIman,
+        nuevoHay: media(partidas.map((r) => r.hay[modo === 'bomb' ? 'swap' : 'double'])),
+        nuevoRec: media(partidas.map((r) => r.recogidos[modo === 'bomb' ? 'swap' : 'double'])),
+        conCambio: media(partidas.map((r) => r.swapsConCambio)),
+        extra: media(partidas.map((r) => r.monedasExtra)),
         sinNinguno: partidas.filter((r) => r.recogidos[tipo] === 0).length / PARTIDAS,
       });
     }
@@ -156,6 +163,18 @@ for (const modo of MODOS) {
       + `${f(r.sinNinguno * 100, 0).padStart(9)} %  ${f(r.activo * 100).padStart(7)}  ${f(r.segundosHasta).padStart(5)}  `
       + `${f(r.segundos).padStart(11)}  ${String(r.terminadas).padStart(4)}/${r.partidas}`
       + (modo === 'coinRush' ? `  ${f(r.monedas, 0).padStart(7)}  ${f(r.conIman, 1).padStart(8)}` : ''));
+  }
+  console.log('');
+}
+// Los dos gadgets nuevos (intercambio en Pasa la bomba, moneda doble en Coin Rush). Igual que con lupas e imanes, los bots
+// no los buscan (salvo la moneda doble a 5 casillas o menos), así que las recogidas son un suelo.
+console.log(`NUEVOS: SWAP_GADGETS=${CONFIG.SWAP_GADGETS} SWAP_IMMUNITY=${CONFIG.SWAP_IMMUNITY} DOUBLE_GADGETS=${CONFIG.DOUBLE_GADGETS} DOUBLE_SECONDS=${CONFIG.DOUBLE_SECONDS}`);
+for (const modo of MODOS) {
+  console.log(modo === 'bomb' ? 'PASA LA BOMBA (intercambios)' : 'COIN RUSH (monedas dobles)');
+  console.log('tamaño  jug  hay  recogidos  por jug.' + (modo === 'bomb' ? '  con cambio' : '  monedas extra  % de más'));
+  for (const r of filas.filter((x) => x.modo === modo)) {
+    console.log(`${r.tam.padEnd(7)} ${String(r.n).padStart(3)}  ${f(r.nuevoHay).padStart(3)}  ${f(r.nuevoRec).padStart(9)}  ${f(r.nuevoRec / r.n, 2).padStart(8)}`
+      + (modo === 'bomb' ? `  ${f(r.conCambio).padStart(10)}` : `  ${f(r.extra).padStart(13)}  ${f((r.extra / Math.max(1, r.monedas - r.extra)) * 100).padStart(7)}`));
   }
   console.log('');
 }

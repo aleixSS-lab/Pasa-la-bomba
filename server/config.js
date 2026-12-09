@@ -53,6 +53,10 @@ module.exports = {
   CLOCK_PENALTY: 0.5,     // reloj: segundos que resta a la bomba si lo pisa otro jugador
   MAGNET_SECONDS: 5,      // imán: segundos recogiendo solas las monedas cercanas
   MAGNET_RADIUS: 1.75,    // imán: distancia, en casillas, a la que recoge las monedas
+  SWAP_GADGETS: 0.61,     // intercambios (solo en Pasa la bomba), por cada 100 casillas libres
+  SWAP_IMMUNITY: 1,       // intercambio: segundos en los que ninguno de los dos puede recibir la bomba tras cambiar de sitio
+  DOUBLE_GADGETS: 0.61,   // monedas dobles (solo en Coin Rush), por cada 100 casillas libres
+  DOUBLE_SECONDS: 5,      // moneda doble: segundos en los que cada moneda recogida vale 2
   LENS_SECONDS: 4,        // lupa: segundos viendo a todos en el minimapa (aunque lleves la bomba) y con flechas hacia ellos
   // Corrector de la densidad según el tema: el desierto tiene muros más grandes y menos casillas libres que el bosque o las ruinas.
   // Con él, el mapa Normal de cada tema conserva la misma cantidad de gadgets y monedas que antes de existir los tamaños.

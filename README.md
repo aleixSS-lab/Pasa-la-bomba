@@ -36,6 +36,8 @@ Gadgets repartidos por el mapa (al pisarlos se gastan y reaparecen en otro sitio
 | Hielo | Unos segundos patinando: sigues deslizándote al soltar las teclas y cuesta girar y frenar |
 | Escudo (solo Pasa la bomba) | Unos segundos en los que nadie puede pasarte la bomba (tú sí puedes pasarla) |
 | Reloj (solo Pasa la bomba) | Si lo pisa quien lleva la bomba, esta tarda 2,5 s más en explotar; si lo pisa otro jugador, explota 0,5 s antes |
+| Intercambio (solo Pasa la bomba) | Cambias de sitio con un jugador al azar que no lleve bomba; durante 1 s ninguno de los dos puede recibirla |
+| Moneda doble (solo Coin Rush) | Durante unos segundos, cada moneda que recojas vale 2 |
 
 Si quien lleva una bomba queda fuera de tu pantalla, una flecha roja con una bomba y la etiqueta «Bomba: nombre» lo señala en el borde (una por cada portador). La mecha del dibujo de la bomba se acorta según pasa el tiempo y en los últimos 5 segundos se pone roja y parpadea (con la preferencia del sistema «reducir movimiento» no parpadea: queda fija, roja y con la chispa grande).
 

@@ -65,13 +65,18 @@ const me = 'yo';
   assert.strictEqual(f({ type: 'gadget', by: 'a' }), null);
   assert.strictEqual(f({ type: 'coin', by: me }), 'coin');
   assert.strictEqual(f({ type: 'coin', by: 'a' }), null);
+  assert.strictEqual(f({ type: 'coin', by: me, value: 2 }), 'coin2');
+  assert.strictEqual(f({ type: 'gadget', kind: 'swap', by: me, with: 'a' }), 'swap');
+  assert.strictEqual(f({ type: 'gadget', kind: 'swap', by: 'a', with: me }), 'swap');
+  assert.strictEqual(f({ type: 'gadget', kind: 'swap', by: 'a', with: 'b' }), null);
+  assert.strictEqual(f({ type: 'gadget', kind: 'swap', by: me, with: null }), 'gadget');
   assert.strictEqual(f({ type: 'sprint', by: me }), 'sprint');
   assert.strictEqual(f({ type: 'sprint', by: 'a' }), null);
   assert.strictEqual(f({ type: 'zone_warn' }), 'zoneWarn');
   assert.strictEqual(f({ type: 'zone_shrink' }), 'zoneShrink');
   assert.strictEqual(f({ type: 'teleport', by: me }), null);
   assert.strictEqual(f(null), null);
-  for (const name of ['receive', 'pass', 'explosion', 'gadget', 'coin', 'sprint', 'zoneWarn', 'zoneShrink', 'tick', 'tickFast', 'win', 'over', 'on']) {
+  for (const name of ['receive', 'pass', 'explosion', 'gadget', 'coin', 'coin2', 'swap', 'sprint', 'zoneWarn', 'zoneShrink', 'tick', 'tickFast', 'win', 'over', 'on']) {
     assert.ok(Sound.SOUNDS[name] && Sound.SOUNDS[name].length > 0, `falta la receta de ${name}`);
   }
   ok('cada suceso (pasar y recibir bomba, explosión, gadget, moneda, esprint, zona, victoria) tiene su sonido, y los de otros jugadores no suenan');
