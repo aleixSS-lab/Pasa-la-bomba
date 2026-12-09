@@ -1598,6 +1598,122 @@ Al juntar las dos ramas en `view-optimizar-dibujo` (conflictos en `game.js` y `C
 
 Cinco subagentes trabajaron en paralelo, cada uno en su rama desde main. Se juntaron en `game-pendientes-integrados` con `git am -3`; hubo conflictos en `main.js`, `server/index.js`, `server/game.js`, `i18n.js`, `index.html`, `CLAUDE.md`, `TODO.md` y `test/smoke.js`, resueltos a mano. El cambio de protocolo de dos bombas (`state.bomb` pasa a `state.bombs`) obligó a adaptar el código de reconexión y los tests de la zona. `npm test` pasa (partes A a I y los ajustes) y en el navegador, con 5 bots, sale el cartel «2 bombas», el refresco de página devuelve a la partida y no hay errores de consola. Quedan sin hacer lo de «Solo si se pide expresamente» (sonido, catalán, .exe), ajustar lupas e imanes jugando y probar con otra persona en Render. Los números 14 y 15 que citan `TODO.md` y `CLAUDE.md` en algunas líneas son los de cada subagente antes de integrarse.
 
+
+### Ampliación 21 de la sesión 27 — Equilibrio de lupas e imanes
+
+**Autor:** Aleix.
+**Herramienta:** Claude (Cowork) con subagente, modelo Sonnet 5.5.
+**Qué se pidió:** ajustar cuántas lupas e imanes hay y cuánto duran (`LENS_*` y `MAGNET_*` en `config.js`, mirando también `THEME_DENSITY`), con un script de simulación solo en Node que use `server/game.js` con bots y sin red, y valores justificados con datos (rama `game-equilibrio-gadgets`).
+**Qué se hizo:**
+- `scripts/simular-gadgets.js` (nuevo, no lo ejecuta `npm test`): juega partidas de bots por tamaño de mapa × modo × jugadores (2, 4, 6, 8; 40 por fila, temas rotados, azar con semilla para repetir) y mide gadgets propios que hay y se recogen, recogidas por jugador, partidas sin ninguna recogida, % del tiempo de jugador con el efecto activo, segundos de carrera hasta el más cercano, duración media y, en Coin Rush, monedas totales y recogidas con imán. `--set=CLAVE=valor` prueba valores sin tocar `config.js`.
+- `server/config.js`: `LENS_MAGNET_MIN: 2` (nuevo) y `LENS_SECONDS` de 3 a 4. `server/game.js`: `gadgetList` no baja de ese mínimo en lupas e imanes (solo afecta al mapa Pequeño). `test/smoke.js`: los dos sitios que comparaban la cantidad con la fórmula pura usan ahora el mínimo.
+- `CLAUDE.md` y `TODO.md` al día.
+**Decisiones y por qué:**
+- No se tocan `LENS_GADGETS`, `MAGNET_GADGETS` ni `THEME_DENSITY`: el mapa Normal debe seguir con 4 de cada (lo exigen tres pruebas y «como antes»), y en Normal y Grande los datos salen bien. El problema era el mínimo de 1 de `itemCount`: el Pequeño (~150 casillas libres) se quedaba con una lupa o un imán para hasta 8 jugadores.
+- Mínimo propio para lupas e imanes y no cambiar `itemCount`, para no tocar los otros gadgets ni las monedas.
+- Lupa a 4 s: es lo que menos tiempo está activa. `MAGNET_SECONDS` (5), `MAGNET_RADIUS` y `LENS_GADGETS` se quedan.
+- Las casillas libres medias por mapa son: Pequeño 135-181, Normal 552-731, Grande 1453-1933 (según tema).
+**Medidas** (bots, 40 partidas por fila, semilla 7; «activa» = % del tiempo de jugador con el efecto; los bots no buscan lupas ni imanes, así que las recogidas son casuales y valen como suelo):
+
+| Caso | Antes | Después |
+|---|---|---|
+| Imán, Pequeño, hay / activo (2-8 jug.) | 1 / 7,5-3,6 % | 2 / 13,3-6,4 % |
+| Imán, Normal, hay / activo | 4 / 10,3-8,1 % | 4 / 10,1-8,0 % (sin cambio) |
+| Imán, Grande, hay / activo | 10,8 / 13,1-10,0 % | 10,8 / 12,3-10,8 % (sin cambio) |
+| Imán, Pequeño, recogidos por jug. con 8 | 0,69 | 1,23 |
+| Imán, Pequeño, monedas con imán de 225-232 | 17,6 (8 %) | 29,8 (13 %) |
+| Lupa, Pequeño, hay / activa | 1 / 2,0-3,0 % | 2 / 4,4-5,1 % |
+| Lupa, Normal, activa | 2,1-2,6 % | 2,8-4,0 % |
+| Lupa, Grande, activa | 2,6-5,4 % | 3,4-6,0 % |
+| Lupa, Pequeño 8 jug., sin ninguna / recogidas | 0 % / 4,3 | 0 % / 8,7 |
+| Segundos hasta la lupa/imán más cercano (Pequeño) | 2,2-2,6 | 1,7-1,8 (Normal y Grande, 2,0-2,4, igual) |
+| Duración media de la partida de bombas | 33 / 82 / 102 / 132 s (2/4/6/8 jug., Pequeño) | 33 / 84 / 101 / 134 s (igual, dentro del ruido) |
+
+Lectura: el imán era 2,5 veces más raro por jugador en el Pequeño que en Normal y Grande y ahora queda en el mismo rango. Nadie recoge «demasiados»: el imán activo se queda en el 8-13 % del tiempo y entre un 13 y un 18 % de las monedas entran por imán, a cambio de ese 10 %; la lupa, en 3-6 %. Casi nunca: con 2 jugadores, en Normal y Pequeño una de cada dos partidas de bots termina sin ninguna lupa (duran ~33 s), pero a ~2 s de carrera hay siempre una, y lo ve quien la busca.
+**Qué falló y cómo se arregló:**
+- Los bots solo van a por aceleradores y monedas, así que las recogidas de lupas e imanes son casualidad. No se resolvió: se dejó como suelo y se añadió «segundos hasta el más cercano» para saber cuánto tarda alguien que sí las busca. Los valores finales conviene confirmarlos jugando con personas.
+- No se puede subir `LENS_GADGETS` o `MAGNET_GADGETS` para arreglar el Pequeño sin cambiar el Normal (de 4 a ~6) y romper tres pruebas.
+**Pendiente de investigar por el alumno:** qué es una simulación con semilla (generador pseudoaleatorio, para repetir un experimento); qué es una cola de anchura (BFS) para medir distancias sobre la cuadrícula; por qué la cantidad de un objeto debe depender de los jugadores y no solo del tamaño del mapa.
+**Siguiente paso:** probar con personas (los bots no cuentan lupas buscadas a propósito) y valorar un mínimo que dependa del número de jugadores.
+
+### Ampliación 22 de la sesión 27 — Versión .exe
+
+**Autor:** Aleix.
+**Herramienta:** Claude (Cowork) con subagente, modelo Sonnet 5.5.
+**Qué se pidió:** versión `.exe` además de la web (rama `docs-version-exe`): investigar las opciones actuales para empaquetar Node + Express + Socket.IO en un ejecutable de Windows, elegir la más sencilla y mantenida, justificarlo en el diario y dejar el proyecto preparado (script npm, `.bat`, configuración y documentación). Sin dependencias nuevas en el código del juego; herramientas de build como devDependencies.
+**Qué se investigó (con fuentes, a 9-12-2026):**
+- **Node SEA** (`nodejs.org/api/single-executable-applications`): es la función oficial de Node, pero sigue en «Stability 1.1, desarrollo activo». Con `--build-sea` (desde Node 25.5) ya no hace falta `postject` a mano. Limitaciones que importan aquí: el `require()` del script inyectado solo carga módulos internos, así que hay que juntar todo en un único archivo con un bundler (esbuild); y `express.static` lee del disco, no de los assets de SEA, así que habría que escribir un servidor de estáticos propio con `sea.getAsset`. El sistema de archivos virtual que lo evitaría (`useVfs`, Node 26.9) está en «Stability 1.0, desarrollo temprano». Resultado: esbuild + sea-config + cambios en el servidor para servir `public/` desde el binario.
+- **`@yao-pkg/pkg`** (`github.com/yao-pkg/pkg`, `yao-pkg.github.io/pkg`): es el fork mantenido de `vercel/pkg` (archivado). Lleva un Node parcheado y un sistema de archivos virtual, el «snapshot» (`/snapshot/`, `C:\snapshot\` en Windows) donde van el código y los `assets`; `express.static` y `fs` leen de ahí sin tocar el servidor. Un comando (`pkg .`), configuración en `package.json` (`assets`, `targets`, `outputPath`) y sin bundler. Tiene también modo `--sea` (Node sin parchear) por si el estándar falla; la documentación lo recomienda para proyectos nuevos, pero ese modo se apoya en SEA y su manejo de `assets` no lo he podido comprobar.
+- **nexe**: el issue nexe/nexe#1073 muestra a usuarios sin respuesta de los mantenedores, una última beta de hace más de un año, arreglos solo en git y quien se pasó al fork de `pkg` porque no le funcionaba en Node 18 y 20. Descartado por poco mantenido.
+**Decisión y por qué:** `@yao-pkg/pkg` en modo estándar, objetivo `node24-win-x64` (la documentación dice que va «out of the box» en Node 20 y 24; Node 20 ya no recibe actualizaciones). Es la que menos código añade al proyecto: un archivo de entrada, tres líneas de configuración y un `.bat`. SEA es más «oficial» pero hoy exige bundler, un servidor de estáticos propio y partes experimentales; encaja peor con «lo más simple que cumpla el enunciado». Coste: el `.exe` pesa unos 60-90 MB (lleva Node dentro) y depende de que el fork siga vivo.
+**Qué se hizo:**
+- `scripts/exe.js` (nuevo): punto de entrada del `.exe`. Comprueba que el puerto está libre (si no, lo explica y espera Intro en vez de cerrar la ventana), arranca `server/index.js`, enseña la dirección local y todas las de la red (las mismas que `/api/lan`) y abre el navegador en `http://localhost:PORT` (con `cmd /c start`, sin dependencias; `NO_BROWSER=1` lo desactiva).
+- `server/index.js`: la carpeta del cliente sale de `PUBLIC_DIR` (por defecto la de siempre, `public/` junto al servidor) y se exporta también `lanAddresses`. Nada más cambia; en Render y con `npm start` el comportamiento es idéntico.
+- `package.json`: `bin` = `scripts/exe.js`, script `empaquetar` (`pkg .`), devDependency `@yao-pkg/pkg ^6.25.0` y bloque `pkg` (`assets: public/**/*`, `targets: node24-win-x64`, `outputPath: dist`). `public/**/*` se lista a mano porque pkg solo detecta `path.join(__dirname, 'x')` con dos argumentos y el del servidor tiene tres.
+- `empaquetar.bat`: doble clic; comprueba Node, hace `npm install` si falta pkg, ejecuta `npm run empaquetar` y avisa si no sale `dist\pasa-la-bomba.exe`. Sin acentos, como `start.bat`. `dist/` en `.gitignore`.
+- `test/exe.js` (nuevo, enlazado en `npm test`): arranca `scripts/exe.js` como proceso aparte, desde una carpeta vacía y con el cliente en otra carpeta (`PUBLIC_DIR`); comprueba que sirve esos archivos, que la ventana muestra las IP de `/api/lan`, que avisa de puerto ocupado, que sin `PUBLIC_DIR` sirve `public/` y que `package.json` incluye el cliente en el `.exe`.
+- Documentación: `README.md` (sección «Versión .exe»: generar, usar, limitaciones), `CLAUDE.md` (sección 2, estructura, comandos, stack; se quita la exclusión del `.exe` en «Ideas sin decidir» porque ahora se pide expresamente) y `TODO.md`.
+**Qué se probó:** `npm test` completo en verde (reglas y partida, ajustes de accesibilidad y la prueba nueva). A mano: el servidor arranca desde otra carpeta de trabajo con `PUBLIC_DIR` en una ruta distinta y sirve `index.html`, CSS y `/api/lan`; con el puerto ocupado muestra el aviso. No hay cambios de cliente, así que no se repitió la prueba en navegador.
+**Qué NO se ha podido probar (hay que hacerlo en Windows con internet):**
+- El build real: `npm install` y `npm run empaquetar` no se pueden ejecutar desde la nube (sin acceso al registro de npm ni a las descargas de pkg-fetch). No se ha verificado que `node24-win-x64` exista para la versión de pkg instalada, ni el nombre exacto del archivo (`dist\pasa-la-bomba.exe`, deducido de `name` y `bin`).
+- Que `express.static`, Socket.IO y `os.networkInterfaces()` funcionen dentro del `/snapshot/` del `.exe`, y que `cmd /c start` abra el navegador desde el `.exe` (en Linux solo se probó con `NO_BROWSER`).
+- El `package-lock.json` no se ha tocado: tras el primer `npm install` con internet hay que subirlo actualizado (apuntado en `TODO.md`).
+- SmartScreen y el antivirus pueden avisar con un `.exe` sin firmar (documentado en el README).
+**Problemas:**
+- Primer intento de aviso de puerto ocupado: capturar `error` en `io.httpServer` no sirve (esa propiedad no existe en esta versión de Socket.IO) y, en el servidor HTTP, el error lo relanza el `WebSocketServer` de `ws` antes y la ventana se cerraba con un volcado de pila. Solución: probar el puerto con un `net.createServer()` antes de arrancar.
+- Si pkg falla con `node24-win-x64` (por ejemplo, base binaria no disponible): probar `node22-win-x64` con `--public` (según la documentación el estándar en Node 22 lo necesita) o añadir `--sea` al script `empaquetar`; ambos cambios son una línea en `package.json`.
+**Pendiente de investigar por el alumno:** qué es un ejecutable «autocontenido» (el Node va dentro del `.exe`, por eso pesa tanto); qué es el sistema de archivos virtual `/snapshot/` y por qué `__dirname` cambia dentro del `.exe`; la diferencia entre pkg estándar (Node parcheado) y SEA (Node oficial); qué es SmartScreen y por qué avisa con un `.exe` sin firmar.
+**Siguiente paso:** hacer doble clic en `empaquetar.bat` en Windows, abrir el `.exe`, jugar con un segundo PC por la IP de la red y apuntar en el diario si hizo falta cambiar el objetivo o añadir `--sea`.
+
+### Ampliación 23 de la sesión 27 — Sonido
+
+**Autor:** Aleix.
+**Herramienta:** Claude (Cowork) con subagente, modelo Sonnet 5.5.
+**Qué se pidió:** sonido con la Web Audio API, sin archivos ni dependencias (rama `view-sonido`, sesión 27, ampliación 21): pasar la bomba, explosión, recoger moneda/gadget, cuenta atrás de la mecha, zona que se encoge, esprint y victoria; botón de silencio accesible; silenciado por defecto; sin que el sonido sea la única señal. Se pidió expresamente, así que se quitó la exclusión de sonido de `CLAUDE.md`.
+**Qué se hizo:**
+- `public/js/sound.js` (nuevo): recetas de cada sonido como datos (tonos y ruido con envolvente), `soundForEvent` (qué suena con cada `game_event`), `fuseTick` (un tic por segundo en los últimos 5 s de tu bomba, más agudo en los 2 últimos), preferencia en `localStorage` (`bomba-sonido`, con `try/catch`) y el botón.
+- `public/index.html`: botón `#btn-sound` con `aria-pressed`, fijo arriba a la derecha y visible en todas las pantallas; `i18n.js` (`sound_label`, `sound_on`, `sound_off`); `style.css` (posición y borde dorado al estar activo).
+- `main.js`: solo cinco llamadas (`Sound.init`, `reset`, `onState`, `onEvent`, `play` al acabar). `game.js` no se ha tocado.
+- `CLAUDE.md` (exclusión quitada y norma nueva), `README.md`, `TODO.md` y `test/sonido.js` (se añade a `npm test`).
+**Decisiones y por qué:**
+- Silenciado por defecto y contexto de audio creado solo con un gesto: los navegadores bloquean el audio antes, y así nadie oye nada sin pedirlo. Si la preferencia guardada es «on», el contexto espera a la primera pulsación o tecla.
+- Volumen general 0,22 y sonidos de menos de 1 s. Solo suenan tus propios hechos (tu moneda, tu gadget, tu esprint) y la bomba que te afecta; la bomba entre otros no suena, para no saturar.
+- El texto del botón («Sonido: sí/no») es visible, no solo un color, y el estado va en `aria-pressed`; el «sí/no» lleva `aria-hidden` para que el lector no lo repita.
+- Arriba a la derecha y no abajo: abajo a la derecha tapaba el minimapa. Espacio (esprint) no activa el botón porque `game.js` ya lo captura con `preventDefault`.
+**Qué se probó:**
+- `test/sonido.js` (Node, con un AudioContext falso): mapeo de sucesos, recetas válidas, tic de la mecha (una bomba, dos bombas, sin bomba), preferencia rota, silencio por defecto sin crear el contexto, botón que activa y guarda, «on» guardado que espera al gesto, sin `localStorage` y sin Web Audio. `npm test` completo, correcto.
+- Navegador (Playwright, puerto 3871, 3 jugadores con bots): silenciado y 0 contextos al cargar; al pulsar el botón, `aria-pressed=true`, 1 contexto y «on» guardado; durante la partida se crean osciladores y ruido (tics, explosión, esprint); Espacio no cambia el botón; tras recargar, el estado se recuerda y el contexto no se crea hasta el primer clic; se vuelve a silenciar. Sin errores de consola. No se puede oír el resultado en el entorno: el volumen y el gusto de los timbres están sin evaluar por una persona.
+**Qué falló y cómo se arregló:** el botón abajo a la derecha tapaba el minimapa en la captura de la partida; se movió arriba. En la prueba, una aserción mía de `fuseTick` salió enrevesada y se reescribió.
+**Pendiente de investigar por el alumno:** cómo funciona el grafo de nodos de Web Audio (oscilador, ganancia, filtro), por qué hace falta un gesto del usuario (política de autoplay) y por qué las rampas exponenciales no pueden llegar a 0.
+**Siguiente paso:** que alguien escuche el juego con altavoces o auriculares y ajuste `MASTER` y los timbres en `SOUNDS`.
+
+### Ampliación 24 de la sesión 27 — Selector de idiomas
+
+**Autor:** Aleix.
+**Herramienta:** Claude (Cowork) con subagente, modelo Sonnet 5.5.
+**Qué se pidió:** selector de idioma (castellano, catalán y, si era barato, inglés) usando `public/js/i18n.js`, con todas las cadenas traducidas (también las de zona, dos bombas, reconexión, ping, salas y ajustes de accesibilidad), `lang` de `<html>` actualizado, idioma guardado en `localStorage` con `try/catch`, por defecto el del navegador si es ca/en/es, un test de claves y marcadores `{var}`, selector accesible en la portada y quitar del `CLAUDE.md` la exclusión del catalán (rama `view-idiomas`).
+**Qué se hizo:**
+- `public/js/i18n.js`: tres bloques (`es`, `ca`, `en`) de 290 claves cada uno; `pickLang` (guardado, luego `navigator.languages`, luego castellano), `setLang` (valida, guarda, repinta, emite `langchange`), `t()` con respaldo en castellano. Se añaden `lang_label` y `announce_lang`.
+- `public/index.html` y `style.css`: selector `<select id="lang">` con etiqueta visible y un `lang` en cada opción (nombres en su propia lengua), bajo el título de la portada.
+- `main.js` y `settings.js`: al cambiar de idioma se repintan los errores en pantalla, la lista de salas abiertas, el aviso del enlace y las teclas; el cambio se anuncia por `aria-live`. El aviso del enlace (`shareNote`) pasó de guardar texto a guardar la clave, para que no quede viejo.
+- `test/idiomas.js` (añadido a `npm test`): mismas claves y mismos marcadores en los tres idiomas, sin llaves sueltas, todas las claves usadas por HTML y JS existen, el selector coincide con los idiomas, elección y cambio de idioma. Se comprobó que falla si se quita una clave o se cambia un marcador.
+- `CLAUDE.md`, `README.md`, `TODO.md`: el catalán deja de estar excluido; se documenta el sistema.
+**Decisiones y por qué:**
+- Inglés incluido: con el sistema de claves cuesta solo escribir el bloque, y el test lo mantiene al día.
+- `<select>` y no tres botones: teclado y lectores de pantalla lo manejan de serie y escala si se añade otro idioma.
+- El cambio se aplica al instante, sin recargar, y solo desde la portada (donde está el selector); por eso hay que repintar lo que escribe el JS.
+- `navigator.languages` además de `navigator.language`: si el primero no es ca/en/es se prueba el siguiente.
+- En catalán, «Passa la bomba»; en inglés, «Pass the Bomb» (cambia el título de la pestaña). Ordinales evitados («Lloc {n}», «Place {n}») para no equivocar «2.º/3r».
+**Qué se probó:** `npm test` completo. Navegador (Playwright, puerto propio): navegador en `ca-ES` arranca en catalán con `lang="ca"`; cambio a inglés y castellano al momento; se guarda y sobrevive a recargar; el error visible se retraduce; `fr-FR` cae en castellano; `localStorage` bloqueado no rompe nada; a 360 px no hay desplazamiento horizontal; partida de dos jugadores, uno en catalán y otro en inglés, con bomba y esprint, sin errores de consola.
+**Qué falló y cómo se arregló:** el puerto de pruebas estaba ocupado por el servidor de otro agente; se usó otro. Un servidor propio dejó de responder una vez (probablemente un `pkill` ajeno) y se volvió a arrancar.
+**Fallo ya existente, sin arreglar (pedir permiso):** `spectator_watch_hint` lleva «W A S D» escrito en el texto en vez de `{move}`, así que no sigue las teclas reasignadas. Queda así en los tres idiomas.
+**Pendiente de investigar por el alumno:** `navigator.language` frente a `navigator.languages`; el atributo `lang` y por qué lo usan los lectores de pantalla para elegir la voz; las etiquetas de idioma (BCP 47, «ca-ES»); revisar las traducciones al catalán y al inglés (las ha escrito la IA).
+**Siguiente paso:** revisar las traducciones con alguien que hable catalán; valorar cambiar de idioma también desde la sala o la partida.
+
+### Ampliación 25 de la sesión 27 — Integración de los cuatro extras
+
+Se pidieron expresamente el sonido, el catalán, el `.exe` y el ajuste de lupas e imanes (antes `CLAUDE.md` los excluía). Cuatro subagentes los hicieron en paralelo y se juntaron en `game-extras-integrados`. Incidencias: los parches llevaban un enlace simbólico `node_modules` que el disco del portátil no admite (se aplicaron con `git am -3 --exclude=node_modules`); conflictos en `package.json`, `main.js`, `TODO.md`, `README.md` y `CLAUDE.md`; y las tres claves de texto del sonido, que no existían en catalán ni en inglés, las detectó el test de idiomas y se tradujeron. Además el «sí/no» del botón de sonido no seguía el cambio de idioma y se arregló. `npm test` pasa y en el navegador, en catalán, el juego sale sin errores de consola. Sin probar: el build real del `.exe` en Windows, cómo suenan los sonidos y que las traducciones las revise alguien que hable catalán.
+
 ---
 
 ## Sesión 28 — 2026-11-30 — Interfaz transparente, minimapa oculto al portador, lupa e imán
