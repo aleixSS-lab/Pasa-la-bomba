@@ -158,12 +158,12 @@ La partida en tiempo real va por **WebSockets** (Socket.IO). Los eventos están 
 ```
 server/   index.js (salas, WebSockets y API) · game.js (reglas, sin red) · config.js (valores ajustables)
 public/   index.html · css/style.css · images/ (fondos SVG) · js/main.js (pantallas y conexión) · js/game.js (dibujo y teclado) · js/i18n.js (textos en tres idiomas) · js/sound.js (sonido)
-test/     smoke.js (prueba automática) · ajustes.js · idiomas.js · sonido.js · exe.js
+test/     smoke.js (prueba automática) · ajustes.js · idiomas.js · sonido.js · jugadores.js · exe.js
 ```
 
 ## Accesibilidad
 
-- Cada jugador se distingue por **figura y color**, además de su apodo visible. Gadgets y bomba son dibujos reconocibles y siempre aparecen con su nombre en la leyenda.
+- Cada jugador se distingue por **figura y color**, además de su apodo, que va en un rótulo siempre legible (con contorno, o con fondo en las paletas de alto contraste y daltónicos). Tú llevas un **aro y una flecha amarillos**, los bots un robotito junto al nombre y, en las paletas de alto contraste y daltónicos, cada jugador un **número del 1 al 8** sobre la figura. Gadgets y bomba son dibujos reconocibles y siempre aparecen con su nombre en la leyenda.
 - Contraste mínimo de 4,5:1 en los textos.
 - Si un jugador pasa por debajo de un panel de la interfaz (marcador, cartel, esprint, leyenda o minimapa), el panel se aclara para no taparlo; la transición se quita si el sistema pide menos animaciones.
 - Todo se usa con **teclado**, con el foco visible.

@@ -19,6 +19,8 @@ const Game = (() => {
   // Color de peligro (bomba, flechas, mecha urgente) según la paleta elegida en los ajustes; ver setPalette.
   const PALETTE_DANGER = { normal: '#ff6b6b', contrast: '#d10025', colorblind: '#e6007e' };
   let DANGER = PALETTE_DANGER.normal;
+  let palette = 'normal';           // paleta elegida: con «contrast» y «colorblind» el rótulo lleva fondo y los jugadores un dorsal
+  const YOU = '#ffd43b';            // color de la marca «tú» (aro y flecha): amarillo, el mismo de la lupa
   const FUSE_URGENT_SECONDS = 5;   // aviso visual de la mecha (no es un valor de equilibrio: la bomba dura lo que diga el servidor)
   // Teclas por defecto; el jugador puede cambiarlas en los ajustes (Settings → setKeys). Las flechas siempre mueven.
   const DEFAULT_KEYS = { up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD', sprint: 'Space' };
@@ -65,6 +67,8 @@ const Game = (() => {
   const view = { tx: 0, ty: 0, dpr: 1 };   // desplazamiento de la cámara y píxeles por unidad del cuadro que se dibuja
   const gadgetSprites = {};         // imagen precreada de cada tipo de gadget (con su sombra)
   let coinSprite = null;            // y la de la moneda
+  const playerSprites = new Map();  // cuerpo de cada jugador (figura, color, dorsal y aro «tú»), precreado una vez
+  const labelSprites = new Map();   // rótulo con el apodo de cada jugador, precreado una vez
   let zone = null;                  // zona segura que se encoge: { b, n, t, step, steps } (límites en casillas) o null
   const input = { up: false, down: false, left: false, right: false };
 
@@ -320,8 +324,9 @@ const Game = (() => {
       blit(gadgetSprites[type], g.x, g.y);
     }
 
-    for (const p of players.values()) {
-      if (!p.alive) continue;
+    // Primero los demás y al final tú: tu figura y tu rótulo quedan siempre encima si se amontonan.
+    for (let pass = 0; pass < 2; pass++) for (const p of players.values()) {
+      if (!p.alive || (p.id === myId) !== (pass === 1)) continue;
       const bomb = bombOf(p.id);
       const hasBomb = bomb !== null;
       if (p.fx.includes('s')) {   // esprint: anillo discontinuo blanco (distinto del anillo rojo de la bomba)
@@ -375,21 +380,12 @@ const Game = (() => {
         ctx.arc(p.drawX, p.drawY, map.radius + 9, 0, Math.PI * 2);
         ctx.stroke();
       }
-      shapePath(ctx, p.shape, p.drawX, p.drawY, map.radius);
-      ctx.fillStyle = p.color || COLORS[p.index % COLORS.length];
-      ctx.fill();
-      ctx.lineWidth = 4;
-      ctx.strokeStyle = DARK;
-      ctx.stroke();
-      shapePath(ctx, p.shape, p.drawX, p.drawY, map.radius);
-      ctx.lineWidth = p.id === myId ? 2.5 : 1.5;
-      ctx.strokeStyle = '#f1f3f5';
-      ctx.stroke();
+      blit(playerSprite(p), p.drawX, p.drawY);       // figura, color, dorsal y aro «tú» (imagen precreada)
       if (hasBomb) drawIcon(ctx, 'bomb', p.drawX + map.radius + 16, p.drawY + 2, 12, bomb.type || 'standard', bombFuse(now, bomb));
 
-      // Apodo encima y efectos activos debajo, con el mismo dibujo que el gadget.
-      ctx.font = 'bold 14px system-ui, sans-serif';
-      label(p.name, p.drawX, p.drawY - map.radius - 14, '#ffffff');
+      // Rótulo con el apodo encima (y fondo según la paleta) y efectos activos debajo, con el mismo dibujo que el gadget.
+      const tag = labelSprite(p);
+      blit(tag, p.drawX, p.drawY - Math.max(shapeReach(p.shape) * map.radius, map.radius + 9) - tag.hh / view.dpr);
       let fxCount = 0;
       for (let i = 0; i < p.fx.length; i++) if (EFFECTS[p.fx[i]]) fxCount++;
       for (let i = 0, n = 0; i < p.fx.length; i++) {
@@ -613,28 +609,202 @@ const Game = (() => {
   function resetSprites() {
     for (const type of Object.keys(gadgetSprites)) delete gadgetSprites[type];
     coinSprite = null;
+    playerSprites.clear();
+    labelSprites.clear();
   }
 
   // Crea la imagen de un dibujo centrado y de radio máximo `half` (en unidades del mapa).
   // El centro cae justo en un píxel entero para que al copiarla no se emborrone.
-  function makeSprite(half, paint) {
+  // Con `halfH` la imagen es rectangular (los rótulos de los apodos); sin él, cuadrada.
+  function makeSprite(half, paint, halfH = half) {
     const dpr = view.dpr;
     const hd = Math.ceil(half * dpr);
+    const hh = Math.ceil(halfH * dpr);
     const off = document.createElement('canvas');
     off.width = hd * 2;
-    off.height = hd * 2;
+    off.height = hh * 2;
     const c = off.getContext('2d');
     c.scale(dpr, dpr);
     c.lineCap = 'round';   // extremo redondo en todos los iconos (el aspecto de la franja del escudo depende de ello)
-    paint(c, hd / dpr, hd / dpr);
-    return { canvas: off, hd, size: (hd * 2) / dpr };
+    paint(c, hd / dpr, hh / dpr);
+    return { canvas: off, hd, hh, size: (hd * 2) / dpr, sizeH: (hh * 2) / dpr };
   }
 
   // Copia la imagen con su centro en (x, y) del mapa, ajustado al píxel de pantalla más cercano (nítida con cualquier dpr).
   function blit(sprite, x, y) {
     const dx = Math.round((x + view.tx) * view.dpr) - sprite.hd;
-    const dy = Math.round((y + view.ty) * view.dpr) - sprite.hd;
-    ctx.drawImage(sprite.canvas, dx / view.dpr - view.tx, dy / view.dpr - view.ty, sprite.size, sprite.size);
+    const dy = Math.round((y + view.ty) * view.dpr) - sprite.hh;
+    ctx.drawImage(sprite.canvas, dx / view.dpr - view.tx, dy / view.dpr - view.ty, sprite.size, sprite.sizeH);
+  }
+
+  // ---------- Jugadores: figura, dorsal, aro «tú» y rótulo ----------
+  // El cuerpo de cada jugador y el rótulo con su apodo no cambian durante la partida (solo se mueven), así que se
+  // dibujan una vez en una imagen precreada (clave: lo que los distingue) y cada cuadro solo se copian.
+  // Lo que cambia (anillos de bomba, escudo, esprint, iconos de efectos) se sigue dibujando encima.
+
+  // Cuánto sobresale cada figura de su radio (la estrella llega a 1,4 veces): para el aro «tú» y para situar el rótulo.
+  const SHAPE_REACH = [1, 1.3, 1.35, 1.3, 1.4, 1.15, 1.28, 1.25];   // en el orden de SHAPES
+  const shapeReach = (shape) => SHAPE_REACH[Math.max(0, SHAPES.indexOf(shape))];
+  const LABEL_H = 20;        // alto del rótulo (con o sin fondo, para que todos queden a la misma altura)
+  const ARROW_H = 8;         // flecha «tú» bajo el rótulo del jugador propio
+  let measureCtx = null;
+
+  // Qué marcas lleva un jugador, aparte de su figura y su color (función pura, se prueba en test/jugadores.js):
+  // `me` (eres tú: aro y flecha), `bot` (jugador del servidor: el id empieza por «bot-», no hace falta nada del servidor),
+  // y `dorsal` (número de 1 a 8 en un disco sobre la figura, solo en las paletas de alto contraste y daltónicos: así dos
+  // jugadores con la misma figura y colores parecidos se distinguen sin depender del color).
+  function playerMarks(p, id, paletteName) {
+    const dorsal = (paletteName === 'contrast' || paletteName === 'colorblind') && Number.isInteger(p.index) ? p.index + 1 : 0;
+    return {
+      me: p.id === id,
+      bot: typeof p.id === 'string' && p.id.startsWith('bot-'),
+      dorsal,
+    };
+  }
+
+  // Imagen del cuerpo del jugador: aro «tú» (si eres tú), figura rellena, contorno y dorsal.
+  function playerSprite(p) {
+    const marks = playerMarks(p, myId, palette);
+    const color = p.color || COLORS[p.index % COLORS.length];
+    const key = `${p.shape}|${color}|${marks.me}|${marks.dorsal}`;
+    let sprite = playerSprites.get(key);
+    if (sprite) return sprite;
+    const r = map.radius;
+    const strong = palette === 'contrast';
+    sprite = makeSprite(1.4 * r + 9, (c, cx, cy) => {
+      if (marks.me) {   // aro amarillo con borde oscuro, por fuera de la figura
+        c.beginPath();
+        c.arc(cx, cy, shapeReach(p.shape) * r + 5, 0, Math.PI * 2);
+        c.lineWidth = 6;
+        c.strokeStyle = DARK;
+        c.stroke();
+        c.lineWidth = 3;
+        c.strokeStyle = YOU;
+        c.stroke();
+      }
+      shapePath(c, p.shape, cx, cy, r);
+      c.fillStyle = color;
+      c.fill();
+      c.lineWidth = strong ? 5 : 4;
+      c.strokeStyle = DARK;
+      c.stroke();
+      shapePath(c, p.shape, cx, cy, r);
+      c.lineWidth = strong ? 2.5 : (marks.me ? 2.5 : 1.5);
+      c.strokeStyle = '#f1f3f5';
+      c.stroke();
+      if (marks.dorsal) {   // disco blanco con el número: se lee igual sobre cualquier color y figura (también la estrella o la cruz)
+        c.beginPath();
+        c.arc(cx, cy, 8, 0, Math.PI * 2);
+        c.fillStyle = '#ffffff';
+        c.fill();
+        c.lineWidth = 1.5;
+        c.strokeStyle = DARK;
+        c.stroke();
+        c.font = 'bold 12px system-ui, sans-serif';
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+        c.fillStyle = DARK;
+        c.fillText(String(marks.dorsal), cx, cy + 0.5);
+      }
+    });
+    playerSprites.set(key, sprite);
+    return sprite;
+  }
+
+  // Imagen del rótulo con el apodo. Normal: texto con contorno oscuro. Alto contraste: fondo negro con borde blanco.
+  // Daltónicos: fondo oscuro con borde del color del jugador. Un robotito delante del nombre marca a los bots y,
+  // en el jugador propio, una flecha amarilla bajo el rótulo señala hacia su figura.
+  function labelSprite(p) {
+    const marks = playerMarks(p, myId, palette);
+    const color = p.color || COLORS[p.index % COLORS.length];
+    const key = `${p.name}|${palette === 'colorblind' ? color : ''}|${marks.me}|${marks.bot}`;
+    let sprite = labelSprites.get(key);
+    if (sprite) return sprite;
+    const font = `bold ${palette === 'contrast' ? 15 : 14}px system-ui, sans-serif`;
+    if (!measureCtx) measureCtx = document.createElement('canvas').getContext('2d');
+    measureCtx.font = font;
+    const boxed = palette !== 'normal';
+    const iconW = marks.bot ? 15 : 0;
+    const pillW = Math.ceil(measureCtx.measureText(p.name).width) + iconW + (boxed ? 14 : 6);
+    const arrowH = marks.me ? ARROW_H : 0;
+    const H = LABEL_H + arrowH + 6;
+    const text = marks.me && !boxed ? YOU : '#ffffff';
+    sprite = makeSprite(pillW / 2 + 5, (c, cx, cy) => {
+      const left = cx - pillW / 2;
+      const top = cy - H / 2 + 3;
+      if (boxed) {
+        roundRect(c, left, top, pillW, LABEL_H, 7);
+        c.fillStyle = palette === 'contrast' ? '#000000' : 'rgba(13, 16, 26, 0.9)';
+        c.fill();
+        c.lineWidth = 2;
+        c.strokeStyle = marks.me ? YOU : (palette === 'contrast' ? '#ffffff' : color);
+        c.stroke();
+      }
+      const textX = left + (boxed ? 7 : 3) + iconW;
+      c.font = font;
+      c.textAlign = 'left';
+      c.textBaseline = 'middle';
+      if (!boxed) {
+        c.lineJoin = 'round';
+        c.lineWidth = 4;
+        c.strokeStyle = DARK;
+        c.strokeText(p.name, textX, top + LABEL_H / 2 + 1);
+      }
+      c.fillStyle = text;
+      c.fillText(p.name, textX, top + LABEL_H / 2 + 1);
+      if (marks.bot) drawBotMark(c, textX - iconW + 1, top + LABEL_H / 2, boxed, text);
+      if (marks.me) {   // flecha hacia abajo, hacia tu figura
+        const ay = top + LABEL_H + (boxed ? 0 : -3);
+        c.beginPath();
+        c.moveTo(cx - 7, ay);
+        c.lineTo(cx + 7, ay);
+        c.lineTo(cx, ay + ARROW_H);
+        c.closePath();
+        c.lineWidth = 3;
+        c.lineJoin = 'round';
+        c.strokeStyle = DARK;
+        c.stroke();
+        c.fillStyle = YOU;
+        c.fill();
+      }
+    }, H / 2);
+    labelSprites.set(key, sprite);
+    return sprite;
+  }
+
+  // Cabeza de robot (antena, cara y dos ojos) de 11 × 10 unidades, con su borde oscuro si no hay fondo.
+  function drawBotMark(c, x, y, boxed, ink) {
+    c.save();
+    c.lineJoin = 'round';
+    c.beginPath();
+    c.moveTo(x + 5.5, y - 5);
+    c.lineTo(x + 5.5, y - 3);
+    c.rect(x, y - 3, 11, 8);
+    if (!boxed) {
+      c.lineWidth = 3;
+      c.strokeStyle = DARK;
+      c.stroke();
+    }
+    c.lineWidth = 1.5;
+    c.strokeStyle = ink;
+    c.stroke();
+    c.fillStyle = ink;
+    c.fillRect(x, y - 3, 11, 8);
+    c.fillStyle = boxed ? '#000000' : DARK;
+    c.fillRect(x + 2, y - 0.5, 2.5, 2.5);
+    c.fillRect(x + 6.5, y - 0.5, 2.5, 2.5);
+    c.restore();
+  }
+
+  // Rectángulo de esquinas redondas (sin depender de CanvasRenderingContext2D.roundRect, que no está en todos los navegadores).
+  function roundRect(c, x, y, w, h, r) {
+    c.beginPath();
+    c.moveTo(x + r, y);
+    c.arcTo(x + w, y, x + w, y + h, r);
+    c.arcTo(x + w, y + h, x, y + h, r);
+    c.arcTo(x, y + h, x, y, r);
+    c.arcTo(x, y, x + w, y, r);
+    c.closePath();
   }
 
   // Un gadget del suelo: sombra para que destaque y su icono.
@@ -1546,14 +1716,14 @@ const Game = (() => {
     ctx.strokeRect(ox - 0.5, oy - 0.5, mw + 1, mh + 1);
     for (const p of players.values()) {
       if (!p.alive) continue;
-      const size = p.id === myId ? 7 : 5;
+      const size = p.id === myId ? 8 : 5;
       const px = ox + p.drawX * s;
       const py = oy + p.drawY * s;
       shapePath(ctx, p.shape, px, py, size / 2);
       ctx.fillStyle = p.color || COLORS[p.index % COLORS.length];
       ctx.fill();
-      ctx.strokeStyle = '#f1f3f5';
-      ctx.lineWidth = 1;
+      ctx.strokeStyle = p.id === myId ? YOU : '#f1f3f5';   // tú, con el borde amarillo de la marca «tú»
+      ctx.lineWidth = p.id === myId ? 2 : 1;
       ctx.stroke();
       if (bombOf(p.id) !== null) {  // la bomba se marca con un anillo
         ctx.strokeStyle = DANGER;
@@ -1757,9 +1927,10 @@ const Game = (() => {
     if (running) releaseKeys();   // por si había una tecla pulsada con el asignador anterior
   }
 
-  // Paleta elegida: de momento cambia el color de peligro del canvas; los iconos precreados se rehacen.
+  // Paleta elegida: cambia el color de peligro, el rótulo de los apodos y el dorsal de los jugadores; las imágenes precreadas se rehacen.
   function setPalette(name) {
     DANGER = PALETTE_DANGER[name] || PALETTE_DANGER.normal;
+    palette = PALETTE_DANGER[name] ? name : 'normal';
     resetSprites();
   }
 
@@ -1769,5 +1940,5 @@ const Game = (() => {
     if (reduceFx) { part.n = 0; shake.x = 0; shake.y = 0; }
   }
 
-  return { start, stop, onState, setKeys, setPalette, setReduceEffects, DEFAULT_KEYS, onEvent, isSpectator, iconURL, COLORS, SHAPES, SYMBOLS };
+  return { start, stop, onState, setKeys, setPalette, setReduceEffects, DEFAULT_KEYS, onEvent, isSpectator, iconURL, COLORS, SHAPES, SYMBOLS, playerMarks };
 })();

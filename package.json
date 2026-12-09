@@ -7,7 +7,7 @@
   "bin": "scripts/exe.js",
   "scripts": {
     "start": "node server/index.js",
-    "test": "node test/smoke.js && node test/ajustes.js && node test/exe.js && node test/sonido.js && node test/idiomas.js && node test/iconos-animados.js",
+    "test": "node test/smoke.js && node test/ajustes.js && node test/exe.js && node test/sonido.js && node test/idiomas.js && node test/iconos-animados.js && node test/jugadores.js",
     "agente": "node scripts/agente.js",
     "empaquetar": "pkg ."
   },
