@@ -152,7 +152,7 @@ La partida en tiempo real va por **WebSockets** (Socket.IO). Los eventos están 
 
 ```
 server/   index.js (salas, WebSockets y API) · game.js (reglas, sin red) · config.js (valores ajustables)
-public/   index.html · css/style.css · images/ (fondos SVG) · js/main.js (pantallas y conexión) · js/game.js (dibujo y teclado) · js/i18n.js (textos)
+public/   index.html · css/style.css · images/ (fondos SVG) · js/main.js (pantallas y conexión) · js/game.js (dibujo y teclado) · js/i18n.js (textos) · js/sound.js (sonido)
 test/     smoke.js (prueba automática)
 ```
 
@@ -162,6 +162,7 @@ test/     smoke.js (prueba automática)
 - Contraste mínimo de 4,5:1 en los textos.
 - Si un jugador pasa por debajo de un panel de la interfaz (marcador, cartel, esprint, leyenda o minimapa), el panel se aclara para no taparlo; la transición se quita si el sistema pide menos animaciones.
 - Todo se usa con **teclado**, con el foco visible.
+- **Sonido opcional**, sintetizado en el navegador y apagado por defecto: el botón «Sonido» de la esquina superior derecha (se recuerda entre visitas) lo activa. Ningún sonido es imprescindible: todo lo que suena también se ve en pantalla y se anuncia al lector de pantalla.
 - Los sucesos importantes (quién entra, quién tiene la bomba, quién explota, quién gana) se anuncian al **lector de pantalla**.
 
 ## Documentación del proyecto

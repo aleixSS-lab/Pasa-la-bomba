@@ -62,13 +62,12 @@ Lista de lo que queda por hacer en **Pasa la bomba**. Se amplía desde una conve
 
 ## Solo si se pide expresamente (`CLAUDE.md` los excluye)
 
-- [ ] Sonido con la Web Audio API, sin archivos ni dependencias y con botón de silencio. *(Sesión 12.)*
 - [ ] Selector de idiomas con catalán (`i18n.js` ya lo prepara). *(Sesiones 5 y 12.)*
 
 ## Hecho (de las listas anteriores)
 
 - [x] Versión `.exe` además de la web: servidor + cliente empaquetados con `@yao-pkg/pkg` (`empaquetar.bat`, `npm run empaquetar`). Falta probar el build real en Windows. *(Sesión 27, ampliación 21.)*
-
+- [x] Sonido con la Web Audio API, sin archivos ni dependencias y con botón de silencio (apagado por defecto). *(Sesiones 12 y 27, ampliación 21.)*
 - [x] Optimización del dibujo: gadgets y monedas recortados y desde imágenes. *(Sesión 27, ampliación 13.)*
 - [x] Selector de tamaño de mapa (pequeño 24×18, normal 40×30 y grande 60×45), con gadgets y monedas en proporción a las casillas libres. *(Sesión 27, ampliación 6.)*
 - [x] Optimización del dibujo: fondo del mapa en caché *(sesión 27, ampliación 12)*.

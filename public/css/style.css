@@ -442,3 +442,15 @@ html[data-palette="colorblind"] body:not(.playing) {
   --error: #ffd166;
   --focus: #ffe14d;
 }
+
+/* Botón de silencio (js/sound.js): fijo arriba a la derecha (abajo choca con el minimapa), visible en todas las pantallas */
+.sound-toggle {
+  position: fixed;
+  top: 12px;
+  right: 12px;
+  z-index: 30;
+  min-height: 44px;
+  padding: 6px 14px;
+  font-size: 0.9rem;
+}
+.sound-toggle[aria-pressed="true"] { border-color: var(--gold); box-shadow: 0 0 0 2px var(--gold); }

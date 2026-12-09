@@ -246,8 +246,12 @@
   <!-- Anuncios para lectores de pantalla -->
   <div id="live" class="sr-only" aria-live="polite"></div>
 
+  <!-- Botón de silencio (js/sound.js): siempre visible, sonido apagado por defecto -->
+  <button type="button" id="btn-sound" class="sound-toggle" aria-pressed="false"><span data-i18n="sound_label"></span>: <span id="sound-state" aria-hidden="true"></span></button>
+
   <script src="socket.io/socket.io.js"></script>
   <script src="js/i18n.js"></script>
+  <script src="js/sound.js"></script>
   <script src="js/game.js"></script>
   <script src="js/settings.js"></script>
   <script src="js/main.js"></script>

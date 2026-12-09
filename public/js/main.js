@@ -25,6 +25,7 @@ const storeToken = (token) => { try { sessionStorage.setItem(SESSION_KEY, token)
 const clearToken = () => { try { sessionStorage.removeItem(SESSION_KEY); } catch (e) { /* sin almacenamiento */ } };
 
 applyI18n();
+Sound.init();      // sonido (apagado por defecto; el botón de silencio y la preferencia guardada)
 Settings.init();   // ajustes de accesibilidad guardados (colores, marcador grande, teclas); va después de applyI18n
 document.querySelectorAll('img[data-icon]').forEach((img) => { img.src = Game.iconURL(img.dataset.icon); });
 
@@ -603,6 +604,7 @@ socket.on('game_start', (data) => {
   spectating = Boolean(data.spectating);
   show('game');
   Game.start(data, socket.id, (input) => socket.emit('input', input));
+  Sound.reset();
   renderHud({ mode: data.mode, players: data.players, bombs: [] });
   const twoBombs = data.mode === 'bomb' && data.bombCount > 1;
   announce(data.spectating ? t('announce_spectating') : data.resumed ? t('announce_resumed')
@@ -628,6 +630,7 @@ function renderZone(zone) {
 
 socket.on('state', (state) => {
   Game.onState(state);
+  Sound.onState(state, socket.id);
   renderZone(state.zone);
   renderHud(state);
   renderBanner(state);
@@ -637,6 +640,7 @@ socket.on('state', (state) => {
 socket.on('game_event', (event) => {
   Game.onEvent(event);
   const me = socket.id;
+  Sound.onEvent(event, me);
   if (event.type === 'bomb' || event.type === 'pass') {
     const to = event.type === 'bomb' ? event.holder : event.to;
     if (to === me) notify(t('announce_bomb_you'));
@@ -675,6 +679,7 @@ socket.on('game_over', (result) => {
     else title = series.winner === myName ? t('series_you') : t('series_other', { name: series.winner });
   }
   $('results-title').textContent = title;
+  Sound.play(winners.includes(myName) ? 'win' : 'over');
   const byName = new Map((room ? room.players : []).map((p) => [p.name, p]));
   $('ranking').replaceChildren(...result.players.map((p) => {
     const info = byName.get(p.name) || { index: 0 };
