@@ -171,6 +171,8 @@ const Settings = (() => {
     });
     apply();
     refreshTexts();
+    // Al cambiar de idioma, applyI18n ha borrado los textos con teclas: se escriben otra vez (y se limpia el aviso viejo).
+    document.addEventListener('langchange', () => { refreshTexts(); say(''); });
   }
 
   return { init, keyVars: (settings) => keyVars(settings || state), normalize, assignKey, keyLabel, PALETTES, ACTIONS, DEFAULT_KEYS };

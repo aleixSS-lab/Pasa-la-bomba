@@ -26,6 +26,18 @@ const clearToken = () => { try { sessionStorage.removeItem(SESSION_KEY); } catch
 
 applyI18n();
 Sound.init();      // sonido (apagado por defecto; el botón de silencio y la preferencia guardada)
+// Selector de idioma de la portada: el cambio se aplica al momento y se anuncia a los lectores de pantalla.
+$('lang').value = currentLang;
+$('lang').addEventListener('change', (e) => {
+  if (setLang(e.target.value)) announce(t('announce_lang', { name: LANG_NAMES[currentLang] }));
+});
+// Lo que escribe main.js (no el HTML) se vuelve a escribir en el idioma nuevo.
+document.addEventListener('langchange', () => {
+  for (const [target, code] of Object.entries(shownErrors)) if (code) showError(code, target);
+  if (shareNote) $('share-note').textContent = t(shareNote);
+  if (screen === 'home') loadOpenRooms();
+  else if (room && screen === 'lobby') renderLobby();
+});
 Settings.init();   // ajustes de accesibilidad guardados (colores, marcador grande, teclas); va después de applyI18n
 document.querySelectorAll('img[data-icon]').forEach((img) => { img.src = Game.iconURL(img.dataset.icon); });
 
@@ -53,15 +65,15 @@ $('name').focus();
 // Si el máster ha abierto el juego con localhost, el enlace de invitación tiene que llevar
 // la dirección del portátil en la red local; si no, en el PC del invitado apuntaría a sí mismo.
 let shareOrigin = location.origin;
-let shareNote = '';
+let shareNote = '';   // clave de i18n del aviso bajo el enlace
 if (['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)) {
-  shareNote = t('share_local_only');
+  shareNote = 'share_local_only';
   fetch('api/lan')
     .then((r) => r.json())
     .then((info) => {
       if (!info.addresses.length) return;
       shareOrigin = `${location.protocol}//${info.addresses[0]}:${location.port || info.port}`;
-      shareNote = t('share_lan');
+      shareNote = 'share_lan';
       if (room && room.status === 'lobby') renderLobby();
     })
     .catch(() => { /* se queda el enlace con localhost */ });
@@ -95,7 +107,9 @@ function notify(text) {
   toastTimer = setTimeout(() => { $('toast').hidden = true; }, 2500);
 }
 
+const shownErrors = {};   // último código de error de cada cartel, para traducirlo de nuevo si cambia el idioma
 function showError(code, target = 'error') {
+  shownErrors[target] = code || null;
   $(target).textContent = code ? t(`error_${code}`) : '';
 }
 
@@ -205,7 +219,7 @@ function renderLobby() {
     $('lobby-color').value = me.color || Game.COLORS[me.index % Game.COLORS.length];
   }
   $('share-url').value = `${shareOrigin}${location.pathname}?sala=${room.code}`;
-  $('share-note').textContent = shareNote;
+  $('share-note').textContent = shareNote ? t(shareNote) : '';
   $('lobby-count').textContent = t('players_count', { n: room.players.length });
   $('lobby-players').replaceChildren(...room.players.map((p) => {
     const tags = [p.id === room.hostId && t('host'), p.id === socket.id && t('you')].filter(Boolean);

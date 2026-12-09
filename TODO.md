@@ -62,7 +62,7 @@ Lista de lo que queda por hacer en **Pasa la bomba**. Se amplía desde una conve
 
 ## Solo si se pide expresamente (`CLAUDE.md` los excluye)
 
-- [ ] Selector de idiomas con catalán (`i18n.js` ya lo prepara). *(Sesiones 5 y 12.)*
+- [x] Selector de idiomas con catalán (`i18n.js` ya lo prepara): castellano, catalán e inglés. *(Sesiones 5 y 12; hecho en la sesión 27, ampliación 21, porque se pidió expresamente.)*
 
 ## Hecho (de las listas anteriores)
 

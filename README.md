@@ -148,12 +148,13 @@ La partida en tiempo real va por **WebSockets** (Socket.IO). Los eventos están 
 - **Mapas:** los tres mapas comparten el fondo de bosque pixelado, con lluvia y montañas. Cada uno conserva obstáculos y elementos propios: árboles, cactus o columnas antiguas. Hay estanques de varias formas y tamaños que teletransportan a otra zona; el tablero reserva sus alrededores para que sigan accesibles.
 - **Modos:** Pasa la bomba y Coin Rush (recuento de monedas durante 90 segundos). En Coin Rush el marcador se ordena en directo por monedas y muestra el podio actualizado. Las instrucciones de la portada cambian con el modo elegido. La bomba puede ser estándar, congelada, explosiva o misteriosa.
 - **Resultados:** supervivencia, aceleradores, teletransportes, trampas, eliminaciones, bombas pasadas y recibidas, distancia, monedas y victorias de cada jugador; añade premios informales.
+- **Idiomas:** castellano, catalán e inglés, con un selector en la portada. Por defecto se usa el idioma del navegador (si es uno de los tres) y la elección se guarda en el navegador.
 - **Personalización:** cada jugador elige círculo, cuadrado, triángulo, rombo, estrella, hexágono, cruz o pentágono, y cualquier color. La figura y el color se comparten con toda la sala.
 
 ```
 server/   index.js (salas, WebSockets y API) · game.js (reglas, sin red) · config.js (valores ajustables)
-public/   index.html · css/style.css · images/ (fondos SVG) · js/main.js (pantallas y conexión) · js/game.js (dibujo y teclado) · js/i18n.js (textos) · js/sound.js (sonido)
-test/     smoke.js (prueba automática)
+public/   index.html · css/style.css · images/ (fondos SVG) · js/main.js (pantallas y conexión) · js/game.js (dibujo y teclado) · js/i18n.js (textos en tres idiomas) · js/sound.js (sonido)
+test/     smoke.js (prueba automática) · ajustes.js · idiomas.js · sonido.js · exe.js
 ```
 
 ## Accesibilidad
