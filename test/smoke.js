@@ -5,7 +5,8 @@
 //   C) Series al mejor de 3 y de 5: formato elegido en la sala, rondas, ganador de la serie y vuelta a la sala.
 //   D) Bots: añadirlos y quitarlos en la sala, jugar contra uno y cerrar la sala cuando no quedan personas.
 //   E) Tamaño del mapa: el máster lo elige en la sala (solo él, solo esperando), se conserva al volver y llega en game_start.
-//   F) Salas abiertas y partida rápida: lista pública (solo salas en espera, públicas y con hueco, sin datos sensibles) y ping.
+//   G) Salas abiertas y partida rápida: lista pública (solo salas en espera, públicas y con hueco, sin datos sensibles) y ping.
+//   F) Reconexión (token de sesión, periodo de gracia, sin suplantar) y modo espectador, con varios sockets.
 // (La parte A incluye también la IA de los bots: perseguir, huir, recoger monedas y partidas enteras de bots.)
 // Uso: npm test
 
@@ -597,7 +598,8 @@ async function testNetwork() {
 
   const afterLeave = once(luis, 'room_update');
   ana.close();
-  room = await afterLeave;
+  await afterLeave;                       // primero queda «sin conexión» durante la gracia...
+  room = await once(luis, 'room_update'); // ...y al acabar se le saca de la sala
   assert.strictEqual(room.players.length, 2);
   assert.strictEqual(room.hostId, luis.id);
   ok('si el máster se va, el siguiente jugador pasa a ser máster');
@@ -708,7 +710,7 @@ async function testBots() {
   assert.strictEqual((await ask(impostor, 'join_room', { name: 'BOT 1', code })).error, 'name_taken');
   impostor.close();
   luis.close();
-  await new Promise((r) => setTimeout(r, 200));
+  await new Promise((r) => setTimeout(r, 500));
   ok('se quitan bots de uno en uno y nadie puede llamarse como un bot');
 
   // Una persona y un bot bastan para jugar; los bots juegan solos hasta que explota una bomba.
@@ -726,7 +728,7 @@ async function testBots() {
 
   // Sin personas, la sala se cierra aunque queden bots dentro.
   ana.close();
-  await new Promise((r) => setTimeout(r, 300));
+  await new Promise((r) => setTimeout(r, 600));
   const late = await client();
   assert.strictEqual((await ask(late, 'join_room', { name: 'Tarde', code })).error, 'room_not_found');
   late.close();
@@ -1003,7 +1005,230 @@ async function testOpenRooms() {
   await new Promise((r) => setTimeout(r, 300));
 }
 
+// ---------- F) Reconexión y espectador ----------
+
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const lastState = (socket) => {
+  const box = { state: null };
+  socket.on('state', (st) => { box.state = st; });
+  return box;
+};
+const find = (state, id) => state.players.find((p) => p.id === id);
+
+async function testReconnection() {
+  const savedConfig = { ...CONFIG };
+  Object.assign(CONFIG, { RECONNECT_GRACE_SECONDS: 1, START_COUNTDOWN: 60, BOMB_SECONDS: 30, EXPLOSION_PAUSE: 3, BOMB_TYPES: ['standard'] });
+
+  // --- En la sala de espera ---
+  const ana = await client();
+  const luis = await client();
+  const created = await ask(ana, 'create_room', { name: 'Ana' });
+  const code = created.code;
+  const seen = once(ana, 'room_update');
+  const joined = await ask(luis, 'join_room', { name: 'Luis', code });
+  assert.ok(/^[0-9a-f]{32}$/.test(created.token) && /^[0-9a-f]{32}$/.test(joined.token) && created.token !== joined.token);
+  assert.ok(!JSON.stringify(await seen).includes(joined.token), 'el token nunca va en room_update');
+
+  // Al desconectarse, Luis se queda en la sala (marcado «away») durante la gracia, en su mismo sitio.
+  const away = once(ana, 'room_update');
+  const oldId = luis.id;
+  luis.close();
+  let room = await away;
+  assert.strictEqual(room.players.length, 2);
+  assert.ok(room.players.find((p) => p.name === 'Luis').away === true);
+  const thief = await client();
+  assert.strictEqual((await ask(thief, 'join_room', { name: 'luis', code })).error, 'name_taken', 'el apodo sigue reservado durante la gracia');
+
+  const back = once(ana, 'room_update');
+  const luis2 = await client();
+  const lobbyAgain = once(luis2, 'room_update');
+  assert.ok((await ask(luis2, 'resume_session', { token: joined.token })).ok);
+  room = await back;
+  assert.deepStrictEqual(room.players.map((p) => p.name), ['Ana', 'Luis'], 'conserva su sitio en la lista');
+  assert.ok(!room.players.find((p) => p.name === 'Luis').away);
+  assert.strictEqual(room.players[1].id, luis2.id);
+  assert.notStrictEqual(luis2.id, oldId);
+  assert.strictEqual((await lobbyAgain).status, 'lobby');
+  assert.strictEqual((await ask(luis2, 'start_game')).error, 'not_host', 'sigue siendo un invitado');
+  ok('sala de espera: al desconectarse conserva su sitio y el apodo, y con su token vuelve');
+
+  // --- Sin suplantar ---
+  for (const bad of [null, 5, {}, [], '', 'abc', joined.token.toUpperCase(), `${joined.token}0`, { $ne: 1 }, ana.id, 'f'.repeat(32)]) {
+    const res = await ask(thief, 'resume_session', { token: bad });
+    assert.strictEqual(res.ok, false);
+    assert.ok(['invalid_session', 'session_expired'].includes(res.error), `token ${JSON.stringify(bad)} rechazado`);
+  }
+  assert.strictEqual((await ask(thief, 'resume_session', undefined)).ok, false);
+  assert.strictEqual((await ask(thief, 'resume_session', 'texto')).ok, false);
+  assert.strictEqual((await ask(thief, 'start_game')).error, 'room_not_found', 'sin token el impostor no está en ninguna sala');
+  ok('tokens malformados, desconocidos o ajenos se rechazan y no dan acceso a la sala');
+
+  // Un segundo socket con el mismo token (pestaña duplicada) se queda con el sitio; el anterior se echa.
+  const replaced = once(luis2, 'session_replaced');
+  const luis3 = await client();
+  assert.ok((await ask(luis3, 'resume_session', { token: joined.token })).ok);
+  await replaced;
+  assert.strictEqual((await ask(luis2, 'customize_player', { shape: 'star', color: '#123456' })).error, 'room_not_found');
+  assert.ok((await ask(luis3, 'customize_player', { shape: 'star', color: '#123456' })).ok, 'el socket nuevo es el jugador');
+  luis2.close();
+  await wait(100);
+  assert.strictEqual((await (await fetch(`${URL}/api/games/${code}`)).json()).players.length, 2, 'cerrar el socket echado no saca al jugador');
+  ok('con el mismo token en dos sockets manda el último y el anterior pierde el sitio');
+
+  // Pasada la gracia, se le saca de la sala y el token deja de valer.
+  const gone = once(ana, 'room_update');
+  luis3.close();
+  await gone;                                   // marcado «away»
+  room = await once(ana, 'room_update');        // y un segundo después, fuera
+  assert.deepStrictEqual(room.players.map((p) => p.name), ['Ana']);
+  const late = await client();
+  assert.strictEqual((await ask(late, 'resume_session', { token: joined.token })).error, 'session_expired');
+  ok('pasado el periodo de gracia se le saca de la sala y el token caduca');
+
+  // Salir con leave_room no deja gracia.
+  const luis4 = await client();
+  assert.ok((await ask(luis4, 'join_room', { name: 'Luis', code })).ok);
+  const leaves = once(ana, 'room_update');
+  luis4.emit('leave_room');
+  assert.strictEqual((await leaves).players.length, 1, 'leave_room saca al jugador al instante');
+
+  // --- En partida ---
+  const luis5 = await client();
+  const token5 = (await ask(luis5, 'join_room', { name: 'Luis', code })).token;
+  CONFIG.START_COUNTDOWN = 1;
+  const stateA = lastState(ana);
+  const startedA = once(ana, 'game_start');
+  assert.ok((await ask(ana, 'start_game')).ok);
+  const begin = await startedA;
+  assert.ok(!begin.resumed && !begin.spectating);
+  const luisId = luis5.id;
+  assert.ok(begin.players.some((p) => p.id === luisId));
+  luis5.close();
+  await wait(400);
+  const during = find(stateA.state, luisId);
+  assert.ok(during && during.alive, 'durante la gracia su bola sigue en la partida y viva');
+  const { x: x0, y: y0 } = during;
+  await wait(300);
+  const later = find(stateA.state, luisId);
+  assert.ok(later.x === x0 && later.y === y0, 'su bola se queda quieta mientras está desconectado');
+
+  const luis6 = await client();
+  const resumedStart = once(luis6, 'game_start');
+  assert.ok((await ask(luis6, 'resume_session', { token: token5 })).ok);
+  const resumed = await resumedStart;
+  assert.ok(resumed.resumed === true && !resumed.spectating);
+  assert.ok(resumed.walls.length === begin.walls.length && resumed.walls[3] === begin.walls[3], 'recibe el mismo mapa');
+  const mine = resumed.players.find((p) => p.id === luis6.id);
+  assert.ok(mine && mine.name === 'Luis' && mine.alive && Math.abs(mine.x - x0) < 1 && Math.abs(mine.y - y0) < 1, 'vuelve donde estaba');
+  assert.ok(!resumed.players.some((p) => p.id === luisId), 'el id viejo ya no existe');
+  const stateB = lastState(luis6);
+  await wait(200);
+  assert.ok(stateB.state && find(stateB.state, luis6.id), 'recibe el estado con su id nuevo');
+  let moved = false;
+  for (const dir of ['right', 'down', 'left', 'up']) {
+    luis6.emit('input', { [dir]: true });
+    await wait(300);
+    const now = find(stateB.state, luis6.id);
+    if (Math.abs(now.x - x0) + Math.abs(now.y - y0) > 5) { moved = true; break; }
+  }
+  luis6.emit('input', {});
+  assert.ok(moved, 'sus teclas vuelven a mover su bola');
+  ok('en partida: la bola se queda quieta y viva durante la gracia y al volver recupera su sitio y sus controles');
+
+  // Quien lleva la bomba la conserva al reconectar (se prueba con quien la tenga).
+  await wait(1200);
+  const holderId = stateA.state.bomb.holder;
+  assert.ok(holderId, 'ya hay bomba');
+  const holderIsLuis = holderId === luis6.id;
+  const holderSocket = holderIsLuis ? luis6 : ana;
+  const holderToken = holderIsLuis ? token5 : created.token;
+  const left0 = stateA.state.bomb.left;
+  holderSocket.close();
+  const other = await client();
+  const resumeStart = once(other, 'game_start');
+  assert.ok((await ask(other, 'resume_session', { token: holderToken })).ok);
+  await resumeStart;
+  const stateC = lastState(other);
+  await wait(300);
+  assert.strictEqual(stateC.state.bomb.holder, other.id, 'el portador sigue siendo él con su id nuevo');
+  assert.ok(stateC.state.bomb.left < left0 && stateC.state.bomb.left > 20, 'la mecha sigue corriendo');
+  ok('el portador de la bomba la conserva al reconectar');
+
+  // --- Espectador ---
+  const lobbyHost = await client();
+  const codeLobby = (await ask(lobbyHost, 'create_room', { name: 'Zoe' })).code;
+  const w0 = await client();
+  assert.strictEqual((await ask(w0, 'spectate_room', { code: codeLobby })).error, 'game_not_in_progress');
+  assert.strictEqual((await ask(w0, 'spectate_room', { code: 'ZZZZ' })).error, 'room_not_found');
+  assert.strictEqual((await ask(w0, 'spectate_room', { code: 7 })).error, 'room_not_found');
+  assert.strictEqual((await ask(w0, 'spectate_room', undefined)).error, 'room_not_found');
+  lobbyHost.close();
+  w0.close();
+
+  const w1 = await client();
+  const specStart = once(w1, 'game_start');
+  const specRoom = once(w1, 'room_update');
+  assert.ok((await ask(w1, 'spectate_room', { code: code.toLowerCase() })).ok);
+  const sgame = await specStart;
+  assert.ok(sgame.spectating === true && sgame.players.length === 2 && !sgame.players.some((p) => p.id === w1.id));
+  assert.strictEqual((await specRoom).players.length, 2, 'el espectador no cuenta como jugador');
+  const stateW = lastState(w1);
+  w1.emit('input', { up: true, sprint: true });
+  assert.strictEqual((await ask(w1, 'start_game')).error, 'not_host');
+  assert.strictEqual((await ask(w1, 'customize_player', { shape: 'star', color: '#123456' })).error, 'game_in_progress');
+  await wait(200);
+  assert.ok(stateW.state && stateW.state.players.length === 2 && !find(stateW.state, w1.id), 've la partida y no juega');
+  const api = await (await fetch(`${URL}/api/games/${code}`)).json();
+  assert.strictEqual(api.players.length, 2);
+  const watchers = [];
+  for (let i = 0; i < 7; i++) {
+    const w = await client();
+    assert.ok((await ask(w, 'spectate_room', { code })).ok);
+    watchers.push(w);
+  }
+  const w9 = await client();
+  assert.strictEqual((await ask(w9, 'spectate_room', { code })).error, 'spectators_full');
+  w9.close();
+  w1.close();   // un espectador que se va deja sitio a otro y no afecta a la sala
+  await wait(150);
+  const w10 = await client();
+  assert.ok((await ask(w10, 'spectate_room', { code })).ok);
+  watchers.push(w10);
+  ok('espectador: ve la partida en curso sin jugar ni contar, no puede actuar y hay un máximo');
+
+  // Cuando se van las personas (y acaba su gracia), la sala se cierra y se avisa a los espectadores.
+  const closed = once(watchers[0], 'room_closed');
+  [ana, luis6, other].forEach((s) => s.close());
+  await closed;
+  ok('al cerrarse la sala se avisa a los espectadores');
+  watchers.forEach((w) => w.close());
+
+  // --- Reconectar con la partida terminada: recibe el resultado con su id nuevo ---
+  Object.assign(CONFIG, { START_COUNTDOWN: 1, BOMB_SECONDS: 2, EXPLOSION_PAUSE: 1 });
+  const p1 = await client();
+  const code2 = (await ask(p1, 'create_room', { name: 'Pau' })).code;
+  const p2 = await client();
+  const token2 = (await ask(p2, 'join_room', { name: 'Eva', code: code2 })).token;
+  const over1 = once(p1, 'game_over');
+  assert.ok((await ask(p1, 'start_game')).ok);
+  const finished = await over1;
+  p2.close();
+  await wait(100);
+  const p3 = await client();
+  const gameOver = once(p3, 'game_over');
+  assert.ok((await ask(p3, 'resume_session', { token: token2 })).ok);
+  const res3 = await gameOver;
+  assert.strictEqual(res3.winner, finished.winner);
+  assert.strictEqual(res3.winnerId === p3.id, finished.winner === 'Eva', 'winnerId usa el id nuevo');
+  p1.close();
+  p3.close();
+  Object.assign(CONFIG, savedConfig);
+  ok('con la partida terminada, al volver recibe el resultado');
+  await wait(200);
+}
+
 async function main() {
+  CONFIG.RECONNECT_GRACE_SECONDS = 0.2;   // las partes B a E dan por hecho que quien se desconecta sale casi al instante
   console.log('Prueba de Pasa la bomba\n\nA) Reglas del juego');
   testRules();
   testBotRules();
@@ -1016,7 +1241,9 @@ async function main() {
   await testBots();
   console.log('\nE) Tamaño del mapa por red');
   await testMapSizeNetwork();
-  console.log('\nF) Salas abiertas, partida rápida y ping');
+  console.log('\nF) Reconexión y espectador');
+  await testReconnection();
+  console.log('\nG) Salas abiertas, partida rápida y ping');
   await testOpenRooms();
   console.log('\nTodo correcto.');
   io.close();
@@ -1029,6 +1256,6 @@ setTimeout(() => {
 }, 120000).unref();
 
 main().catch((err) => {
-  console.error('\nERROR:', err.message || err);
+  console.error('\nERROR:', err.stack || err);
   process.exit(1);
 });

@@ -4,6 +4,7 @@
 const express = require('express');
 const http = require('http');
 const os = require('os');
+const crypto = require('crypto');
 const path = require('path');
 const { Server } = require('socket.io');
 const CONFIG = require('./config');
@@ -16,11 +17,15 @@ const CODE_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
 const MAX_OPEN_ROOMS = 20;      // salas que devuelve como máximo GET /api/rooms
 const PING_BROADCAST_MS = 2000; // cada cuánto se reparte a cada sala el ping de sus jugadores
 const PING_MIN_GAP_MS = 500;    // un cliente no puede dar su ping más a menudo que esto
+const MAX_SPECTATORS = 8;   // espectadores por sala (no cuentan como jugadores)
+const TOKEN_RE = /^[0-9a-f]{32}$/;   // forma del token de sesión (16 bytes aleatorios en hexadecimal)
 const SERIES_OPTIONS = [1, 3, 5];   // partida única, al mejor de 3 o al mejor de 5
 const winsNeeded = (best) => Math.floor(best / 2) + 1;   // rondas que hay que ganar para llevarse la serie
 
 const rooms = new Map();    // código -> sala activa
 const results = new Map();  // código -> resultado de la última partida terminada
+const liveSockets = new Map(); // id -> socket conectado (para poder echar al socket anterior de un jugador que reconecta)
+const sessions = new Map(); // token de sesión -> { code, id } del jugador al que pertenece (para reconectar tras refrescar)
 
 const app = express();
 const server = http.createServer(app);
@@ -236,41 +241,100 @@ const humansIn = (room) => [...room.players.values()].filter((p) => !p.bot);
 
 function addPlayer(room, socket, name) {
   room.players.set(socket.id, newPlayer(room, socket.id, name));
+  // Token secreto de la sesión: solo lo recibe este jugador (nunca va en `room_update`) y sirve para volver a la sala.
+  const token = crypto.randomBytes(16).toString('hex');
+  room.tokens.set(socket.id, token);
+  sessions.set(token, { code: room.code, id: socket.id });
   socket.join(room.code);
   socket.data.code = room.code;
   io.to(room.code).emit('room_update', publicRoom(room));
+  return token;
 }
 
+// Cierra la sala: para la partida, los periodos de gracia y los tokens, y avisa a los espectadores.
+function closeRoom(room) {
+  clearInterval(room.timer);
+  for (const timer of room.graceTimers.values()) clearTimeout(timer);
+  for (const token of room.tokens.values()) sessions.delete(token);
+  if (room.spectators.size) {
+    io.to(room.code).emit('room_closed');
+    for (const id of room.spectators.keys()) {
+      const watcher = liveSockets.get(id);
+      if (watcher) { watcher.leave(room.code); watcher.data.code = null; watcher.data.spectator = false; }
+    }
+  }
+  rooms.delete(room.code);
+}
+
+// Saca a un jugador de la sala para siempre (se va, o se le acaba el periodo de gracia).
+function dropPlayer(room, id) {
+  clearTimeout(room.graceTimers.get(id));
+  room.graceTimers.delete(id);
+  sessions.delete(room.tokens.get(id));
+  room.tokens.delete(id);
+  room.players.delete(id);
+  room.seriesWins.delete(id);
+  if (room.game) room.game.players.delete(id);
+
+  // Una sala sin personas se cierra aunque queden bots: sin nadie que mire, no tiene sentido seguir.
+  const humans = humansIn(room);
+  if (humans.length === 0) return closeRoom(room);
+  // Si se va el máster, lo es la siguiente persona (nunca un bot).
+  if (room.hostId === id) room.hostId = humans[0].id;
+  io.to(room.code).emit('room_update', publicRoom(room));
+}
+
+// Salida voluntaria o cambio de sala: un jugador se va ya; un espectador, simplemente deja de mirar.
 function removePlayer(socket) {
   const room = rooms.get(socket.data.code);
   if (!room) return;
   socket.leave(room.code);
   socket.data.code = null;
-  room.players.delete(socket.id);
-  room.seriesWins.delete(socket.id);
-  if (room.game) room.game.players.delete(socket.id);
+  if (room.spectators.delete(socket.id)) return;
+  dropPlayer(room, socket.id);
+}
 
-  // Una sala sin personas se cierra aunque queden bots: sin nadie que mire, no tiene sentido seguir.
-  const humans = humansIn(room);
-  if (humans.length === 0) {
-    clearInterval(room.timer);
-    rooms.delete(room.code);
-    return;
-  }
-  // Si se va el máster, lo es la siguiente persona (nunca un bot).
-  if (room.hostId === socket.id) room.hostId = humans[0].id;
+// Un jugador pierde la conexión (refrescar la página, un corte de red): se conserva RECONNECT_GRACE_SECONDS.
+// En partida su bola se queda quieta y no se elimina; si vuelve con su token, recupera su sitio.
+function startGrace(room, id) {
+  const player = room.players.get(id);
+  if (!player || player.bot || room.graceTimers.has(id)) return;
+  player.away = true;
+  const inGame = room.game && room.game.players.get(id);
+  if (inGame) inGame.input = { up: false, down: false, left: false, right: false, sprint: false };
+  room.graceTimers.set(id, setTimeout(() => {
+    room.graceTimers.delete(id);
+    if (rooms.get(room.code) === room && room.players.has(id)) dropPlayer(room, id);
+  }, CONFIG.RECONNECT_GRACE_SECONDS * 1000));
   io.to(room.code).emit('room_update', publicRoom(room));
+}
+
+// Cambia el id de un jugador por el del socket nuevo en todos los sitios donde aparece (conservando el orden).
+function renamePlayer(room, oldId, newId) {
+  const rekey = (map) => {
+    const entries = [...map.entries()].map(([key, value]) => [key === oldId ? newId : key, value]);
+    map.clear();
+    for (const [key, value] of entries) map.set(key, value);
+  };
+  rekey(room.players);
+  room.players.get(newId).id = newId;
+  rekey(room.seriesWins);
+  rekey(room.tokens);
+  if (room.hostId === oldId) room.hostId = newId;
+  if (room.winnerId === oldId) room.winnerId = newId;
+  if (room.game) {
+    rekey(room.game.players);
+    const inGame = room.game.players.get(newId);
+    if (inGame) inGame.id = newId;
+    if (room.game.bomb.holderId === oldId) room.game.bomb.holderId = newId;
+  }
 }
 
 // ---------- Partida ----------
 
-function startGame(room) {
-  room.game = game.createGame([...room.players.values()], room.theme, room.mode, room.mapSize);
-  room.status = 'playing';
-  room.winner = null;
-  room.winners = [];
-
-  io.to(room.code).emit('game_start', {
+// Lo que recibe un cliente al empezar la ronda y al volver a una partida en curso (reconexión o espectador).
+function gameStartData(room) {
+  return {
     tile: game.TILE,
     cols: room.game.cols,
     rows: room.game.rows,
@@ -292,9 +356,18 @@ function startGame(room) {
     gadgets: [...room.game.gadgets.values()],
     players: [...room.game.players.values()].map((p) => ({
       id: p.id, name: p.name, index: p.index, shape: p.shape, color: p.color,
-      x: p.x, y: p.y, alive: true, fx: '',
+      x: p.x, y: p.y, alive: p.alive, fx: game.effectsOf(room.game, p),
     })),
-  });
+  };
+}
+
+function startGame(room) {
+  room.game = game.createGame([...room.players.values()], room.theme, room.mode, room.mapSize);
+  room.status = 'playing';
+  room.winner = null;
+  room.winners = [];
+
+  io.to(room.code).emit('game_start', gameStartData(room));
 
   room.timer = setInterval(() => tick(room), game.TICK_MS);
 }
@@ -329,6 +402,7 @@ function tick(room) {
       if (player) player.wins++;
     });
     room.winner = room.winners.length > 1 ? room.winners.join(', ') : (room.winners[0] || '');
+    room.winnerId = winnerId;
     scoreSeriesRound(room, (winnerIds || [winnerId]).filter((id) => g.players.has(id)));
     results.set(room.code, summary(room));
     if (results.size > 100) results.delete(results.keys().next().value);
@@ -340,6 +414,7 @@ function tick(room) {
 // ---------- Eventos de los clientes ----------
 
 io.on('connection', (socket) => {
+  liveSockets.set(socket.id, socket);
   const reply = (ack, data) => typeof ack === 'function' && ack(data);
   const myRoom = () => rooms.get(socket.data.code);
 
@@ -349,10 +424,11 @@ io.on('connection', (socket) => {
       code: newCode(), theme, mode, mapSize: CONFIG.DEFAULT_MAP_SIZE, hostId: socket.id, status: 'lobby', isPublic,
       players: new Map(), game: null, timer: null, winner: null, winners: [],
       series: 1, round: 0, seriesWins: new Map(), seriesWinners: [], seriesOver: false, nextBotId: 1,
+      winnerId: null, tokens: new Map(), graceTimers: new Map(), spectators: new Map(),
     };
     rooms.set(room.code, room);
-    addPlayer(room, socket, name);
-    return room;
+    const token = addPlayer(room, socket, name);
+    return { room, token };
   };
   const themeOf = (data) => (game.MAP_THEMES.includes(data && data.theme) ? data.theme : 'forest');
   const modeOf = (data) => (game.GAME_MODES.includes(data && data.mode) ? data.mode : 'bomb');
@@ -362,8 +438,8 @@ io.on('connection', (socket) => {
     if (!name) return reply(ack, { ok: false, error: 'invalid_name' });
     removePlayer(socket);
     // Por defecto la sala es privada: solo se entra con el código.
-    const room = openNewRoom(name, themeOf(data), modeOf(data), !!data && data.public === true);
-    reply(ack, { ok: true, code: room.code });
+    const { room, token } = openNewRoom(name, themeOf(data), modeOf(data), !!data && data.public === true);
+    reply(ack, { ok: true, code: room.code, token });
   });
 
   // «Partida rápida»: entra en la sala abierta más llena en la que el apodo esté libre o, si no hay ninguna, crea una pública.
@@ -373,11 +449,11 @@ io.on('connection', (socket) => {
     removePlayer(socket);
     const free = openRooms().find((r) => ![...r.players.values()].some((p) => p.name.toLowerCase() === name.toLowerCase()));
     if (free) {
-      addPlayer(free, socket, name);
-      return reply(ack, { ok: true, code: free.code, created: false });
+      const token = addPlayer(free, socket, name);
+      return reply(ack, { ok: true, code: free.code, created: false, token });
     }
-    const room = openNewRoom(name, themeOf(data), modeOf(data), true);
-    reply(ack, { ok: true, code: room.code, created: true });
+    const { room, token } = openNewRoom(name, themeOf(data), modeOf(data), true);
+    reply(ack, { ok: true, code: room.code, created: true, token });
   });
 
   socket.on('join_room', (data, ack) => {
@@ -386,13 +462,63 @@ io.on('connection', (socket) => {
     const code = typeof (data && data.code) === 'string' ? data.code.trim().toUpperCase() : '';
     const room = rooms.get(code);
     if (!room) return reply(ack, { ok: false, error: 'room_not_found' });
-    if (room.players.has(socket.id)) return reply(ack, { ok: true, code });
+    if (room.players.has(socket.id)) return reply(ack, { ok: true, code, token: room.tokens.get(socket.id) });
     if (room.status !== 'lobby') return reply(ack, { ok: false, error: 'game_in_progress' });
     if (room.players.size >= MAX_PLAYERS) return reply(ack, { ok: false, error: 'room_full' });
     const taken = [...room.players.values()].some((p) => p.name.toLowerCase() === name.toLowerCase());
     if (taken) return reply(ack, { ok: false, error: 'name_taken' });
     removePlayer(socket);
-    addPlayer(room, socket, name);
+    const token = addPlayer(room, socket, name);
+    reply(ack, { ok: true, code, token });
+  });
+
+  // Volver a la sala tras refrescar la página o perder la conexión, con el token que se recibió al entrar.
+  // Solo quien conoce el token (aleatorio y nunca publicado) recupera ese jugador; si su socket anterior
+  // seguía conectado (pestaña duplicada, o la desconexión aún no se había notado), se le quita el sitio.
+  socket.on('resume_session', (data, ack) => {
+    const token = data && data.token;
+    if (typeof token !== 'string' || !TOKEN_RE.test(token)) return reply(ack, { ok: false, error: 'invalid_session' });
+    const session = sessions.get(token);
+    const room = session && rooms.get(session.code);
+    if (!room || !room.players.has(session.id)) {
+      sessions.delete(token);
+      return reply(ack, { ok: false, error: 'session_expired' });
+    }
+    if (session.id === socket.id) return reply(ack, { ok: true, code: room.code });   // ya es este socket
+    removePlayer(socket);   // por si este socket estaba en otra sala
+    const old = liveSockets.get(session.id);
+    if (old) {
+      old.leave(room.code);
+      old.data.code = null;
+      old.emit('session_replaced');
+    }
+    clearTimeout(room.graceTimers.get(session.id));
+    room.graceTimers.delete(session.id);
+    delete room.players.get(session.id).away;
+    renamePlayer(room, session.id, socket.id);
+    session.id = socket.id;
+    socket.join(room.code);
+    socket.data.code = room.code;
+    io.to(room.code).emit('room_update', publicRoom(room));
+    if (room.status === 'playing') socket.emit('game_start', { ...gameStartData(room), resumed: true });
+    else if (room.status === 'finished') socket.emit('game_over', { ...summary(room), winnerId: room.winnerId });
+    reply(ack, { ok: true, code: room.code });
+  });
+
+  // Entrar a una sala en curso solo para mirar: recibe la partida como los jugadores, pero no juega ni cuenta en la sala.
+  socket.on('spectate_room', (data, ack) => {
+    const code = typeof (data && data.code) === 'string' ? data.code.trim().toUpperCase() : '';
+    const room = rooms.get(code);
+    if (!room) return reply(ack, { ok: false, error: 'room_not_found' });
+    if (room.players.has(socket.id) || room.spectators.has(socket.id)) return reply(ack, { ok: true, code });
+    if (room.status !== 'playing') return reply(ack, { ok: false, error: 'game_not_in_progress' });
+    if (room.spectators.size >= MAX_SPECTATORS) return reply(ack, { ok: false, error: 'spectators_full' });
+    removePlayer(socket);
+    room.spectators.set(socket.id, true);
+    socket.join(room.code);
+    socket.data.code = room.code;
+    socket.emit('room_update', publicRoom(room));
+    socket.emit('game_start', { ...gameStartData(room), spectating: true });
     reply(ack, { ok: true, code });
   });
 
@@ -561,7 +687,12 @@ io.on('connection', (socket) => {
   });
 
   socket.on('leave_room', () => removePlayer(socket));
-  socket.on('disconnect', () => removePlayer(socket));
+  socket.on('disconnect', () => {
+    liveSockets.delete(socket.id);
+    const room = myRoom();
+    if (room && room.players.has(socket.id)) startGrace(room, socket.id);   // jugador: se le guarda el sitio unos segundos
+    else removePlayer(socket);                                              // espectador o sin sala
+  });
 });
 
 // Cada pocos segundos, cada sala recibe el ping de sus jugadores (solo personas que ya lo han medido).

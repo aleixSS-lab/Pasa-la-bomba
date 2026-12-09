@@ -21,6 +21,7 @@ module.exports = {
   COIN_RUSH_SECONDS: 90,  // duración del modo Coin Rush
   COINS_PER_100_FREE: 6.68, // monedas visibles al mismo tiempo, por cada 100 casillas libres del mapa (en Normal, unas 44)
   COIN_RESPAWN_SECONDS: 2.5, // segundos para que reaparezca una moneda recogida
+  RECONNECT_GRACE_SECONDS: 15, // segundos que el servidor guarda a un jugador desconectado (por ejemplo, al refrescar la página) antes de sacarlo de la sala
   START_COUNTDOWN: 3,     // segundos de espera al empezar, antes de repartir la primera bomba
   EXPLOSION_PAUSE: 3,     // segundos entre una explosión y la bomba siguiente
   BOMB_SPEED: 1.15,       // quien lleva la bomba corre un poco más (x1,15) para poder alcanzar a los demás

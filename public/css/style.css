@@ -150,6 +150,7 @@ body:not(.playing) button.primary { color: #071719; background: #4cdbd9; border-
 body:not(.playing) button.primary:hover { background: #73efeb; border-color: #a1fffb; }
 button:disabled { color: var(--muted); background: #262b3d; border-color: #262b3d; cursor: not-allowed; }
 #btn-create { width: 100%; margin-top: 16px; }
+#btn-spectate { width: 100%; margin-top: 10px; }
 
 .map-picker { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 20px 0 4px; padding: 10px; border: 1px solid var(--line); border-radius: 4px; }
 body:not(.playing) .map-picker,

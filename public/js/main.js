@@ -14,6 +14,15 @@ let toastTimer = null;
 let sprintCooldown = 1;  // segundos totales de esprint + recarga (los envía el servidor)
 let sprintWasWaiting = false;
 let sprintKey = '';
+let spectating = false;  // estás mirando una partida sin jugar
+let watchCode = new URLSearchParams(location.search).get('espectador') === '1'
+  ? (new URLSearchParams(location.search).get('sala') || '').toUpperCase().slice(0, 4) : '';   // sala que se mira (enlace ?sala=XXXX&espectador=1)
+
+// Token de sesión para volver a la misma sala tras refrescar la página (solo vive en esta pestaña).
+const SESSION_KEY = 'bomba-session';
+const storedToken = () => { try { return sessionStorage.getItem(SESSION_KEY) || ''; } catch (e) { return ''; } };
+const storeToken = (token) => { try { sessionStorage.setItem(SESSION_KEY, token); } catch (e) { /* sin almacenamiento */ } };
+const clearToken = () => { try { sessionStorage.removeItem(SESSION_KEY); } catch (e) { /* sin almacenamiento */ } };
 
 applyI18n();
 Settings.init();   // ajustes de accesibilidad guardados (colores, marcador grande, teclas); va después de applyI18n
@@ -148,12 +157,14 @@ function playerItem(p, extra, withPing = false) {
   name.textContent = p.bot ? `${p.name} (${t('tag_bot')})` : p.name;
   li.append(symbol, name);
   if (withPing && !p.bot) li.append(pingElement(p.id));
-  if (extra) {
+  const tagText = [extra, p.away && t('tag_away')].filter(Boolean).join(' · ');
+  if (tagText) {
     const tag = document.createElement('span');
     tag.className = 'tag';
-    tag.textContent = extra;
+    tag.textContent = tagText;
     li.append(tag);
   }
+  if (p.away) li.classList.add('away');
   if (p.id === socket.id) li.classList.add('me');
   return li;
 }
@@ -187,6 +198,7 @@ function renderLobby() {
   });
   $('series-note').textContent = t(isHost() ? 'series_note_host' : 'series_note_guest');
   const me = room.players.find((p) => p.id === socket.id);
+  document.querySelector('.skin-picker').hidden = !me;   // un espectador no elige figura
   if (me) {
     $('lobby-shape').value = me.shape || Game.SHAPES[me.index % Game.SHAPES.length];
     $('lobby-color').value = me.color || Game.COLORS[me.index % Game.COLORS.length];
@@ -249,7 +261,7 @@ function renderHud(state) {
     li.classList.toggle('out', !s.alive);
     return li;
   }));
-  $('hint').textContent = t(Game.isSpectator() ? 'spectator_hint' : 'controls_hint', Settings.keyVars());
+  $('hint').textContent = t(spectating ? 'spectator_watch_hint' : (Game.isSpectator() ? 'spectator_hint' : 'controls_hint'), Settings.keyVars());
 }
 
 // Cartel superior con la cuenta atrás de la bomba.
@@ -326,7 +338,11 @@ function enterRoom(event, payload) {
   const name = $('name').value.trim();
   if (!name) return showError('invalid_name');
   try { localStorage.setItem('bomba-name', name); } catch (e) { /* sin almacenamiento */ }
-  socket.emit(event, { name, ...payload }, (res) => { if (!res.ok) showError(res.error); });
+  socket.emit(event, { name, ...payload }, (res) => {
+    if (!res.ok) return showError(res.error);
+    spectating = false;
+    if (res.token) storeToken(res.token);
+  });
 }
 
 $('btn-create').addEventListener('click', () => {
@@ -477,6 +493,9 @@ $('btn-copy').addEventListener('click', async () => {
 
 function leave() {
   socket.emit('leave_room');
+  clearToken();
+  watchCode = '';
+  spectating = false;
   room = null;
   Game.stop();
   show('home');
@@ -488,7 +507,42 @@ $('btn-next').addEventListener('click', () => {
   socket.emit('next_round', (res) => showError(res && res.ok ? null : (res && res.error), 'results-error'));
 });
 
+// Mirar una partida en curso sin jugar (botón de la portada o enlace con ?espectador=1).
+function spectate(code) {
+  showError(null);
+  if (!code) return showError('missing_code');
+  socket.emit('spectate_room', { code }, (res) => {
+    if (res && res.ok) { watchCode = code; return; }
+    watchCode = '';
+    showError(res && res.error);
+  });
+}
+$('btn-spectate').addEventListener('click', () => spectate($('code').value.trim().toUpperCase()));
+
 // ---------- Mensajes del servidor ----------
+
+// Al conectar (también al reconectar tras un corte): volver a la sala con el token guardado o, si no hay, seguir mirando.
+socket.on('connect', () => {
+  const token = storedToken();
+  if (!token) { if (watchCode) spectate(watchCode); return; }
+  socket.emit('resume_session', { token }, (res) => {
+    if (res && res.ok) return showError(null);
+    clearToken();
+    if (watchCode) spectate(watchCode);
+  });
+});
+
+function sessionEnded(code) {
+  clearToken();
+  watchCode = '';
+  spectating = false;
+  room = null;
+  Game.stop();
+  show('home');
+  showError(code);
+}
+socket.on('session_replaced', () => sessionEnded('session_replaced'));
+socket.on('room_closed', () => sessionEnded('room_closed'));
 
 socket.on('room_update', (data) => {
   const before = room && room.code === data.code ? room.players : [];
@@ -512,6 +566,8 @@ socket.on('room_update', (data) => {
     show('lobby');
   } else if (data.status === 'finished') {
     renderResultsControls();
+  } else {
+    hudKey = '';   // el marcador refleja también quién está sin conexión
   }
 });
 
@@ -528,10 +584,12 @@ socket.on('game_start', (data) => {
   showError(null, 'results-error');
   // La leyenda solo muestra los objetos propios del modo que se juega.
   document.querySelectorAll('#screen-game .legend [data-mode]').forEach((li) => { li.hidden = li.dataset.mode !== data.mode; });
+  spectating = Boolean(data.spectating);
   show('game');
   Game.start(data, socket.id, (input) => socket.emit('input', input));
   renderHud({ mode: data.mode, players: data.players, bomb: { holder: null, type: null } });
-  announce(inSeries ? t('announce_round', { n: data.round }) : t('announce_start'));
+  announce(data.spectating ? t('announce_spectating') : data.resumed ? t('announce_resumed')
+    : (inSeries ? t('announce_round', { n: data.round }) : t('announce_start')));
 });
 
 socket.on('state', (state) => {

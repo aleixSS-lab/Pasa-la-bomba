@@ -62,6 +62,8 @@ const Game = (() => {
     gadgets = new Map(data.gadgets.map((g) => [g.id, g]));
     coins = new Map((data.coins || []).map((coin) => [coin.id, coin]));
     players = new Map(data.players.map((p) => [p.id, { ...p, drawX: p.x, drawY: p.y }]));
+    // Un espectador (que no está en la partida) empieza mirando el centro del mapa.
+    if (!players.has(id)) Object.assign(spectator, { x: map.cols * map.tile / 2, y: map.rows * map.tile / 2 });
     minimapWalls = buildMinimap();
     releaseBackground();   // el mapa es nuevo: la caché del anterior ya no vale
     resetSprites();
