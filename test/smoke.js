@@ -95,7 +95,7 @@ function testRules() {
   };
   const types = (mode) => [...game.createGame([{ id: 'A', name: 'A', index: 0 }], 'forest', mode).gadgets.values()].map((x) => x.type);
   let c = counts('bomb');
-  assert.strictEqual(c.found.lens, c.expected(CONFIG.LENS_GADGETS));
+  assert.strictEqual(c.found.lens, Math.max(CONFIG.LENS_MAGNET_MIN, c.expected(CONFIG.LENS_GADGETS)));
   assert.strictEqual(types('coinRush').filter((x) => x === 'lens').length, 0);
   g = arena(['A', 'B']);
   const seer = g.players.get('A');
@@ -319,7 +319,7 @@ function testRules() {
 
   // Imán: solo en Coin Rush; durante MAGNET_SECONDS recoge todas las monedas a MAGNET_RADIUS casillas.
   c = counts('coinRush');
-  assert.strictEqual(c.found.magnet, c.expected(CONFIG.MAGNET_GADGETS));
+  assert.strictEqual(c.found.magnet, Math.max(CONFIG.LENS_MAGNET_MIN, c.expected(CONFIG.MAGNET_GADGETS)));
   assert.strictEqual(types('bomb').filter((x) => x === 'magnet').length, 0);
   g = game.createGame([{ id: 'A', name: 'A', index: 0 }, { id: 'B', name: 'B', index: 1 }], 'forest', 'coinRush');
   g.walls = g.walls.map((row, y) => row.map((_, x) => x === 0 || y === 0 || x === g.cols - 1 || y === g.rows - 1));
@@ -1012,8 +1012,9 @@ function testMapSizes() {
 
         // Cantidad de gadgets: la que da la fórmula con las casillas libres de este mapa.
         const per100 = [CONFIG.GADGETS_PER_TYPE, CONFIG.GADGETS_PER_TYPE, CONFIG.GADGETS_PER_TYPE, CONFIG.ICE_GADGETS,
-          CONFIG.LENS_GADGETS, CONFIG.SHIELD_GADGETS, CONFIG.CLOCK_GADGETS];
-        assert.strictEqual(g.gadgets.size, per100.reduce((sum, v) => sum + game.itemCount(v, g.reachable.length, theme), 0));
+          CONFIG.SHIELD_GADGETS, CONFIG.CLOCK_GADGETS];
+        const lenses = Math.max(CONFIG.LENS_MAGNET_MIN, game.itemCount(CONFIG.LENS_GADGETS, g.reachable.length, theme));
+        assert.strictEqual(g.gadgets.size, lenses + per100.reduce((sum, v) => sum + game.itemCount(v, g.reachable.length, theme), 0));
         densities[size].gadgets += g.gadgets.size;
         densities[size].free += g.reachable.length;
       }

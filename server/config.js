@@ -42,6 +42,7 @@ module.exports = {
   GADGETS_PER_TYPE: 1.21, // gadgets de cada tipo (trampa, chicle y acelerador), por cada 100 casillas libres
   LENS_GADGETS: 0.61,     // lupas (solo en Pasa la bomba), por cada 100 casillas libres
   MAGNET_GADGETS: 0.61,   // imanes (solo en Coin Rush), por cada 100 casillas libres
+  LENS_MAGNET_MIN: 2,     // mínimo de lupas y de imanes por mapa (el Pequeño se quedaba con uno solo para hasta 8 jugadores)
   ICE_GADGETS: 1.21,      // hielos (en los dos modos), por cada 100 casillas libres
   ICE_SECONDS: 3,         // hielo: segundos patinando
   ICE_GRIP: 1.5,          // hielo: lo rápido que obedece el jugador a las teclas (por segundo); más bajo = patina más
@@ -52,7 +53,7 @@ module.exports = {
   CLOCK_PENALTY: 0.5,     // reloj: segundos que resta a la bomba si lo pisa otro jugador
   MAGNET_SECONDS: 5,      // imán: segundos recogiendo solas las monedas cercanas
   MAGNET_RADIUS: 1.75,    // imán: distancia, en casillas, a la que recoge las monedas
-  LENS_SECONDS: 3,        // lupa: segundos viendo a todos en el minimapa (aunque lleves la bomba) y con flechas hacia ellos
+  LENS_SECONDS: 4,        // lupa: segundos viendo a todos en el minimapa (aunque lleves la bomba) y con flechas hacia ellos
   // Corrector de la densidad según el tema: el desierto tiene muros más grandes y menos casillas libres que el bosque o las ruinas.
   // Con él, el mapa Normal de cada tema conserva la misma cantidad de gadgets y monedas que antes de existir los tamaños.
   THEME_DENSITY: { forest: 0.96, desert: 1.19, ruins: 0.9 },

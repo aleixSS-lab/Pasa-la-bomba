@@ -153,15 +153,16 @@ function itemCount(per100, free, theme) {
 // (lupa, escudo y reloj en Pasa la bomba; imán en Coin Rush). La cantidad depende de las casillas libres del mapa.
 function gadgetList(mode, free, theme) {
   const count = (per100) => itemCount(per100, free, theme);
+  const countSpecial = (per100) => Math.max(CONFIG.LENS_MAGNET_MIN, count(per100));   // lupas e imanes: nunca menos del mínimo
   const list = [];
   for (let i = 0; i < count(CONFIG.GADGETS_PER_TYPE); i++) list.push(...GADGET_TYPES);
   for (let i = 0; i < count(CONFIG.ICE_GADGETS); i++) list.push('ice');
   if (mode === 'bomb') {
-    for (let i = 0; i < count(CONFIG.LENS_GADGETS); i++) list.push('lens');
+    for (let i = 0; i < countSpecial(CONFIG.LENS_GADGETS); i++) list.push('lens');
     for (let i = 0; i < count(CONFIG.SHIELD_GADGETS); i++) list.push('shield');
     for (let i = 0; i < count(CONFIG.CLOCK_GADGETS); i++) list.push('clock');
   }
-  if (mode === 'coinRush') for (let i = 0; i < count(CONFIG.MAGNET_GADGETS); i++) list.push('magnet');
+  if (mode === 'coinRush') for (let i = 0; i < countSpecial(CONFIG.MAGNET_GADGETS); i++) list.push('magnet');
   return list;
 }
 
