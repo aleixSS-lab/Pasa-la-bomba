@@ -233,7 +233,9 @@ function renderHud(state) {
   if (coinMode) players.sort((a, b) => (b.coins || 0) - (a.coins || 0)
     || (playerById(a.id).index || 0) - (playerById(b.id).index || 0));
   const highScore = coinMode ? Math.max(0, ...players.map((p) => p.coins || 0)) : 0;
-  const key = `${state.mode}|${state.bomb.holder}|${state.bomb.type}|${players.map((p) => `${p.id}${p.alive ? 1 : 0}${p.coins || 0}`).join()}`;
+  const bombs = state.bombs || [];
+  const bombOf = (id) => bombs.find((b) => b.holder === id);   // nadie lleva dos bombas
+  const key = `${state.mode}|${bombs.map((b) => `${b.holder}:${b.type}`).join()}|${players.map((p) => `${p.id}${p.alive ? 1 : 0}${p.coins || 0}`).join()}`;
   if (key === hudKey) return;
   hudKey = key;
   $('hud').classList.toggle('coin-mode', coinMode);
@@ -243,10 +245,11 @@ function renderHud(state) {
   $('hud').replaceChildren(...players.map((s, index) => {
     if (coinMode && s.coins !== lastCoins) place = index + 1;
     lastCoins = s.coins;
-    const hasBomb = s.id === state.bomb.holder;
+    const bomb = bombOf(s.id);
+    const hasBomb = Boolean(bomb);
     const extra = state.mode === 'coinRush'
       ? `${place === 1 ? t('podium_first') : t('podium_place', { n: place })} · ${t('coin_score', { n: s.coins || 0 })}`
-      : (hasBomb ? t(`bomb_type_${state.bomb.type || 'standard'}`) : (s.alive ? '' : t('tag_out')));
+      : (hasBomb ? t(`bomb_type_${bomb.type || 'standard'}`) : (s.alive ? '' : t('tag_out')));
     const li = playerItem({ ...playerById(s.id), id: s.id }, extra, true);
     li.classList.toggle('coin-leader', coinMode && highScore > 0 && (s.coins || 0) === highScore);
     li.classList.toggle('podium-first', coinMode && index === 0 && highScore > 0);
@@ -254,7 +257,7 @@ function renderHud(state) {
     if (hasBomb) {
       const icon = document.createElement('img');
       icon.className = 'hud-icon';
-      icon.src = Game.iconURL('bomb', state.bomb.type || 'standard');
+      icon.src = Game.iconURL('bomb', bomb.type || 'standard');
       icon.alt = '';
       li.querySelector('.tag').before(icon);
     }
@@ -273,21 +276,32 @@ function renderBanner(state) {
     bannerText = text;
     return;
   }
-  const mine = state.bomb.holder === socket.id;
+  // Una o dos bombas en juego; solo cuentan las que ya tienen portador.
+  const running = (state.bombs || []).filter((b) => b.holder);
+  const mine = running.some((b) => b.holder === socket.id);
   let text;
-  if (!state.bomb.holder) text = t('bomb_wait', { n: Math.ceil(state.bomb.pause) });
-  else {
-    const type = t(`bomb_type_${state.bomb.type || 'standard'}`);
+  if (!running.length) text = t('bomb_wait', { n: Math.ceil(Math.min(...(state.bombs || [{ pause: 0 }]).map((b) => b.pause))) });
+  else if (running.length === 1) {
+    const [bomb] = running;
+    const type = t(`bomb_type_${bomb.type || 'standard'}`);
     text = mine
-      ? t('bomb_you_type', { type, n: Math.ceil(state.bomb.left) })
-      : t('bomb_other_type', { name: playerById(state.bomb.holder).name, type, n: Math.ceil(state.bomb.left) });
+      ? t('bomb_you_type', { type, n: Math.ceil(bomb.left) })
+      : t('bomb_other_type', { name: playerById(bomb.holder).name, type, n: Math.ceil(bomb.left) });
+  } else {
+    // Con varias bombas, una línea corta: cuántas hay y de quién es cada una con su tiempo.
+    const list = running.map((b) => (b.holder === socket.id
+      ? t('bomb_multi_you', { n: Math.ceil(b.left) })
+      : t('bomb_multi_other', { name: playerById(b.holder).name, n: Math.ceil(b.left) }))).join(' · ');
+    text = t('bomb_multi', { count: running.length, list });
   }
+  const myBomb = running.find((b) => b.holder === socket.id);
+  if (!myBomb) warned = false;   // el aviso de los 5 s vuelve a sonar con la siguiente bomba que recibas
   if (text === bannerText) return;
   bannerText = text;
   $('banner').textContent = text;
   $('banner').classList.toggle('danger', mine);
 
-  if (mine && !warned && state.bomb.left <= 5) {
+  if (myBomb && !warned && myBomb.left <= 5) {
     warned = true;
     announce(t('announce_5s'));
   }
@@ -589,9 +603,10 @@ socket.on('game_start', (data) => {
   spectating = Boolean(data.spectating);
   show('game');
   Game.start(data, socket.id, (input) => socket.emit('input', input));
-  renderHud({ mode: data.mode, players: data.players, bomb: { holder: null, type: null } });
+  renderHud({ mode: data.mode, players: data.players, bombs: [] });
+  const twoBombs = data.mode === 'bomb' && data.bombCount > 1;
   announce(data.spectating ? t('announce_spectating') : data.resumed ? t('announce_resumed')
-    : (inSeries ? t('announce_round', { n: data.round }) : t('announce_start')));
+    : (inSeries ? t('announce_round', { n: data.round }) : t(twoBombs ? 'announce_start_two' : 'announce_start')));
 });
 
 // Cartel de la zona segura: cuenta atrás en el aviso previo y, después, cuántos pasos lleva. Solo toca el DOM si cambia.
@@ -624,7 +639,6 @@ socket.on('game_event', (event) => {
   const me = socket.id;
   if (event.type === 'bomb' || event.type === 'pass') {
     const to = event.type === 'bomb' ? event.holder : event.to;
-    if (event.type === 'bomb') warned = false;
     if (to === me) notify(t('announce_bomb_you'));
     else if (event.from === me) notify(t('announce_passed', { name: playerById(to).name }));
     else announce(t('announce_bomb_other', { name: playerById(to).name }));

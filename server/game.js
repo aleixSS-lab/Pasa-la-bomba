@@ -178,6 +178,14 @@ function respawnGadget(game, type) {
 }
 
 // Crea una partida nueva para la lista de jugadores [{id, name, index}].
+// Una bomba: sin portador, con la pausa inicial antes de repartirla.
+function newBomb() {
+  return { holderId: null, left: 0, pause: CONFIG.START_COUNTDOWN, type: null };
+}
+
+// ¿Lleva alguna bomba este jugador? (Nadie lleva dos.)
+const holdsBomb = (game, id) => game.bombs.some((b) => b.holderId === id);
+
 function createGame(playerList, theme = 'forest', mode = 'bomb', size = 'normal') {
   if (!MAP_THEMES.includes(theme)) theme = 'forest';
   if (!GAME_MODES.includes(mode)) mode = 'bomb';
@@ -198,8 +206,8 @@ function createGame(playerList, theme = 'forest', mode = 'bomb', size = 'normal'
     time: 0,
     outCount: 0,
     zone: newZone(mode, cols, rows),   // zona segura que se encoge (solo en Pasa la bomba); null en Coin Rush
-    // Sin portador y con una pausa: al terminar la pausa se reparte la bomba al azar.
-    bomb: { holderId: null, left: 0, pause: CONFIG.START_COUNTDOWN, type: null },
+    // Bombas en juego (una o dos). Cada una empieza sin portador y con una pausa: al terminar se reparte al azar.
+    bombs: Array.from({ length: playerList.length >= CONFIG.TWO_BOMBS_MIN_PLAYERS ? 2 : 1 }, newBomb),
   };
 
   const gadgetTypes = gadgetList(mode, reachable.length, theme);
@@ -400,7 +408,7 @@ function movePlayer(game, p, dt) {
   }
 
   let speed = SPEED;
-  if (game.bomb.holderId === p.id) speed *= CONFIG.BOMB_SPEED;
+  if (holdsBomb(game, p.id)) speed *= CONFIG.BOMB_SPEED;
   if (game.time < p.slowUntil) speed *= CONFIG.GUM_FACTOR;
   if (game.time < p.boostUntil) speed *= CONFIG.BOOST_FACTOR;
   if (game.time < p.sprintUntil) speed *= CONFIG.SPRINT_FACTOR;
@@ -498,11 +506,21 @@ function useGadgets(game, p, events) {
     if (g.type === 'magnet') p.magnetUntil = game.time + CONFIG.MAGNET_SECONDS;
     if (g.type === 'ice') p.iceUntil = game.time + CONFIG.ICE_SECONDS;
     if (g.type === 'shield') p.shieldUntil = game.time + CONFIG.SHIELD_SECONDS;
-    // Reloj: suma tiempo a la bomba si lo pisa quien la lleva y se lo resta si lo pisa otro. Sin bomba en juego no hace nada.
+    // Reloj: suma tiempo a la bomba de quien la lleva (solo a la suya) y se lo resta a todas las bombas en juego si lo pisa
+    // alguien que no lleva ninguna. Sin bomba en juego no hace nada.
     let delta = 0;
-    if (g.type === 'clock' && game.bomb.holderId !== null) {
-      delta = game.bomb.holderId === p.id ? CONFIG.CLOCK_BONUS : -CONFIG.CLOCK_PENALTY;
-      game.bomb.left = Math.max(0, game.bomb.left + delta);
+    if (g.type === 'clock') {
+      const own = game.bombs.find((b) => b.holderId === p.id);
+      if (own) {
+        delta = CONFIG.CLOCK_BONUS;
+        own.left = Math.max(0, own.left + delta);
+      } else {
+        for (const b of game.bombs) {
+          if (b.holderId === null) continue;
+          delta = -CONFIG.CLOCK_PENALTY;
+          b.left = Math.max(0, b.left + delta);
+        }
+      }
     }
     if (g.type === 'boost') p.stats.boosts++;
     if (g.type === 'trap') p.stats.traps++;
@@ -514,8 +532,8 @@ function randomBombType() {
   return CONFIG.BOMB_TYPES[rand(CONFIG.BOMB_TYPES.length)];
 }
 
-function explodeBomb(game, holder, events) {
-  const bombType = game.bomb.type;
+function explodeBomb(game, bomb, holder, events) {
+  const bombType = bomb.type;
   const effectType = bombType === 'mystery'
     ? ['standard', 'frozen', 'explosive'][rand(3)]
     : bombType;
@@ -541,10 +559,18 @@ function explodeBomb(game, holder, events) {
     }
   }
 
-  game.bomb.holderId = null;
-  game.bomb.left = 0;
-  game.bomb.type = null;
-  game.bomb.pause = CONFIG.EXPLOSION_PAUSE;
+  bomb.holderId = null;
+  bomb.left = 0;
+  bomb.type = null;
+  bomb.pause = CONFIG.EXPLOSION_PAUSE;
+  // Si la explosión ha eliminado al portador de la otra bomba, esa bomba queda sin portador y se repartirá de nuevo.
+  for (const other of game.bombs) {
+    if (other === bomb || other.holderId === null || game.players.get(other.holderId).alive) continue;
+    other.holderId = null;
+    other.type = null;
+    other.left = 0;
+    other.pause = 1;
+  }
   events.push({
     type: 'explosion', id: holder.id, x: Math.round(holder.x), y: Math.round(holder.y),
     bombType, effectType, radius, affected, slowed,
@@ -598,25 +624,44 @@ function findCoinWinners(game) {
   return players.filter((p) => p.coins === highest).map((p) => p.id);
 }
 
+// Avanza las bombas en juego, una a una. Cada una lleva su propio temporizador y portador.
 function updateBomb(game, dt, events) {
-  const bomb = game.bomb;
+  for (let i = 0; i < game.bombs.length; i++) {
+    updateOneBomb(game, game.bombs[i], i, dt, events);
+    // Si una explosión deja un solo vivo (o ninguno), la partida acaba y las demás bombas ya no explotan.
+    if (alivePlayers(game).length <= 1) {
+      for (const b of game.bombs) {
+        if (b.holderId === null) continue;
+        b.holderId = null;
+        b.left = 0;
+        b.type = null;
+      }
+      return;
+    }
+  }
+}
+
+function updateOneBomb(game, bomb, index, dt, events) {
   const alive = alivePlayers(game);
 
-  // Nadie tiene la bomba: se espera la pausa y se le da a un jugador vivo al azar.
+  // Nadie tiene esta bomba: se espera la pausa y se le da a un jugador vivo al azar que no lleve ya otra.
+  // La segunda bomba solo se reparte si quedan vivos suficientes (TWO_BOMBS_MIN_PLAYERS).
   if (bomb.holderId === null) {
     bomb.pause -= dt;
-    if (bomb.pause <= 0 && alive.length > 1) {
-      bomb.holderId = alive[rand(alive.length)].id;
-      bomb.left = CONFIG.BOMB_SECONDS;
-      bomb.type = randomBombType();
-      game.players.get(bomb.holderId).stats.bombsReceived++;
-      events.push({ type: 'bomb', holder: bomb.holderId, bombType: bomb.type });
-    }
+    if (bomb.pause > 0) return;
+    if (alive.length <= 1 || (index > 0 && alive.length < CONFIG.TWO_BOMBS_MIN_PLAYERS)) return;
+    const free = alive.filter((p) => !holdsBomb(game, p.id));
+    if (!free.length) return;
+    bomb.holderId = free[rand(free.length)].id;
+    bomb.left = CONFIG.BOMB_SECONDS;
+    bomb.type = randomBombType();
+    game.players.get(bomb.holderId).stats.bombsReceived++;
+    events.push({ type: 'bomb', holder: bomb.holderId, bombType: bomb.type });
     return;
   }
 
   const holder = game.players.get(bomb.holderId);
-  if (!holder || !holder.alive) {  // el portador se ha desconectado
+  if (!holder || !holder.alive) {  // el portador se ha desconectado o lo ha eliminado otra bomba
     bomb.holderId = null;
     bomb.type = null;
     bomb.pause = 1;
@@ -625,14 +670,15 @@ function updateBomb(game, dt, events) {
 
   bomb.left -= dt;
   if (bomb.left <= 0) {
-    explodeBomb(game, holder, events);
+    explodeBomb(game, bomb, holder, events);
     return;
   }
 
-  // Pasar la bomba al tocar a otro jugador que no sea inmune.
+  // Pasar la bomba al tocar a otro jugador que no sea inmune y no lleve otra bomba.
   const target = alive.find((p) => p.id !== holder.id
     && game.time >= p.immuneUntil
     && game.time >= p.shieldUntil      // con escudo nadie puede pasarte la bomba
+    && !holdsBomb(game, p.id)          // nadie lleva dos bombas
     && Math.hypot(p.x - holder.x, p.y - holder.y) < RADIUS * 2 + 2);
   if (target) {
     holder.immuneUntil = game.time + CONFIG.PASS_IMMUNITY;
@@ -677,6 +723,17 @@ function distancesFrom(game, sx, sy, blocked) {
     }
   }
   return { dist, prev };
+}
+
+// Distancia en casillas desde cada casilla hasta el portador más cercano (-1 si no llega ninguno).
+function threatFrom(game, holders) {
+  let merged = null;
+  for (const h of holders) {
+    const { dist } = distancesFrom(game, ...cellAt(game, h.x, h.y), new Set());
+    if (!merged) { merged = { dist }; continue; }
+    for (let i = 0; i < dist.length; i++) if (dist[i] >= 0 && (merged.dist[i] < 0 || dist[i] < merged.dist[i])) merged.dist[i] = dist[i];
+  }
+  return merged;
 }
 
 // Gadgets que un bot esquiva: los que le estorban (trampa, chicle y hielo). Los demás no le importan.
@@ -725,7 +782,8 @@ function botPlan(game, p, ai) {
   const navs = [distancesFrom(game, sx, sy, avoidCells(game)), null];   // con esquivos; el segundo, sin ellos, solo si hace falta
   const nav = (i) => navs[i] || (navs[i] = distancesFrom(game, sx, sy, new Set()));
   const others = alivePlayers(game).filter((o) => o.id !== p.id);
-  const holderId = game.bomb.holderId;
+  const holders = game.bombs.filter((b) => b.holderId !== null).map((b) => game.players.get(b.holderId));
+  const iHold = holders.includes(p);
   const sprintReady = game.time >= p.sprintReadyAt && game.time >= p.frozenUntil;
   let wantSprint = false;
   ai.route = [];
@@ -769,21 +827,22 @@ function botPlan(game, p, ai) {
       if (!reachable(n, idx)) return null;
       return { idx, final: { x: coin.x, y: coin.y }, sprint: n.dist[idx] >= CONFIG.BOT_SPRINT_TILES };
     });
-  } else if (holderId === p.id) {
+  } else if (iHold) {
     // Con la bomba: perseguir al jugador más cercano, mejor uno que ya pueda recibirla.
+    // Quien ya lleva la otra bomba no puede recibir esta, así que no es objetivo.
     go((n) => {
       const idxOf = (o) => cellOfPlayer(game, o);
-      const reach = others.filter((o) => reachable(n, idxOf(o)));
+      const reach = others.filter((o) => !holders.includes(o)).filter((o) => reachable(n, idxOf(o)));
       const ready = reach.filter((o) => game.time + n.dist[idxOf(o)] * (TILE / SPEED) >= o.immuneUntil);
       const target = closest(ready.length ? ready : reach, (o) => n.dist[idxOf(o)]);
       if (!target) return null;
       const steps = n.dist[idxOf(target)];
       return { idx: idxOf(target), chase: target.id, sprint: steps >= 2 && steps <= CONFIG.BOT_SPRINT_TILES };
     });
-  } else if (holderId) {
-    // Sin la bomba: alejarse del portador por el camino, no en línea recta (los muros cuentan).
-    const holder = game.players.get(holderId);
-    const threat = distancesFrom(game, ...cellAt(game, holder.x, holder.y), new Set());
+  } else if (holders.length) {
+    // Sin la bomba: alejarse de los portadores por el camino, no en línea recta (los muros cuentan).
+    // Con dos bombas, la amenaza de cada casilla es la distancia al portador más cercano.
+    const threat = threatFrom(game, holders);
     const danger = threat.dist[start];
     if (danger >= 0 && danger < 12) {
       wantSprint = danger <= 3;

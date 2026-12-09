@@ -31,9 +31,9 @@ const Game = (() => {
   let rafId = 0;                    // bucle de dibujo pendiente (para no tener nunca dos a la vez)
 
   let canvas, ctx, map, gadgets, players, myId, sendInput, minimapWalls;
-  let holderId = null;
-  let bombType = 'standard';
-  let bombLeft = 0;                 // segundos de mecha según el último estado (se afina al dibujar)
+  // Bombas en juego (una o, con 6 o más jugadores, dos), cada una con su portador, tipo y segundos de mecha
+  // según el último estado (se afinan al dibujar). Cada elemento: { holder, type, left }.
+  let bombs = [];
   let bombStamp = 0;                // instante en que llegó ese estado
   let coins = new Map();
   let running = false;
@@ -55,9 +55,7 @@ const Game = (() => {
     map = data;
     myId = id;
     sendInput = onInput;
-    holderId = null;
-    bombType = 'standard';
-    bombLeft = 0;
+    bombs = [];
     blasts = [];
     pulled = [];
     zone = data.zone || null;
@@ -96,9 +94,7 @@ const Game = (() => {
 
   // Nuevas posiciones y estado de la bomba enviados por el servidor.
   function onState(state) {
-    holderId = state.bomb.holder;
-    bombType = state.bomb.type || 'standard';
-    bombLeft = state.bomb.left || 0;
+    bombs = state.bombs || [];
     bombStamp = performance.now();
     zone = state.zone || null;
     const present = new Set();
@@ -239,10 +235,10 @@ const Game = (() => {
       blit(gadgetSprites[type], g.x, g.y);
     }
 
-    const fuse = bombFuse(now);
     for (const p of players.values()) {
       if (!p.alive) continue;
-      const hasBomb = p.id === holderId;
+      const bomb = bombOf(p.id);
+      const hasBomb = bomb !== null;
       if (p.fx.includes('s')) {   // esprint: anillo discontinuo blanco (distinto del anillo rojo de la bomba)
         ctx.save();
         ctx.setLineDash([5, 4]);
@@ -295,7 +291,7 @@ const Game = (() => {
       ctx.lineWidth = p.id === myId ? 2.5 : 1.5;
       ctx.strokeStyle = '#f1f3f5';
       ctx.stroke();
-      if (hasBomb) drawIcon(ctx, 'bomb', p.drawX + map.radius + 16, p.drawY + 2, 12, bombType, fuse);
+      if (hasBomb) drawIcon(ctx, 'bomb', p.drawX + map.radius + 16, p.drawY + 2, 12, bomb.type || 'standard', bombFuse(now, bomb));
 
       // Apodo encima y efectos activos debajo, con el mismo dibujo que el gadget.
       ctx.font = 'bold 14px system-ui, sans-serif';
@@ -322,8 +318,8 @@ const Game = (() => {
     }
     ctx.restore();
 
-    if (lensActive()) drawLensArrows(w, h, camX, camY, fuse);
-    drawHolderArrow(w, h, camX, camY, fuse);
+    if (lensActive()) drawLensArrows(w, h, camX, camY);
+    drawHolderArrows(w, h, camX, camY, now);
 
     // Dónde cae cada jugador vivo en la pantalla, para aclarar los paneles que lo tapan.
     let count = 0;
@@ -1397,7 +1393,7 @@ const Game = (() => {
       ctx.strokeStyle = '#f1f3f5';
       ctx.lineWidth = 1;
       ctx.stroke();
-      if (p.id === holderId) {  // la bomba se marca con un anillo
+      if (bombOf(p.id) !== null) {  // la bomba se marca con un anillo
         ctx.strokeStyle = DANGER;
         ctx.lineWidth = 2;
         ctx.beginPath();
@@ -1409,7 +1405,7 @@ const Game = (() => {
   }
 
   // La lupa devuelve el minimapa a quien lleva la bomba mientras dura.
-  const minimapHidden = () => holderId !== null && holderId === myId && !lensActive();
+  const minimapHidden = () => bombOf(myId) !== null && !lensActive();
 
   // ---------- Mecha de la bomba ----------
   // Estado de la mecha para dibujar: fracción que queda, si estamos en los últimos segundos y,
@@ -1417,9 +1413,15 @@ const Game = (() => {
   // mecha acortada, roja y con la chispa grande ya es el aviso (no depende solo del color).
   const reducedMotion = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
 
-  function bombFuse(now) {
-    if (holderId === null || !map.bombSeconds) return null;
-    const left = Math.max(0, bombLeft - (now - bombStamp) / 1000);
+  // La bomba que lleva el jugador `id` (o null si no lleva ninguna). Nadie lleva dos.
+  function bombOf(id) {
+    for (let i = 0; i < bombs.length; i++) if (bombs[i].holder === id) return bombs[i];
+    return null;
+  }
+
+  function bombFuse(now, bomb) {
+    if (!bomb || bomb.holder === null || !map.bombSeconds) return null;
+    const left = Math.max(0, (bomb.left || 0) - (now - bombStamp) / 1000);
     return {
       frac: clamp(left / map.bombSeconds, 0, 1),
       urgent: left <= FUSE_URGENT_SECONDS,
@@ -1428,15 +1430,20 @@ const Game = (() => {
   }
 
   // ---------- Flecha al portador de la bomba ----------
-  // Cuando quien lleva la bomba está fuera de la pantalla, una flecha roja con una bomba en el
+  // Cuando quien lleva una bomba está fuera de la pantalla, una flecha roja con una bomba en el
   // borde lo señala. Es distinta de las de la lupa (que son del color de cada jugador con borde
   // amarillo): tiene insignia redonda con la bomba y una etiqueta «Bomba: nombre». No se dibuja
   // si la llevas tú (ya está el cartel «¡Tienes la bomba!»), y el servidor ya publica el portador
   // en cada estado, así que no revela nada que el juego oculte (el minimapa del portador sigue oculto).
+  // Con dos bombas hay una flecha por cada portador que no se vea (la etiqueta lleva su nombre).
 
-  function drawHolderArrow(w, h, camX, camY, fuse) {
-    if (holderId === null || holderId === myId) return;
-    const p = players.get(holderId);
+  function drawHolderArrows(w, h, camX, camY, now) {
+    for (let i = 0; i < bombs.length; i++) drawHolderArrow(w, h, camX, camY, bombs[i], bombFuse(now, bombs[i]));
+  }
+
+  function drawHolderArrow(w, h, camX, camY, bomb, fuse) {
+    if (bomb.holder === null || bomb.holder === myId) return;
+    const p = players.get(bomb.holder);
     if (!p || !p.alive) return;
     const sx = p.drawX - camX;
     const sy = p.drawY - camY;
@@ -1481,7 +1488,7 @@ const Game = (() => {
     ctx.lineWidth = 3;
     ctx.strokeStyle = DANGER;
     ctx.stroke();
-    drawIcon(ctx, 'bomb', ax - 1, ay + 2, 11, bombType, fuse);
+    drawIcon(ctx, 'bomb', ax - 1, ay + 2, 11, bomb.type || 'standard', fuse);
     // Etiqueta hacia dentro de la pantalla.
     ctx.font = 'bold 13px system-ui, sans-serif';
     ctx.textAlign = 'center';
@@ -1509,12 +1516,12 @@ const Game = (() => {
   }
 
   // Flechas en el borde de la pantalla hacia cada jugador vivo que no se ve, con su apodo
-  // para no depender solo del color. Al portador de la bomba lo señala su propia flecha.
-  function drawLensArrows(w, h, camX, camY, fuse) {
+  // para no depender solo del color. A los portadores de las bombas los señala su propia flecha.
+  function drawLensArrows(w, h, camX, camY) {
     const pad = 34;
     for (const p of players.values()) {
       if (!p.alive || p.id === myId) continue;
-      if (p.id === holderId) continue;   // al portador ya lo señala su propia flecha (con bomba y nombre)
+      if (bombOf(p.id) !== null) continue;   // a los portadores ya los señala su propia flecha (con bomba y nombre)
       const sx = p.drawX - camX;
       const sy = p.drawY - camY;
       if (sx > 0 && sx < w && sy > 0 && sy < h) continue; // ya se ve en la pantalla
@@ -1567,7 +1574,8 @@ const Game = (() => {
     ctx.strokeStyle = DANGER;
     ctx.lineWidth = 2;
     ctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
-    drawIcon(ctx, 'bomb', x + 20, y + h / 2 + 2, 11, bombType, bombFuse(performance.now()));
+    const mine = bombOf(myId);
+    drawIcon(ctx, 'bomb', x + 20, y + h / 2 + 2, 11, (mine && mine.type) || 'standard', bombFuse(performance.now(), mine));
     ctx.fillStyle = '#f1f3f5';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';

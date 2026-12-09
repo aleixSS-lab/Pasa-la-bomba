@@ -14,6 +14,10 @@ module.exports = {
   DEFAULT_MAP_SIZE: 'normal',
 
   BOMB_SECONDS: 30,       // segundos que tarda la bomba en explotar
+  // Dos bombas a la vez (Pasa la bomba): cada una tiene su temporizador y su portador, y nadie lleva las dos.
+  // Se juegan dos desde el principio si la sala tiene al menos estos jugadores, y la segunda solo se vuelve a repartir
+  // mientras queden vivos al menos tantos (con menos, tras explotar, sigue una sola bomba).
+  TWO_BOMBS_MIN_PLAYERS: 6,
   BOMB_TYPES: ['standard', 'frozen', 'explosive', 'mystery'],
   FROZEN_RADIUS: 210,     // radio de jugadores ralentizados por la bomba congelada
   FROZEN_SECONDS: 3,      // duración de la ralentización de la bomba congelada

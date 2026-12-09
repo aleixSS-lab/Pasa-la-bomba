@@ -8,6 +8,7 @@
 //   G) Salas abiertas y partida rápida: lista pública (solo salas en espera, públicas y con hueco, sin datos sensibles) y ping.
 //   F) Reconexión (token de sesión, periodo de gracia, sin suplantar) y modo espectador, con varios sockets.
 //   H) Zona segura que se encoge (Pasa la bomba): cuándo empieza, pasos, recolocar a quien queda fuera y avisos por red.
+//   I) Dos bombas a la vez (6 a 8 jugadores): reparto, pases, explosiones independientes, fin de partida y bots.
 // (La parte A incluye también la IA de los bots: perseguir, huir, recoger monedas y partidas enteras de bots.)
 // Uso: npm test
 
@@ -30,7 +31,7 @@ function arena(names) {
   const g = game.createGame(names.map((name, index) => ({ id: name, name, index })));
   g.walls = g.walls.map((row, y) => row.map((_, x) => x === 0 || y === 0 || x === g.cols - 1 || y === g.rows - 1));
   g.gadgets.clear();
-  g.bomb = { holderId: null, left: 0, pause: 999 };
+  g.bombs = [{ holderId: null, left: 0, pause: 999 }];
   names.forEach((name, i) => Object.assign(g.players.get(name), { x: 100, y: 100 + i * 200 }));
   return g;
 }
@@ -56,7 +57,7 @@ function distanceInOneSecond(gadgetType, withBomb) {
     assert.ok(g.gadgets.has(events[0].added.id), 'el gadget usado debe reaparecer en otro sitio');
     g.gadgets.clear();
   }
-  if (withBomb) g.bomb = { holderId: 'A', left: 99, pause: 0 };
+  if (withBomb) g.bombs = [{ holderId: 'A', left: 99, pause: 0 }];
   a.input.right = true;
   const from = a.x;
   run(g, 1);
@@ -139,19 +140,19 @@ function testRules() {
   g = arena(['A', 'B', 'C']);
   Object.assign(g.players.get('A'), { x: 600, y: 600 });
   Object.assign(g.players.get('B'), { x: 625.5, y: 600 });  // casi pegado: toca al portador (< 26) pero queda fuera del alcance del escudo del portador (>= 25)
-  g.bomb = { holderId: 'A', left: 99, pause: 0, type: 'standard' };
+  g.bombs = [{ holderId: 'A', left: 99, pause: 0, type: 'standard' }];
   g.gadgets.set(999, { id: 999, type: 'shield', x: 625.5, y: 600 });
   assert.ok(run(g, 0.05).events.some((e) => e.type === 'gadget' && e.kind === 'shield' && e.added.type === 'shield'));
   g.gadgets.clear();
   assert.ok(game.effectsOf(g, g.players.get('B')).includes('h'), 'con el escudo recién cogido, efecto «h»');
   assert.ok(!run(g, CONFIG.SHIELD_SECONDS - 0.3).events.some((e) => e.type === 'pass'), 'con escudo no se puede recibir la bomba');
-  assert.strictEqual(g.bomb.holderId, 'A');
+  assert.strictEqual(g.bombs[0].holderId, 'A');
   assert.ok(run(g, 0.5).events.some((e) => e.type === 'pass' && e.to === 'B'), 'al acabarse el escudo se puede recibir la bomba');
   assert.ok(!game.effectsOf(g, g.players.get('B')).includes('h'), 'el escudo se acaba a los SHIELD_SECONDS');
   g = arena(['A', 'B', 'C']);
   Object.assign(g.players.get('A'), { x: 600, y: 600 });
   Object.assign(g.players.get('B'), { x: 625.5, y: 600 });  // casi pegado: toca al portador (< 26) pero queda fuera del alcance del escudo del portador (>= 25)
-  g.bomb = { holderId: 'A', left: 99, pause: 0, type: 'standard' };
+  g.bombs = [{ holderId: 'A', left: 99, pause: 0, type: 'standard' }];
   g.gadgets.set(999, { id: 999, type: 'shield', x: 600, y: 600 });
   assert.ok(run(g, 0.1).events.some((e) => e.type === 'pass' && e.from === 'A'), 'el portador con escudo sí puede pasar la bomba');
   ok(`escudo: solo en Pasa la bomba, ${CONFIG.SHIELD_GADGETS} por cada 100 casillas libres, ${CONFIG.SHIELD_SECONDS} s sin poder recibir la bomba`);
@@ -161,20 +162,20 @@ function testRules() {
   assert.strictEqual(c.found.clock, c.expected(CONFIG.CLOCK_GADGETS));
   assert.strictEqual(types('coinRush').filter((x) => x === 'clock').length, 0);
   g = arena(['A', 'B', 'C']);
-  g.bomb = { holderId: 'A', left: 10, pause: 0, type: 'standard' };
+  g.bombs = [{ holderId: 'A', left: 10, pause: 0, type: 'standard' }];
   g.gadgets.set(999, { id: 999, type: 'clock', x: 100, y: 100 });
   let clockEvents = run(g, 0.05).events;
-  near(g.bomb.left, 10 + CONFIG.CLOCK_BONUS - 0.05, 0.01, 'el reloj del portador suma tiempo a la bomba');
+  near(g.bombs[0].left, 10 + CONFIG.CLOCK_BONUS - 0.05, 0.01, 'el reloj del portador suma tiempo a la bomba');
   assert.ok(clockEvents.some((e) => e.type === 'gadget' && e.kind === 'clock' && e.delta === CONFIG.CLOCK_BONUS && e.added.type === 'clock'));
   g.gadgets.clear();
   g.gadgets.set(998, { id: 998, type: 'clock', x: 100, y: 300 });
   clockEvents = run(g, 0.05).events;
-  near(g.bomb.left, 10 + CONFIG.CLOCK_BONUS - 0.1 - CONFIG.CLOCK_PENALTY, 0.01, 'el reloj de otro jugador resta tiempo a la bomba');
+  near(g.bombs[0].left, 10 + CONFIG.CLOCK_BONUS - 0.1 - CONFIG.CLOCK_PENALTY, 0.01, 'el reloj de otro jugador resta tiempo a la bomba');
   assert.ok(clockEvents.some((e) => e.kind === 'clock' && e.delta === -CONFIG.CLOCK_PENALTY));
   g = arena(['A', 'B']);
   g.gadgets.set(999, { id: 999, type: 'clock', x: 100, y: 100 });
   clockEvents = run(g, 0.05).events;
-  assert.strictEqual(g.bomb.left, 0, 'sin bomba en juego el reloj no cambia nada');
+  assert.strictEqual(g.bombs[0].left, 0, 'sin bomba en juego el reloj no cambia nada');
   assert.ok(clockEvents.some((e) => e.kind === 'clock' && e.delta === 0));
   ok(`reloj: solo en Pasa la bomba, ${CONFIG.CLOCK_GADGETS} por cada 100 casillas libres, +${CONFIG.CLOCK_BONUS} s al portador y -${CONFIG.CLOCK_PENALTY} s a los demás`);
 
@@ -236,13 +237,13 @@ function testRules() {
   // Pasar la bomba al tocar, con inmunidad para quien la acaba de pasar.
   g = arena(['A', 'B']);
   Object.assign(g.players.get('B'), { x: 120, y: 100 });
-  g.bomb = { holderId: 'A', left: 99, pause: 0, type: 'standard' };
+  g.bombs = [{ holderId: 'A', left: 99, pause: 0, type: 'standard' }];
   let r = run(g, 0.05);
   assert.deepStrictEqual(r.events, [{ type: 'pass', from: 'A', to: 'B', bombType: 'standard' }]);
   r = run(g, CONFIG.PASS_IMMUNITY - 0.15);
-  assert.strictEqual(g.bomb.holderId, 'B', 'A es inmune y no debe recibirla de vuelta todavía');
+  assert.strictEqual(g.bombs[0].holderId, 'B', 'A es inmune y no debe recibirla de vuelta todavía');
   run(g, 0.3);
-  assert.strictEqual(g.bomb.holderId, 'A', 'pasada la inmunidad, B se la devuelve');
+  assert.strictEqual(g.bombs[0].holderId, 'A', 'pasada la inmunidad, B se la devuelve');
   ok(`la bomba se pasa al tocar y hay ${CONFIG.PASS_IMMUNITY} s de inmunidad`);
 
   // Quien recibe la bomba se queda parado un instante.
@@ -250,7 +251,7 @@ function testRules() {
   const b = g.players.get('B');
   Object.assign(b, { x: 120, y: 100 });
   b.input.down = true;
-  g.bomb = { holderId: 'A', left: 99, pause: 0, type: 'standard' };
+  g.bombs = [{ holderId: 'A', left: 99, pause: 0, type: 'standard' }];
   run(g, 0.05);
   const stunnedAt = b.y;
   run(g, CONFIG.RECEIVE_STUN - 0.1);
@@ -259,7 +260,7 @@ function testRules() {
 
   // Explosión, bomba nueva al azar y ganador.
   g = arena(['A', 'B', 'C']);
-  g.bomb = { holderId: 'A', left: 0.2, pause: 0, type: 'standard' };
+  g.bombs = [{ holderId: 'A', left: 0.2, pause: 0, type: 'standard' }];
   r = run(g, 0.3);
   assert.strictEqual(r.events[0].type, 'explosion');
   assert.strictEqual(r.events[0].id, 'A');
@@ -268,8 +269,8 @@ function testRules() {
   r = run(g, CONFIG.EXPLOSION_PAUSE + 0.1);
   const next = r.events.find((e) => e.type === 'bomb');
   assert.ok(next && ['B', 'C'].includes(next.holder), 'la bomba nueva va a un jugador vivo');
-  near(g.bomb.left, CONFIG.BOMB_SECONDS, 0.2, 'tiempo de la bomba nueva');
-  g.bomb.left = 0.1;
+  near(g.bombs[0].left, CONFIG.BOMB_SECONDS, 0.2, 'tiempo de la bomba nueva');
+  g.bombs[0].left = 0.1;
   r = run(g, 0.2);
   assert.strictEqual(r.winnerId, next.holder === 'B' ? 'C' : 'B');
   ok(`explosión: eliminado, bomba nueva al azar a los ${CONFIG.EXPLOSION_PAUSE} s y gana el último vivo`);
@@ -277,7 +278,7 @@ function testRules() {
   // La bomba congelada ralentiza a jugadores cercanos, pero solo elimina a quien la lleva.
   g = arena(['A', 'B']);
   Object.assign(g.players.get('B'), { x: 140, y: 100 });
-  g.bomb = { holderId: 'A', left: 0.05, pause: 0, type: 'frozen' };
+  g.bombs = [{ holderId: 'A', left: 0.05, pause: 0, type: 'frozen' }];
   r = run(g, 0.1);
   assert.strictEqual(g.players.get('A').alive, false);
   assert.strictEqual(g.players.get('B').alive, true);
@@ -288,7 +289,7 @@ function testRules() {
   g = arena(['A', 'B', 'C']);
   Object.assign(g.players.get('B'), { x: 140, y: 100 });
   Object.assign(g.players.get('C'), { x: 400, y: 100 });
-  g.bomb = { holderId: 'A', left: 0.05, pause: 0, type: 'explosive' };
+  g.bombs = [{ holderId: 'A', left: 0.05, pause: 0, type: 'explosive' }];
   r = run(g, 0.1);
   assert.strictEqual(g.players.get('A').alive, false);
   assert.strictEqual(g.players.get('B').alive, false);
@@ -357,7 +358,7 @@ function testBotRules() {
   let g = arena(['A', 'B']);
   bot(g, 'A');
   Object.assign(g.players.get('B'), { x: 100, y: 500 });
-  g.bomb = { holderId: 'A', left: 99, pause: 0, type: 'standard' };
+  g.bombs = [{ holderId: 'A', left: 99, pause: 0, type: 'standard' }];
   let r = run(g, 8);
   assert.ok(r.events.some((e) => e.type === 'pass' && e.from === 'A' && e.to === 'B'), 'el bot con la bomba debe alcanzar a su objetivo');
   ok('un bot con la bomba persigue a otro jugador y se la pasa');
@@ -367,7 +368,7 @@ function testBotRules() {
   bot(g, 'B');
   Object.assign(g.players.get('A'), { x: 600, y: 600 });
   Object.assign(g.players.get('B'), { x: 680, y: 600 });
-  g.bomb = { holderId: 'A', left: 99, pause: 0, type: 'standard' };
+  g.bombs = [{ holderId: 'A', left: 99, pause: 0, type: 'standard' }];
   const before = dist(g.players.get('A'), g.players.get('B'));
   run(g, 3);
   assert.ok(dist(g.players.get('A'), g.players.get('B')) > before + 150, 'el bot debe alejarse del portador');
@@ -554,7 +555,8 @@ async function testNetwork() {
 
   const state = await once(luis, 'state');
   assert.strictEqual(state.players.length, 3);
-  assert.ok('holder' in state.bomb && 'left' in state.bomb && 'pause' in state.bomb);
+  assert.strictEqual(state.bombs.length, 1, 'con 3 jugadores hay una sola bomba');
+  assert.ok('holder' in state.bombs[0] && 'left' in state.bombs[0] && 'type' in state.bombs[0] && 'pause' in state.bombs[0]);
   assert.ok(state.players.every((p) => p.sw === 0), 'al empezar todos tienen el esprint listo');
   assert.ok(map.sprintCooldown > 0, 'el servidor envía la duración de la recarga');
 
@@ -734,6 +736,215 @@ async function testBots() {
   assert.strictEqual((await ask(late, 'join_room', { name: 'Tarde', code })).error, 'room_not_found');
   late.close();
   ok('si se van todas las personas, la sala con bots se cierra');
+}
+
+// ---------- F) Dos bombas a la vez ----------
+
+// Partida en un mapa vacío con n jugadores, sin gadgets y con las bombas paradas (a la espera de que se repartan o se fijen a mano).
+function arenaN(n, bots = false) {
+  const g = game.createGame(Array.from({ length: n }, (_, i) => ({ id: `P${i}`, name: `P${i}`, index: i, bot: bots })));
+  g.walls = g.walls.map((row, y) => row.map((_, x) => x === 0 || y === 0 || x === g.cols - 1 || y === g.rows - 1));
+  g.gadgets.clear();
+  g.ponds = [];
+  g.players.forEach((p, id) => Object.assign(p, { x: 100 + (Number(id.slice(1)) % 4) * 400, y: 100 + Math.floor(Number(id.slice(1)) / 4) * 300 }));
+  return g;
+}
+const heldBy = (g) => g.bombs.map((b) => b.holderId).filter((id) => id !== null);
+
+function testTwoBombs() {
+  const MIN = CONFIG.TWO_BOMBS_MIN_PLAYERS;
+  assert.strictEqual(MIN, 6);
+
+  // Cuántas bombas hay según los jugadores.
+  for (let n = 2; n <= 8; n++) assert.strictEqual(arenaN(n).bombs.length, n >= MIN ? 2 : 1, `bombas con ${n} jugadores`);
+  ok(`una bomba con 2 a ${MIN - 1} jugadores y dos con ${MIN} a 8`);
+
+  // Reparto: tras la cuenta atrás, dos portadores distintos, cada uno con su tipo y su tiempo.
+  let g = arenaN(8);
+  let r = run(g, CONFIG.START_COUNTDOWN + 0.2);
+  const given = r.events.filter((e) => e.type === 'bomb');
+  assert.strictEqual(given.length, 2, 'se reparten dos bombas');
+  assert.notStrictEqual(given[0].holder, given[1].holder, 'cada bomba tiene un portador distinto');
+  assert.ok(g.bombs.every((b) => b.holderId !== null && b.left > CONFIG.BOMB_SECONDS - 0.5 && CONFIG.BOMB_TYPES.includes(b.type)));
+  g.bombs[0].left = 10;
+  run(g, 1);
+  near(g.bombs[0].left, 9, 0.06, 'temporizador de la primera bomba');
+  near(g.bombs[1].left, CONFIG.BOMB_SECONDS - 1 - 0.2 - 0.0, 0.3, 'la segunda bomba lleva su propio tiempo');
+  ok('al empezar se reparten dos bombas a dos jugadores distintos, cada una con su temporizador');
+
+  // Nadie recibe una segunda bomba: A toca a B (que ya lleva la otra) y no pasa nada; toca a C y se la pasa.
+  g = arenaN(8);
+  g.bombs[0] = { holderId: 'P0', left: 99, pause: 0, type: 'standard' };
+  g.bombs[1] = { holderId: 'P1', left: 99, pause: 0, type: 'frozen' };
+  Object.assign(g.players.get('P0'), { x: 600, y: 600 });
+  Object.assign(g.players.get('P1'), { x: 620, y: 600 });
+  r = run(g, 0.3);
+  assert.ok(!r.events.some((e) => e.type === 'pass'), 'un portador no puede recibir la otra bomba');
+  assert.deepStrictEqual(heldBy(g), ['P0', 'P1']);
+  Object.assign(g.players.get('P2'), { x: 600, y: 620 });   // toca a P0 por abajo y no a P1
+  Object.assign(g.players.get('P1'), { x: 800, y: 800 });
+  r = run(g, 0.1);
+  assert.ok(r.events.some((e) => e.type === 'pass' && e.from === 'P0' && e.to === 'P2' && e.bombType === 'standard'), 'la bomba pasa a un jugador libre');
+  assert.deepStrictEqual(heldBy(g), ['P2', 'P1']);
+  assert.strictEqual(g.bombs[1].type, 'frozen', 'el pase no toca la otra bomba');
+  ok('nadie lleva las dos bombas: no se pasa la bomba a quien ya lleva la otra');
+
+  // Una bomba explota sola: elimina a su portador, la otra sigue y la primera vuelve a repartirse a los 3 s (quedan 7 vivos).
+  g = arenaN(8);
+  g.bombs[0] = { holderId: 'P0', left: 0.05, pause: 0, type: 'standard' };
+  g.bombs[1] = { holderId: 'P1', left: 20, pause: 0, type: 'standard' };
+  r = run(g, 0.1);
+  assert.deepStrictEqual(r.events.filter((e) => e.type === 'explosion').map((e) => e.id), ['P0']);
+  assert.ok(!g.players.get('P0').alive && g.players.get('P1').alive);
+  assert.strictEqual(g.bombs[1].holderId, 'P1');
+  near(g.bombs[1].left, 19.9, 0.01, 'la otra bomba sigue su cuenta');
+  assert.strictEqual(g.bombs[0].holderId, null);
+  r = run(g, CONFIG.EXPLOSION_PAUSE + 0.2);
+  assert.strictEqual(r.events.filter((e) => e.type === 'bomb').length, 1, 'la bomba explotada se vuelve a repartir');
+  assert.ok(g.bombs[0].holderId && g.bombs[0].holderId !== 'P1' && g.players.get(g.bombs[0].holderId).alive);
+  ok('las bombas explotan por separado: la otra sigue y la explotada se reparte de nuevo a otro jugador vivo');
+
+  // Con menos de 6 vivos, la segunda bomba ya no se reparte (la primera sí).
+  g = arenaN(MIN);
+  g.bombs[0] = { holderId: 'P0', left: 20, pause: 0, type: 'standard' };
+  g.bombs[1] = { holderId: 'P1', left: 0.05, pause: 0, type: 'standard' };
+  run(g, 0.1);
+  assert.strictEqual(game.step(g, 0.05).winnerId, null);
+  r = run(g, CONFIG.EXPLOSION_PAUSE + 1);
+  assert.strictEqual(g.bombs[1].holderId, null, `con menos de ${MIN} vivos la segunda bomba no vuelve`);
+  assert.strictEqual(g.bombs[0].holderId !== null, true, 'la primera sigue en juego');
+  g.bombs[0].left = 0.05;
+  run(g, 0.1);
+  r = run(g, CONFIG.EXPLOSION_PAUSE + 0.2);
+  assert.strictEqual(g.bombs[0].holderId !== null, true, 'una bomba sí se reparte con 4 vivos');
+  assert.strictEqual(g.bombs[1].holderId, null);
+  ok(`con menos de ${MIN} jugadores vivos solo queda una bomba en juego`);
+
+  // Dos explosiones en el mismo instante con solo dos vivos: gana el segundo portador (la partida acaba en la primera).
+  g = arenaN(MIN);
+  for (const id of ['P2', 'P3', 'P4', 'P5']) { const p = g.players.get(id); p.alive = false; p.outOrder = ++g.outCount; }
+  g.bombs[0] = { holderId: 'P0', left: 0.05, pause: 0, type: 'standard' };
+  g.bombs[1] = { holderId: 'P1', left: 0.05, pause: 0, type: 'standard' };
+  r = game.step(g, 0.1);
+  assert.strictEqual(r.events.filter((e) => e.type === 'explosion').length, 1, 'solo explota una: la partida ya está decidida');
+  assert.strictEqual(r.winnerId, 'P1');
+  assert.deepStrictEqual(heldBy(g), []);
+  ok('si las dos bombas coinciden con dos vivos, explota una y gana el otro');
+
+  // Una explosión que elimina al portador de la otra bomba: esa bomba queda sin portador y se reparte otra vez.
+  g = arenaN(8);
+  g.bombs[0] = { holderId: 'P0', left: 0.05, pause: 0, type: 'explosive' };
+  g.bombs[1] = { holderId: 'P1', left: 20, pause: 0, type: 'standard' };
+  Object.assign(g.players.get('P1'), { x: g.players.get('P0').x + 20, y: g.players.get('P0').y });
+  run(g, 0.1);
+  assert.ok(!g.players.get('P1').alive, 'la explosión elimina también al portador de la otra bomba');
+  r = run(g, CONFIG.EXPLOSION_PAUSE + 1.5);
+  assert.ok(g.bombs[1].holderId && g.players.get(g.bombs[1].holderId).alive, 'la otra bomba vuelve a repartirse');
+  ok('una explosión puede eliminar al portador de la otra bomba, que se reparte de nuevo');
+
+  // Reloj con dos bombas: el portador suma solo a la suya; otro jugador resta a las dos.
+  g = arenaN(8);
+  g.bombs[0] = { holderId: 'P0', left: 10, pause: 0, type: 'standard' };
+  g.bombs[1] = { holderId: 'P1', left: 10, pause: 0, type: 'standard' };
+  g.gadgets.set(900, { id: 900, type: 'clock', x: g.players.get('P0').x, y: g.players.get('P0').y });
+  run(g, 0.05);
+  near(g.bombs[0].left, 10 + CONFIG.CLOCK_BONUS - 0.05, 0.01, 'reloj del portador');
+  near(g.bombs[1].left, 10 - 0.05, 0.01, 'el reloj de un portador no cambia la otra bomba');
+  g.gadgets.clear();
+  g.gadgets.set(901, { id: 901, type: 'clock', x: g.players.get('P5').x, y: g.players.get('P5').y });
+  run(g, 0.05);
+  near(g.bombs[1].left, 10 - 0.1 - CONFIG.CLOCK_PENALTY, 0.01, 'el reloj de otro jugador resta a la segunda bomba');
+  near(g.bombs[0].left, 10 + CONFIG.CLOCK_BONUS - 0.1 - CONFIG.CLOCK_PENALTY, 0.01, 'y a la primera');
+  ok('reloj con dos bombas: el portador suma a la suya y quien no lleva ninguna resta a las dos');
+
+  // Cada portador corre más rápido (BOMB_SPEED), también el de la segunda bomba.
+  g = arenaN(8);
+  g.bombs[1] = { holderId: 'P3', left: 99, pause: 0, type: 'standard' };
+  const p3 = g.players.get('P3');
+  Object.assign(p3, { x: 300, y: 600 });
+  p3.input.right = true;
+  run(g, 1);
+  near(p3.x - 300, game.SPEED * CONFIG.BOMB_SPEED, 3, 'velocidad del portador de la segunda bomba');
+  ok('el portador de cualquiera de las dos bombas corre más rápido');
+
+  // Bots: con dos bombas, el portador solo persigue a quien puede recibirla y quien no la lleva huye del portador más cercano.
+  g = arenaN(8, true);
+  for (const id of ['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7']) g.players.get(id).bot = false;
+  g.bombs[0] = { holderId: 'P0', left: 99, pause: 0, type: 'standard' };
+  g.bombs[1] = { holderId: 'P1', left: 99, pause: 0, type: 'standard' };
+  Object.assign(g.players.get('P0'), { x: 200, y: 200 });
+  Object.assign(g.players.get('P1'), { x: 240, y: 200 });   // el otro portador, el más cercano, no es objetivo
+  Object.assign(g.players.get('P2'), { x: 200, y: 700 });
+  for (const id of ['P3', 'P4', 'P5', 'P6', 'P7']) Object.assign(g.players.get(id), { x: 1400, y: 1000 });
+  r = run(g, 10);
+  assert.ok(r.events.some((e) => e.type === 'pass' && e.from === 'P0' && e.to !== 'P1'), 'el bot con la bomba pasa a un jugador que puede recibirla');
+  assert.ok(!r.events.some((e) => e.type === 'pass' && e.to === 'P1'), 'nunca se pasa la bomba a quien ya lleva la otra');
+  ok('un bot con la bomba no pierde el tiempo con el otro portador y persigue a un jugador libre');
+
+  g = arenaN(8, true);
+  for (const id of ['P0', 'P1']) g.players.get(id).bot = false;
+  g.bombs[0] = { holderId: 'P0', left: 99, pause: 0, type: 'standard' };
+  g.bombs[1] = { holderId: 'P1', left: 99, pause: 0, type: 'standard' };
+  Object.assign(g.players.get('P0'), { x: 200, y: 300 });
+  Object.assign(g.players.get('P1'), { x: 1500, y: 300 });
+  // Un bot cerca del segundo portador, a la misma distancia del primero que del segundo si no tuviera en cuenta los dos.
+  Object.assign(g.players.get('P2'), { x: 1400, y: 300 });
+  for (const id of ['P3', 'P4', 'P5', 'P6', 'P7']) g.players.get(id).bot = false;
+  const dist2 = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  const b2 = g.players.get('P2');
+  const before2 = dist2(g.players.get('P1'), b2);
+  run(g, 1);
+  assert.ok(dist2(g.players.get('P1'), b2) > before2 - 100 || b2.x < 1400, 'el bot se aparta del portador de la segunda bomba');
+  assert.ok(b2.x < 1400, 'el bot huye del portador de la segunda bomba, que es el que tiene cerca');
+  ok('un bot sin bomba huye del portador más cercano, sea de la bomba que sea');
+
+  // Partidas enteras de 6 y 8 bots: terminan, nadie lleva las dos bombas, hubo dos bombas a la vez y se pasan la bomba.
+  const insideMap = (gm) => [...gm.players.values()].every((p) => !p.alive || (p.x > 0 && p.y > 0 && p.x < gm.cols * game.TILE && p.y < gm.rows * game.TILE));
+  Object.assign(CONFIG, { BOMB_SECONDS: 12, EXPLOSION_PAUSE: 1, START_COUNTDOWN: 1 });
+  let passes = 0;
+  let simultaneous = 0;
+  for (const [n, theme] of [[6, 'forest'], [8, 'desert'], [8, 'ruins']]) {
+    g = game.createGame(Array.from({ length: n }, (_, i) => ({ id: `B${i}`, name: `Bot ${i + 1}`, index: i, bot: true })), theme, 'bomb');
+    let winner = null;
+    for (let i = 0; i < 20 * 600 && winner === null; i++) {
+      const out = game.step(g, 0.05);
+      passes += out.events.filter((e) => e.type === 'pass').length;
+      winner = out.winnerId;
+      const held = heldBy(g);
+      assert.strictEqual(new Set(held).size, held.length, 'un jugador lleva las dos bombas');
+      if (held.length === 2) simultaneous++;
+      assert.ok(held.every((id) => g.players.get(id).alive), 'una bomba en manos de un eliminado');
+      assert.ok(insideMap(g), 'un bot ha salido del mapa');
+    }
+    assert.ok(winner, `la partida de ${n} bots en ${theme} debe terminar`);
+    assert.ok([...g.players.values()].filter((p) => p.alive).length <= 1, 'no quedan varios supervivientes');   // 0 si una bomba explosiva se los lleva a todos
+  }
+  Object.assign(CONFIG, { BOMB_SECONDS: 30, EXPLOSION_PAUSE: 3, START_COUNTDOWN: 3 });
+  assert.ok(simultaneous > 100, 'hubo ratos con dos bombas a la vez');
+  assert.ok(passes >= 1, 'los bots se pasan las bombas');
+  ok('partidas de 6 y 8 bots: terminan, sin que nadie lleve las dos bombas');
+}
+
+// Por red: con 6 jugadores (una persona y cinco bots) el estado trae dos bombas con portadores distintos.
+async function testTwoBombsNetwork() {
+  const ana = await client();
+  const code = (await ask(ana, 'create_room', { name: 'Ana' })).code;
+  for (let i = 0; i < 5; i++) assert.ok((await ask(ana, 'add_bot')).ok);
+  const first = once(ana, 'state');
+  const states = [];
+  ana.on('state', (s) => states.push(s));
+  assert.ok((await ask(ana, 'start_game')).ok);
+  await first;
+  await new Promise((r) => setTimeout(r, (CONFIG.START_COUNTDOWN + 1) * 1000));
+  const last = states[states.length - 1];
+  assert.strictEqual(last.bombs.length, 2, 'el estado trae las dos bombas');
+  assert.ok(last.bombs.every((b) => b.holder && b.type && b.left > 0));
+  assert.notStrictEqual(last.bombs[0].holder, last.bombs[1].holder);
+  const api = await (await fetch(`${URL}/api/games/${code}`)).json();
+  assert.strictEqual(api.players.length, 6);
+  ana.close();
+  await new Promise((r) => setTimeout(r, 300));
+  ok('por red, con 6 jugadores el estado envía dos bombas con portadores distintos');
 }
 
 // ---------- Tamaños de mapa ----------
@@ -1138,12 +1349,12 @@ async function testReconnection() {
 
   // Quien lleva la bomba la conserva al reconectar (se prueba con quien la tenga).
   await wait(1200);
-  const holderId = stateA.state.bomb.holder;
+  const holderId = stateA.state.bombs[0].holder;
   assert.ok(holderId, 'ya hay bomba');
   const holderIsLuis = holderId === luis6.id;
   const holderSocket = holderIsLuis ? luis6 : ana;
   const holderToken = holderIsLuis ? token5 : created.token;
-  const left0 = stateA.state.bomb.left;
+  const left0 = stateA.state.bombs[0].left;
   holderSocket.close();
   const other = await client();
   const resumeStart = once(other, 'game_start');
@@ -1151,8 +1362,8 @@ async function testReconnection() {
   await resumeStart;
   const stateC = lastState(other);
   await wait(300);
-  assert.strictEqual(stateC.state.bomb.holder, other.id, 'el portador sigue siendo él con su id nuevo');
-  assert.ok(stateC.state.bomb.left < left0 && stateC.state.bomb.left > 20, 'la mecha sigue corriendo');
+  assert.strictEqual(stateC.state.bombs[0].holder, other.id, 'el portador sigue siendo él con su id nuevo');
+  assert.ok(stateC.state.bombs[0].left < left0 && stateC.state.bombs[0].left > 20, 'la mecha sigue corriendo');
   ok('el portador de la bomba la conserva al reconectar');
 
   // --- Espectador ---
@@ -1233,7 +1444,7 @@ async function testReconnection() {
 // Partida de Pasa la bomba con `alive` jugadores vivos (el resto eliminado) en un mapa de ese tamaño. Sin bomba en juego.
 function zoneGame(size, theme, alive = 8, total = 8) {
   const g = game.createGame(Array.from({ length: total }, (_, i) => ({ id: `P${i}`, name: `P${i}`, index: i })), theme, 'bomb', size);
-  g.bomb = { holderId: null, left: 0, pause: 99999, type: null };
+  g.bombs = [{ holderId: null, left: 0, pause: 99999, type: null }];
   g.gadgets.clear();
   [...g.players.values()].slice(alive).forEach((p) => { p.alive = false; p.outOrder = ++g.outCount; });
   return g;
@@ -1420,6 +1631,7 @@ async function main() {
   testBotRules();
   testMapSizes();
   testZone();
+  testTwoBombs();
   console.log('\nB) Partida completa por red');
   await testNetwork();
   console.log('\nC) Series al mejor de 3 y de 5');
@@ -1434,6 +1646,8 @@ async function main() {
   await testOpenRooms();
   console.log('\nH) Zona segura por red');
   await testZoneNetwork();
+  console.log('\nI) Dos bombas por red');
+  await testTwoBombsNetwork();
   console.log('\nTodo correcto.');
   io.close();
   process.exit(0);

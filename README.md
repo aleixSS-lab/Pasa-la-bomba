@@ -17,7 +17,7 @@ Abre el enlace, crea una sala y pasa el enlace de invitación a los demás. Si r
 3. Tras una cuenta atrás, un jugador al azar recibe la **bomba**. Su temporizador no se reinicia al pasarla.
 4. Quien la lleva corre un poco más, pero **no ve el minimapa**. Para pasarla, **toca a otro jugador**. Quien la acaba de pasar es inmune un instante, y quien la recibe se queda parado un momento, para que no se la devuelvan sin parar.
 5. Los **estanques** del mapa te teletransportan a una zona lejana y despejada.
-6. Cuando la bomba explota, su portador queda **eliminado** y pasa a ser espectador. Poco después, otro jugador vivo recibe una bomba nueva.
+6. Cuando la bomba explota, su portador queda **eliminado** y pasa a ser espectador. Poco después, otro jugador vivo recibe una bomba nueva. Con **6 o más jugadores** hay **dos bombas a la vez**, cada una con su cuenta atrás y su portador (nadie lleva las dos).
 7. Pulsa **Espacio** para esprintar: vas mucho más rápido un momento y después tiene que recargarse.
 8. **La zona segura se encoge** cuando quedan pocos jugadores (o pasa mucho tiempo): avisa unos segundos antes, lo de fuera se marca con rayas y, si te pilla fuera, no mueres: te recolocan dentro.
 9. **Gana el último vivo.** También puedes elegir **Coin Rush**: recoge monedas durante 90 segundos; gana quien consiga más.
@@ -37,7 +37,7 @@ Gadgets repartidos por el mapa (al pisarlos se gastan y reaparecen en otro sitio
 | Escudo (solo Pasa la bomba) | Unos segundos en los que nadie puede pasarte la bomba (tú sí puedes pasarla) |
 | Reloj (solo Pasa la bomba) | Si lo pisa quien lleva la bomba, esta tarda 2,5 s más en explotar; si lo pisa otro jugador, explota 0,5 s antes |
 
-Si quien lleva la bomba queda fuera de tu pantalla, una flecha roja con una bomba y la etiqueta «Bomba: nombre» lo señala en el borde. La mecha del dibujo de la bomba se acorta según pasa el tiempo y en los últimos 5 segundos se pone roja y parpadea (con la preferencia del sistema «reducir movimiento» no parpadea: queda fija, roja y con la chispa grande).
+Si quien lleva una bomba queda fuera de tu pantalla, una flecha roja con una bomba y la etiqueta «Bomba: nombre» lo señala en el borde (una por cada portador). La mecha del dibujo de la bomba se acorta según pasa el tiempo y en los últimos 5 segundos se pone roja y parpadea (con la preferencia del sistema «reducir movimiento» no parpadea: queda fija, roja y con la chispa grande).
 
 Los tiempos y multiplicadores exactos están en [`server/config.js`](server/config.js) y se pueden ajustar.
 

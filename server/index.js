@@ -326,7 +326,7 @@ function renamePlayer(room, oldId, newId) {
     rekey(room.game.players);
     const inGame = room.game.players.get(newId);
     if (inGame) inGame.id = newId;
-    if (room.game.bomb.holderId === oldId) room.game.bomb.holderId = newId;
+    for (const b of room.game.bombs) if (b.holderId === oldId) b.holderId = newId;
   }
 }
 
@@ -351,6 +351,7 @@ function gameStartData(room) {
     landmark: room.game.landmark,
     ponds: room.game.ponds,
     bombSeconds: CONFIG.BOMB_SECONDS,
+    bombCount: room.game.bombs.length,   // 1, o 2 con 6 o más jugadores
     sprintCooldown: CONFIG.SPRINT_SECONDS + CONFIG.SPRINT_COOLDOWN,
     walls: room.game.walls.map((row) => row.map((w) => (w ? '1' : '0')).join('')),
     gadgets: [...room.game.gadgets.values()],
@@ -387,12 +388,13 @@ function tick(room) {
       sw: game.sprintWait(g, p),   // segundos para poder esprintar otra vez
       coins: p.coins,
     })),
-    bomb: {
-      holder: g.bomb.holderId,
-      type: g.bomb.type,
-      left: Math.max(0, Math.round(g.bomb.left * 10) / 10),
-      pause: Math.max(0, Math.round(g.bomb.pause * 10) / 10),
-    },
+    // Una o dos bombas en juego, cada una con su portador y su tiempo.
+    bombs: g.bombs.map((b) => ({
+      holder: b.holderId,
+      type: b.type,
+      left: Math.max(0, Math.round(b.left * 10) / 10),
+      pause: Math.max(0, Math.round(b.pause * 10) / 10),
+    })),
   });
 
   if (winnerId !== null) {
