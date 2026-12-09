@@ -1477,6 +1477,127 @@ Ganancia de cada propuesta (microprueba: mismo estado fijo, copias alternadas en
 
 Al juntar las dos ramas en `view-optimizar-dibujo` (conflictos en `game.js` y `CLAUDE.md` resueltos a mano) y medir con la CPU frenada 4× (mapa Grande, 4 bots), el cliente pasa de **20 FPS a 60 FPS**. `npm test` pasa y los tres tamaños de mapa no dan errores en consola.
 
+
+### Ampliación 15 de la sesión 27 — Accesibilidad (paletas, texto grande, teclas) y fallos del bucle
+
+**Autor:** Aleix.
+**Herramienta:** Claude (Cowork) con subagente, modelo Sonnet 5.5.
+**Qué se pidió:** accesibilidad de `TODO.md` (alto contraste o paleta para daltónicos, texto grande en el marcador, teclas configurables) y arreglar dos fallos conocidos de `public/js/game.js` (posible doble bucle `requestAnimationFrame` y `drawFloor` que no restaura `lineCap`). Rama `view-accesibilidad-fallos`.
+**Qué se hizo:**
+- `public/js/settings.js` (nuevo) y desplegable «Ajustes de accesibilidad» en la pantalla de inicio: tres paletas (normal, alto contraste, daltónicos), casilla de marcador grande y lista de teclas (arriba, izquierda, abajo, derecha, esprint) con «Restablecer teclas». Todo se guarda en `localStorage` con `try/catch` y se valida al leerlo.
+- Paleta: atributo `data-palette` en `<html>` y variables CSS al final de `style.css`; en el canvas, `Game.setPalette` cambia el color de peligro. Marcador grande: clase `big-hud` en `<body>`. Teclas: `Game.setKeys`; las flechas siempre mueven.
+- Textos con teclas (`{move}`, `{sprint}`) en `i18n.js`, la pista, el indicador de esprint y «Cómo se juega» usan las teclas elegidas. Cambio de tecla con ARIA: nombre de botón, región `role="status"` y foco visible.
+- `game.js`: `rafId` con `cancelAnimationFrame` en `stop()` y `start()`; `drawFloor` restaura `lineCap` y `buildBackgroundBlock` pide `round` antes de los obstáculos para que se vean igual.
+- `test/ajustes.js` (encadenado en `npm test`), `CLAUDE.md`, `README.md` y `TODO.md`.
+**Decisiones y por qué:**
+- Las flechas no se reasignan: `CLAUDE.md` 6.4 exige WASD y flechas; la tecla elegida sustituye a la letra.
+- La paleta cambia solo el color de peligro del canvas y las variables CSS; no se toca el fondo en caché ni los colores de jugador (los elige cada uno y se distinguen por forma).
+- Se guardan las etiquetas de las teclas (`e.key`) para no mostrar «W» en un teclado AZERTY donde esa tecla física es otra.
+**Qué se probó:** `npm test` (smoke y ajustes) correcto; Playwright con un solo jugador y un bot: cambiar y restablecer teclas, duplicada y reservada rechazadas, persistencia tras recargar, WASD ignorado y I/F funcionando en partida, pista y esprint con la nueva tecla, 0 errores de consola, ~60 rAF/s y 0 tras `stop()`. No se probó el caso real de pestaña oculta con `start()` seguido (se razona por el código) ni con lector de pantalla.
+**Qué falló y cómo se arregló:** Espacio se guardaba con la etiqueta « » (en blanco) y el botón salía vacío; se arregló para usar «Espacio». Una llave perdida al editar `drawFloor` rompió `game.js` (lo vio `node --check`). Por un descuido se coló el enlace `node_modules` en el commit; se quitó antes de entregar.
+**Pendiente de investigar por el alumno:** `requestAnimationFrame` en pestañas ocultas, `KeyboardEvent.code` frente a `key`, y la regla de contraste WCAG.
+**Siguiente paso:** comprobar el contraste real de la paleta de daltónicos con un simulador y valorar la paleta en el fondo del canvas.
+
+### Ampliación 16 de la sesión 27 — Ping y partida rápida
+
+**Autor:** Aleix.
+**Herramienta:** Claude (Cowork) con subagente, modelo Sonnet 5.5.
+**Qué se pidió:** red y salas (rama `net-ping-salas`): indicador de ping junto al apodo en la sala de espera y el marcador, y lista de salas abiertas / botón «Partida rápida» en la pantalla de inicio.
+**Qué se hizo:**
+- `server/index.js`: eventos `ping` → `pong` (misma hora) y `latency` (`{ ms }`, validado y limitado); cada 2 s la sala recibe `pings`. `GET /api/rooms` con las salas en espera, públicas y con hueco (solo código, modo, mapa, tamaño, formato y nº de jugadores). Campo `isPublic` en la sala (privada por defecto), `create_room` acepta `public`, nuevo `set_visibility` (solo máster, solo en la sala de espera) y `quick_match`.
+- `public/`: indicador de ping (barras, «N ms» y nivel en el texto para lector de pantalla), casilla «Sala pública» en inicio y en la sala de espera, lista de salas abiertas con botón «Unirse» por sala y «Partida rápida», todo con textos en `i18n.js`.
+- `test/smoke.js` (parte F), `CLAUDE.md`, `README.md` y `TODO.md`.
+**Decisiones y por qué:**
+- El ping lo mide el cliente (ida y vuelta de `ping`/`pong`) y lo envía al servidor, que lo reparte; así todos ven el de todos sin tocar `room_update` ni el bucle de la partida.
+- No se usa solo el color: barras de 1 a 3 niveles, milisegundos y el nivel en palabras («buena», «regular», «mala») en el `aria-label`.
+- Privada por defecto para no cambiar el comportamiento de antes. La lista nunca lleva apodos ni ids.
+- «Partida rápida» elige la sala abierta más llena en la que el apodo esté libre; si no hay, crea una pública con el mapa y el modo elegidos en la portada.
+- La lista se refresca cada 5 s en la pantalla de inicio y con un botón (sin región `aria-live` para no leer cambios constantes; el botón anuncia el resultado).
+**Qué se probó:** `npm test` (nuevo bloque F: privada por defecto, lista sin datos sensibles, salas llenas, en partida o privadas no salen, `quick_match` con apodo repetido, `invalid_visibility`, ping válido e inválido). En el navegador con Playwright y dos pestañas: crear con partida rápida, aparece en la lista, la otra pestaña entra con Tab+Enter, el ping se ve en sala y marcador, el no-máster ve la casilla desactivada, sin errores de consola.
+**Qué falló y cómo se arregló:**
+- `res.set` no existe en el Express del entorno: se usa `res.setHeader`.
+- El ping no aparecía: el cliente de Socket.IO de este entorno no rellena `socket.connected`, así que se comprueba `socket.id`. Además, la primera medida se perdía por llegar antes de entrar en la sala: ahora se mide al entrar.
+- Dos pruebas mías suponían mal que salir de una sala llena creaba otra; en realidad `quick_match` vuelve a entrar en el hueco que se deja.
+**Pendiente de investigar por el alumno:** diferencia entre el ping/pong interno de Socket.IO y uno propio; por qué medir la latencia en el cliente; qué datos son seguros de publicar en un endpoint abierto.
+**Siguiente paso:** reconexión y modo espectador (también en «Red y salas»).
+
+### Ampliación 17 de la sesión 27 — Reconexión y espectador
+
+**Autor:** Aleix.
+**Herramienta:** Claude (Cowork) con subagente, modelo Sonnet 5.5.
+**Qué se pidió:** reconexión («al refrescar la página, volver a la misma sala», TODO `net-`) con token de sesión por jugador, periodo de gracia en `config.js` y sin suplantación; después, y solo si quedaba limpio, un modo espectador mínimo (rama `net-reconexion`).
+**Qué se hizo:**
+- `server/index.js`: al entrar (`create_room` / `join_room`) el ack devuelve un `token` (16 bytes aleatorios en hexadecimal) que no va nunca en `room_update`. Evento nuevo `resume_session`: valida el formato del token, busca al jugador y, con `renamePlayer`, cambia su id viejo por el del socket nuevo en la sala, la serie, el máster, `game.players` y el portador de la bomba. Después reenvía el estado (`game_start` con `resumed: true`, o `game_over`).
+- Periodo de gracia: al caerse el socket, el jugador queda `away` durante `RECONNECT_GRACE_SECONDS` (`config.js`, 15 s). Sigue en la sala, su apodo queda reservado y en partida su bola se queda quieta (se anulan sus teclas) y no se elimina. Pasada la gracia, o con `leave_room`, se le saca (`dropPlayer`). Se separó `removePlayer` en `dropPlayer` y `closeRoom`.
+- Suplantación: el token es aleatorio y no se publica; los formatos raros se rechazan (`invalid_session`) y los desconocidos o caducados también (`session_expired`). Con el mismo token en dos sockets (pestaña duplicada) manda el último y el anterior recibe `session_replaced`.
+- Espectador: `spectate_room` mete el socket en la sala de Socket.IO sin añadirlo a `room.players` (no cuenta, no puede actuar), solo en salas en curso, con máximo de 8 (`spectators_full`) y aviso `room_closed` si la sala se cierra. Cliente: botón en la portada y enlace `?sala=XXXX&espectador=1`; reutiliza la cámara libre de los eliminados.
+- Cliente (`main.js`, `game.js`, `i18n.js`, HTML y CSS): token en `sessionStorage` con `try/catch`, `resume_session` en cada `connect`, etiqueta «sin conexión» en sala y marcador, textos nuevos.
+- `test/smoke.js` (parte F, con varios sockets) y `CLAUDE.md`, `README.md`, `TODO.md`.
+**Decisiones y por qué:**
+- Se mantiene `socket.id` como id del jugador y se renombra al reconectar, en vez de crear un id estable: así el cliente y el resto del servidor no cambian y el diff es pequeño. Coste: `renamePlayer` tiene que conocer todos los sitios donde aparece el id (hoy cinco).
+- El espectador no tiene token: si refresca, vuelve a mirar por la URL. Un espectador no cuenta como jugador (ni para el máximo de 8 ni para cerrar la sala).
+- Solo se puede mirar una sala jugando, como pedía el enunciado de la tarea; un modo proyector (pantalla completa, cámara automática) queda aparte en el TODO.
+- La gracia de 15 s es un valor de prueba, no medido con partidas reales.
+**Qué se probó:**
+- `npm test` (partes A a F): token fuera de `room_update`, desconexión en la sala de espera y vuelta, apodo reservado durante la gracia, 11 tokens inválidos o ajenos, pestaña duplicada, caducidad tras la gracia, bola quieta y viva y vuelta a su sitio con los controles, portador de la bomba conservado, resultado tras reconectar con la partida terminada, espectador (sin contar, sin poder actuar, máximo 8, `room_closed`).
+- Playwright con 5 páginas: recargar en sala y en partida, enlace y botón de espectador, error al mirar una sala inexistente, pestaña duplicada y etiqueta «sin conexión»; sin errores de consola.
+**Qué falló y cómo se arregló:**
+- Las partes B a D de la prueba daban por hecho que quien se desconecta sale al instante; con la gracia fallaban. Se baja la gracia a 0,2 s al empezar y se alargan dos esperas.
+- Dos llamadas de la prueba sin datos (`emit('resume_session', ack)`) colgaban porque el ack llega en el sitio de los datos; se pasa `undefined` explícito.
+- Mi primer borrador usaba `io.sockets.sockets`, que no existe en el sustituto de Socket.IO de este entorno; el servidor lleva ahora su propio mapa de sockets conectados.
+- Perdí un momento la prueba nueva por un `git checkout` de un archivo sin commit y hubo que reescribirla.
+**Pendiente de investigar por el alumno:** qué es un token de sesión y por qué debe ser aleatorio y de un solo uso por jugador; la diferencia entre `sessionStorage` y `localStorage`; qué pasa en Socket.IO cuando un cliente se reconecta (nuevo `socket.id`); el periodo de gracia frente a eliminar al instante.
+**Siguiente paso:** un modo proyector para la exposición, y probar la reconexión con una partida real en Render (el plan gratuito se duerme y se reinicia: ahí se pierden las salas).
+
+### Ampliación 18 de la sesión 27 — Mapa que se encoge
+
+**Autor:** Aleix.
+**Herramienta:** Claude (Cowork) con subagente, modelo Sonnet 5.5.
+**Qué se pidió:** la tarea de `TODO.md` «Mapa que se encoge en las últimas rondas» (rama `game-mapa-encoge`): algo simple y justo, con zona segura visible en el mapa y el minimapa, aviso accesible, respeto de `prefers-reduced-motion`, funcionando en los 3 tamaños de mapa, valores en `config.js` y tests de servidor.
+**Qué se hizo:**
+- `server/config.js`: constantes `SHRINK_ENABLED`, `SHRINK_ALIVE_MAX` (3), `SHRINK_AFTER_SECONDS` (90), `SHRINK_WARN_SECONDS` (6), `SHRINK_STEP_SECONDS` (15), `SHRINK_STEPS` (5) y `SHRINK_MIN_FRACTION` (0,4).
+- `server/game.js`: `game.zone` (solo en Pasa la bomba). Empieza con 3 vivos o menos tras una eliminación, o a los 90 s. Cada paso quita casillas por los cuatro lados en proporción al mapa (`zoneBounds`), así que vale igual en Pequeño, Normal y Grande. Lo de fuera es un muro (`blockedAt`; los bots tampoco lo cruzan). Nadie muere: al aplicar un paso, quien queda fuera se recoloca en la casilla libre más cercana de la zona sin pegarse a otro jugador. `game.reachable` se queda solo con lo que sigue unido al centro, así que gadgets de repuesto y saltos de estanque caen dentro.
+- `server/index.js`: `zone` en `game_start` y en cada `state` (`null` hasta que empieza); eventos nuevos `zone_warn` y `zone_shrink`.
+- Cliente: `drawZone` y `drawMinimapZone` en `public/js/game.js` (zona de fuera oscurecida con rayas y línea ámbar; el siguiente paso, línea discontinua y rayas en sentido contrario; sin animación con `prefers-reduced-motion`). Cartel `#zone-note`, textos en `i18n.js`, anuncios `aria-live` (con aviso propio si te han recolocado) y una línea en «Cómo se juega».
+- `CLAUDE.md`, `README.md` y `TODO.md` actualizados.
+**Decisiones y por qué:**
+- Solo en Pasa la bomba: Coin Rush ya tiene reloj propio y un reparto fijo de monedas; encoger el mapa lo haría injusto.
+- Recolocar y no matar ni empujar con fuerza: es la regla más simple y no cambia quién gana (solo la bomba elimina). Con aviso previo, la recolocación suele ser de pocas casillas.
+- La zona se dibuja encima del fondo cada cuadro: los muros no cambian, así que no hace falta `releaseBackground()` y la caché del fondo no se toca.
+- Se evita que un paso deje «islas» de suelo sin conexión con el centro (un pasillo cortado): esas casillas no se usan para repartir y a quien esté dentro se le recoloca.
+- Cambio de protocolo aditivo (campo `zone` y dos eventos); no se ha tocado ningún nombre existente. Documentado en `CLAUDE.md` por si hay que revisarlo.
+**Qué se probó:**
+- `npm test` tres veces seguidas, correcto. Nuevo bloque A) con la zona (3 tamaños × 3 temas: pasos proporcionales y centro dentro; cuándo empieza; tiempos de los 5 pasos; no mata a nadie; recolocación y borde como muro; reparto dentro de la zona; partidas de solo bots con zona en los 3 tamaños) y bloque F) por red (`game_start` sin zona, `zone_warn`, `zone_shrink` y zona en el estado).
+- Navegador (Playwright, puerto propio, 1100×700): aviso con cuenta atrás, paso aplicado, zona mínima, minimapa con la banda y los anuncios del `aria-live`, en Normal y Grande y con `reduced_motion`; sin errores de consola. Capturas revisadas: el cartel quedaba tapado por el aviso de dos líneas y se bajó a 140 px.
+**Qué falló y cómo se arregló:** el primer cartel de la zona (arriba, a 108 px) se pisaba con el aviso de «te han recolocado»; se movió debajo. No se probó el mapa Pequeño en navegador (sí en tests de servidor) ni con varias personas a la vez.
+**Pendiente de investigar por el alumno:** cómo se rellena el hueco entre dos rectángulos con la regla `evenodd` del canvas; qué es un `CanvasPattern` y por qué se crea a la densidad `devicePixelRatio`; el relleno por inundación (BFS) para comprobar que el mapa sigue conectado.
+**Siguiente paso:** ajustar jugando los valores `SHRINK_*` (sobre todo el ritmo en Grande) y decidir si los gadgets que quedan fuera deberían desaparecer.
+
+### Ampliación 19 de la sesión 27 — Dos bombas a la vez
+
+**Autor:** Aleix.
+**Herramienta:** Claude (Cowork) con subagente, modelo Sonnet 5.5.
+**Qué se pidió:** «Dos bombas a la vez con 6 a 8 jugadores» (rama `game-dos-bombas`, TODO.md): dos bombas independientes con 6 o más jugadores, cada una con su temporizador y portador, sin que nadie lleve las dos; flecha al portador adaptada a varias, mensajes accesibles, marcador correcto, eliminación y fin de partida adaptados, constantes en `config.js`, pruebas de servidor y bots que jueguen bien con dos bombas.
+**Qué se hizo:**
+- `server/config.js`: `TWO_BOMBS_MIN_PLAYERS` (6).
+- `server/game.js`: `game.bomb` pasa a ser `game.bombs` (lista de `{ holderId, left, pause, type }`; dos con 6 o más jugadores al crear la partida). `updateBomb` recorre las bombas con `updateOneBomb`; al repartir o pasar se salta a quien ya lleva la otra; la segunda solo se reparte con 6 o más vivos; si una explosión deja uno o ningún vivo, la otra bomba ya no explota; si elimina al portador de la otra, esa bomba se reparte de nuevo. El reloj suma a la bomba de quien la lleva y resta a todas si lo pisa quien no lleva ninguna. Bots: `threatFrom` (distancia al portador más cercano, sea de la bomba que sea) y el bot con bomba no persigue a quien ya lleva la otra.
+- `server/index.js`: `state.bombs` (lista) en vez de `state.bomb`, y `bombCount` en `game_start`.
+- Cliente: `game.js` (`bombs`, `bombOf`, `bombFuse(now, bomb)`, `drawHolderArrows` con una flecha por portador, minimapa y anillos por portador), `main.js` (marcador con el icono y el tipo de cada bomba; cartel «2 bombas · ¡Tú! 20 s · Ana 18 s»; aviso de 5 s por tu bomba; anuncio de inicio con dos bombas) e `i18n.js` / `index.html` (textos nuevos y línea en «Cómo se juega»).
+- `CLAUDE.md`, `README.md` y `TODO.md` (marcado como «sesión 27, ampliación 14»).
+**Qué se probó:** `npm test` (parte A ampliada con `testTwoBombs` y parte F nueva por red): número de bombas según jugadores, reparto a dos portadores distintos, pase que salta al otro portador, explosiones independientes, segunda bomba que ya no vuelve con menos de 6 vivos, dos explosiones con dos vivos, explosión que elimina al portador de la otra, reloj, velocidad del portador, bots con y sin bomba y partidas completas de 6 y 8 bots en tres mapas (nadie lleva las dos bombas). En el navegador (Playwright, una persona y cinco bots, dos tamaños de ventana): cartel, marcador y flecha correctos y sin errores de consola.
+**Decisiones y por qué:**
+- La lista `bombs` en vez de dos campos: el código vale para una o dos bombas y no se duplica nada.
+- Con dos vivos y las dos bombas a cero a la vez, explota solo una y gana el otro (si no, empatarían a cero vivos).
+- El reloj de quien no lleva bomba resta a todas las bombas: es la regla más sencilla y mantiene el «reloj malo» de siempre; se puede cambiar si resulta demasiado fuerte.
+- El cartel con dos bombas es corto (sin tipo) porque es `nowrap`; el tipo se ve en el marcador.
+**Qué falló y cómo se arregló:** pruebas con posiciones demasiado separadas para tocarse; el bot de la prueba y el otro portador perseguían a la vez al mismo objetivo (se dejó a un solo bot); una explosión dejaba un instante una bomba en manos de un eliminado (ahora se libera en `explodeBomb`); una bomba explosiva puede dejar 0 vivos, y la prueba lo da por bueno.
+**Pendiente de investigar por el alumno:** cómo equilibrar la partida con dos bombas (tiempo de `BOMB_SECONDS`, número mínimo de jugadores) jugando con personas; si con dos flechas muy juntas se solapan las etiquetas.
+**Siguiente paso:** probar con 6 a 8 personas reales y ajustar `TWO_BOMBS_MIN_PLAYERS` y `BOMB_SECONDS`.
+
+### Ampliación 20 de la sesión 27 — Integración de las cinco ramas
+
+Cinco subagentes trabajaron en paralelo, cada uno en su rama desde main. Se juntaron en `game-pendientes-integrados` con `git am -3`; hubo conflictos en `main.js`, `server/index.js`, `server/game.js`, `i18n.js`, `index.html`, `CLAUDE.md`, `TODO.md` y `test/smoke.js`, resueltos a mano. El cambio de protocolo de dos bombas (`state.bomb` pasa a `state.bombs`) obligó a adaptar el código de reconexión y los tests de la zona. `npm test` pasa (partes A a I y los ajustes) y en el navegador, con 5 bots, sale el cartel «2 bombas», el refresco de página devuelve a la partida y no hay errores de consola. Quedan sin hacer lo de «Solo si se pide expresamente» (sonido, catalán, .exe), ajustar lupas e imanes jugando y probar con otra persona en Render. Los números 14 y 15 que citan `TODO.md` y `CLAUDE.md` en algunas líneas son los de cada subagente antes de integrarse.
+
 ---
 
 ## Sesión 28 — 2026-11-30 — Interfaz transparente, minimapa oculto al portador, lupa e imán
