@@ -39,6 +39,24 @@ const Game = (() => {
   let running = false;
   let lastTime = 0;
   let blasts = [];                  // explosiones que se están dibujando
+  // Partículas de las explosiones: un grupo fijo de arrays reutilizados (nada se crea al dibujar).
+  const PART_MAX = 96;
+  const PART_LIFE = 700;            // ms que dura cada chispa
+  const part = { n: 0, x: new Float32Array(PART_MAX), y: new Float32Array(PART_MAX), vx: new Float32Array(PART_MAX), vy: new Float32Array(PART_MAX), age: new Float32Array(PART_MAX), size: new Float32Array(PART_MAX), col: new Uint8Array(PART_MAX) };
+  // Tres colores por tipo de bomba (el primero es el del anillo): congelante, explosiva y normal.
+  const BLAST_COLORS = {
+    frozen: ['#64e7ff', '#e9fbff', '#2ea8d4'],
+    explosive: ['#ff713c', '#ffd43b', '#a63c22'],
+    normal: ['#ffd43b', '#fff3bf', '#ff9f1c'],
+  };
+  const BLAST_FLAT = [].concat(BLAST_COLORS.normal, BLAST_COLORS.frozen, BLAST_COLORS.explosive);   // color de chispa = tipo * 3 + tono
+  const BLAST_KIND = { normal: 0, frozen: 1, explosive: 2 };
+  const SHAKE_MS = 260;             // temblor corto y suave de la pantalla al explotar
+  const SHAKE_PX = 5;
+  const shake = { start: -1e9, amp: 0, x: 0, y: 0 };
+  const lastCam = { x: 0, y: 0, w: 0, h: 0 };   // cámara del último cuadro, para saber si la explosión se ve
+  let partStamp = 0;                // instante del último paso de las partículas
+  let reduceFx = false;             // «Reducir efectos» de los ajustes (además de prefers-reduced-motion)
   let pulled = [];                  // monedas que el imán está atrayendo (solo animación)
   let overlays = [];                // paneles de la interfaz que flotan sobre el mapa
   const spectator = { x: 0, y: 0 }; // cámara libre cuando estás eliminado
@@ -57,6 +75,8 @@ const Game = (() => {
     sendInput = onInput;
     bombs = [];
     blasts = [];
+    part.n = 0;
+    shake.amp = 0;
     pulled = [];
     zone = data.zone || null;
     gadgets = new Map(data.gadgets.map((g) => [g.id, g]));
@@ -115,7 +135,9 @@ const Game = (() => {
       const p = players.get(event.by);
       if (p) Object.assign(p, { x: event.to.x, y: event.to.y, drawX: event.to.x, drawY: event.to.y });
     } else if (event.type === 'explosion') {
-      blasts.push({ x: event.x, y: event.y, radius: event.radius || 90, effectType: event.effectType, start: performance.now() });
+      const now = performance.now();
+      blasts.push({ x: event.x, y: event.y, radius: event.radius || 90, effectType: event.effectType, start: now });
+      if (!effectsOff()) spawnBurst(event.x, event.y, event.radius || 90, event.effectType, now);
       if (event.id === myId) Object.assign(spectator, { x: event.x, y: event.y });
     } else if (event.type === 'coin') {
       coins.delete(event.id);
@@ -123,6 +145,58 @@ const Game = (() => {
     } else if (event.type === 'coin_spawn') {
       coins.set(event.coin.id, event.coin);
     }
+  }
+
+  const effectsOff = () => reduceFx || reducedMotion.matches;
+
+  // Chispas de una explosión en el grupo (si está lleno, se descartan las que sobran) y arranque del temblor
+  // (solo si la explosión cae dentro de la pantalla, con un margen).
+  function spawnBurst(x, y, radius, effectType, now) {
+    const n = Math.min(40, PART_MAX - part.n);
+    const speed = Math.max(120, radius * 2.2);
+    for (let i = 0; i < n; i++) {
+      const k = part.n++;
+      const a = Math.random() * Math.PI * 2;
+      const v = speed * (0.3 + Math.random() * 0.7);
+      part.x[k] = x; part.y[k] = y;
+      part.vx[k] = Math.cos(a) * v; part.vy[k] = Math.sin(a) * v;
+      part.age[k] = 0;
+      part.size[k] = 3 + Math.random() * 3;
+      part.col[k] = (BLAST_KIND[effectType] || 0) * 3 + Math.floor(Math.random() * 3);
+    }
+    const m = 80;
+    if (x > lastCam.x - m && x < lastCam.x + lastCam.w + m && y > lastCam.y - m && y < lastCam.y + lastCam.h + m) {
+      shake.start = now;
+      shake.amp = SHAKE_PX;
+    }
+  }
+
+  // Avanza las chispas (rozamiento y una pizca de caída) y quita las que han terminado, sin crear arrays.
+  function stepParticles(now) {
+    const dt = Math.min(0.05, Math.max(0, (now - partStamp) / 1000));
+    partStamp = now;
+    const drag = Math.exp(-3.5 * dt);
+    let live = 0;
+    for (let i = 0; i < part.n; i++) {
+      const age = part.age[i] + dt * 1000;
+      if (age >= PART_LIFE) continue;
+      part.x[live] = part.x[i] + part.vx[i] * dt;
+      part.y[live] = part.y[i] + part.vy[i] * dt;
+      part.vx[live] = part.vx[i] * drag;
+      part.vy[live] = part.vy[i] * drag + 60 * dt;
+      part.age[live] = age; part.size[live] = part.size[i]; part.col[live] = part.col[i];
+      live++;
+    }
+    part.n = live;
+  }
+
+  // Desplazamiento de la pantalla en píxeles enteros: oscila y se apaga en SHAKE_MS (0 si no hay temblor).
+  function updateShake(now) {
+    const t = now - shake.start;
+    if (effectsOff() || t < 0 || t >= SHAKE_MS) { shake.x = 0; shake.y = 0; return; }
+    const fade = 1 - t / SHAKE_MS;
+    shake.x = Math.round(Math.sin(t * 0.09) * shake.amp * fade * fade);
+    shake.y = Math.round(Math.cos(t * 0.073) * shake.amp * fade * fade);
   }
 
   const isSpectator = () => {
@@ -197,8 +271,11 @@ const Game = (() => {
 
     ctx.fillStyle = DARK;
     ctx.fillRect(0, 0, w, h);
-    const originX = Math.round(camX);
-    const originY = Math.round(camY);
+    lastCam.x = camX; lastCam.y = camY; lastCam.w = w; lastCam.h = h;
+    updateShake(now);
+    // El temblor solo mueve el origen de la cámara: la caché del fondo no se toca (se copia desde otro punto).
+    const originX = Math.round(camX) + shake.x;
+    const originY = Math.round(camY) + shake.y;
     drawBackground(originX, originY, w, h, dpr);
     ctx.save();
     view.tx = -originX;
@@ -310,12 +387,13 @@ const Game = (() => {
     blasts.length = live;
     for (const b of blasts) {
       const progress = Math.max(0, (now - b.start) / 600);   // nunca negativo: el primer cuadro puede traer un «now» anterior al del evento
-      ctx.strokeStyle = b.effectType === 'frozen' ? '#64e7ff' : (b.effectType === 'explosive' ? '#ff713c' : '#ffd43b');
+      ctx.strokeStyle = (BLAST_COLORS[b.effectType] || BLAST_COLORS.normal)[0];
       ctx.lineWidth = 8 * (1 - progress) + 1;
       ctx.beginPath();
       ctx.arc(b.x, b.y, Math.max(20, b.radius) * progress, 0, Math.PI * 2);
       ctx.stroke();
     }
+    if (part.n > 0) drawParticles(now, camX, camY, w, h);
     ctx.restore();
 
     if (lensActive()) drawLensArrows(w, h, camX, camY);
@@ -657,6 +735,24 @@ const Game = (() => {
       }
     }
     ctx.restore();
+  }
+
+  // Chispas: cuadraditos que se desvanecen. Un pase por color (fillStyle cambia 3 veces como mucho) y solo las visibles.
+  function drawParticles(now, camX, camY, w, h) {
+    stepParticles(now);
+    for (let c = 0; c < BLAST_FLAT.length; c++) {
+      ctx.fillStyle = BLAST_FLAT[c];
+      for (let i = 0; i < part.n; i++) {
+        if (part.col[i] !== c) continue;
+        const x = part.x[i], y = part.y[i];
+        if (x < camX - 8 || x > camX + w + 8 || y < camY - 8 || y > camY + h + 8) continue;
+        const life = 1 - part.age[i] / PART_LIFE;
+        ctx.globalAlpha = life;
+        const s = part.size[i] * (0.5 + life * 0.5);
+        ctx.fillRect(x - s / 2, y - s / 2, s, s);
+      }
+    }
+    ctx.globalAlpha = 1;
   }
 
   // Césped, baldosas o dunas de las casillas [x0..x1] × [y0..y1] (índices de casilla).
@@ -1601,5 +1697,11 @@ const Game = (() => {
     resetSprites();
   }
 
-  return { start, stop, onState, setKeys, setPalette, DEFAULT_KEYS, onEvent, isSpectator, iconURL, COLORS, SHAPES, SYMBOLS };
+  // «Reducir efectos» de los ajustes: sin partículas ni temblor (el anillo de la explosión se mantiene).
+  function setReduceEffects(on) {
+    reduceFx = on === true;
+    if (reduceFx) { part.n = 0; shake.x = 0; shake.y = 0; }
+  }
+
+  return { start, stop, onState, setKeys, setPalette, setReduceEffects, DEFAULT_KEYS, onEvent, isSpectator, iconURL, COLORS, SHAPES, SYMBOLS };
 })();

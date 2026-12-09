@@ -17,7 +17,7 @@ const Settings = (() => {
   let state = defaults();
 
   function defaults() {
-    return { palette: 'normal', bigHud: false, keys: { ...DEFAULT_KEYS }, labels: { ...DEFAULT_LABELS } };
+    return { palette: 'normal', bigHud: false, reduceFx: false, keys: { ...DEFAULT_KEYS }, labels: { ...DEFAULT_LABELS } };
   }
 
   const isUsable = (code) => typeof code === 'string' && CODE.test(code) && !RESERVED.test(code);
@@ -28,6 +28,7 @@ const Settings = (() => {
     if (!raw || typeof raw !== 'object') return out;
     if (PALETTES.includes(raw.palette)) out.palette = raw.palette;
     out.bigHud = raw.bigHud === true;
+    out.reduceFx = raw.reduceFx === true;
     const keys = raw.keys && typeof raw.keys === 'object' ? raw.keys : {};
     const labels = raw.labels && typeof raw.labels === 'object' ? raw.labels : {};
     const seen = new Set();
@@ -96,6 +97,7 @@ const Settings = (() => {
     else root.dataset.palette = state.palette;
     document.body.classList.toggle('big-hud', state.bigHud);
     Game.setPalette(state.palette);
+    Game.setReduceEffects(state.reduceFx);
     Game.setKeys(state.keys);
   }
 
@@ -149,6 +151,8 @@ const Settings = (() => {
     });
     $('opt-big-hud').checked = state.bigHud;
     $('opt-big-hud').addEventListener('change', (e) => { state.bigHud = e.target.checked; save(); apply(); });
+    $('opt-reduce-fx').checked = state.reduceFx;
+    $('opt-reduce-fx').addEventListener('change', (e) => { state.reduceFx = e.target.checked; save(); apply(); });
     document.querySelectorAll('#key-list button[data-action]').forEach((button) => {
       button.addEventListener('click', () => {
         capturing = button.dataset.action;

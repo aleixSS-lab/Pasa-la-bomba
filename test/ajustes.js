@@ -25,12 +25,15 @@ console.log('F) Ajustes de accesibilidad (cliente)');
 const def = Settings.normalize(null);
 assert.strictEqual(def.palette, 'normal');
 assert.strictEqual(def.bigHud, false);
+assert.strictEqual(def.reduceFx, false);
 assert.deepStrictEqual(plain(def.keys), { up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD', sprint: 'Space' });
 ok('sin nada guardado salen los valores de siempre: colores normales, marcador normal, WASD y Espacio');
 
 assert.strictEqual(Settings.normalize({ palette: 'rosa' }).palette, 'normal');
 assert.strictEqual(Settings.normalize({ palette: 'contrast', bigHud: true }).palette, 'contrast');
 assert.strictEqual(Settings.normalize({ bigHud: 'sí' }).bigHud, false);
+assert.strictEqual(Settings.normalize({ reduceFx: true }).reduceFx, true);
+assert.strictEqual(Settings.normalize({ reduceFx: 'sí' }).reduceFx, false);
 ok('paleta desconocida o marcador con un valor raro: se ignoran');
 
 const custom = { up: 'KeyI', down: 'KeyK', left: 'KeyJ', right: 'KeyL', sprint: 'KeyF' };

@@ -41,6 +41,8 @@ Si quien lleva una bomba queda fuera de tu pantalla, una flecha roja con una bom
 
 Los tiempos y multiplicadores exactos están en [`server/config.js`](server/config.js) y se pueden ajustar.
 
+Las explosiones sueltan chispas del color de la bomba (azules la congelante, naranjas la explosiva, doradas la normal) y la pantalla tiembla un instante. Si te molesta, marca «Reducir efectos» en «Ajustes de accesibilidad» (también se apagan con la preferencia del sistema «reducir movimiento»).
+
 ### Controles
 
 | Acción | Tecla |

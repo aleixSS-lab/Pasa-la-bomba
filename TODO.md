@@ -23,7 +23,7 @@ Lista de lo que queda por hacer en **Pasa la bomba**. Se amplía desde una conve
   - No sale durante la partida.
 - [ ] Que los jugadores se distingan mejor en el mapa. *(Sesiones 4 y 12.)*
 - [x] Flecha en el borde de la pantalla que señale siempre al portador de la bomba (o a ti, si la llevas). Ahora solo hay flechas mientras dura la lupa. *(Sesión 12; hecho en la sesión 27, ampliación 7.)* Si la llevas tú no hay flecha: ya está el cartel «¡Tienes la bomba!».
-- [ ] Explosión con partículas y un pequeño temblor de pantalla, desactivados con `prefers-reduced-motion`. *(Sesión 12.)*
+- [x] Explosión con partículas y un pequeño temblor de pantalla, desactivados con `prefers-reduced-motion` y con «Reducir efectos» en los ajustes de accesibilidad. *(Sesión 12; hecho en la sesión 27, ampliación 16.)*
 - [x] Mecha que se acorta y parpadea en los últimos 5 segundos. *(Sesión 12; hecho en la sesión 27, ampliación 7.)*
 - [x] Iconos animados en «Cómo se juega»: una animación CSS sutil por gadget, desactivada con `prefers-reduced-motion`. *(Sesión 12; hecho en la sesión 27, ampliación 20.)*
 
