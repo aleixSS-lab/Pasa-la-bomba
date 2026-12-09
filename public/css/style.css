@@ -438,6 +438,38 @@ html[data-palette="contrast"] .toast { background: #000; border: 2px solid #fff;
 html[data-palette="contrast"] .hud li.bomb,
 html[data-palette="contrast"] .banner.danger { border-color: #fff; }
 
+/* Alto contraste, letras: tipografía ancha y legible (Verdana/Tahoma vienen con Windows y Mac), más gruesa y algo más grande,
+   con los títulos en amarillo y el resto en blanco puro; el texto pequeño sube de tamaño para que no sea el eslabón débil. */
+html[data-palette="contrast"] body {
+  --muted: #fff;
+  --error: #ffd6d6;
+  font-family: Verdana, Tahoma, "Trebuchet MS", system-ui, sans-serif;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+html[data-palette="contrast"] h1,
+html[data-palette="contrast"] h2,
+html[data-palette="contrast"] legend { color: var(--gold); font-weight: 800; }
+html[data-palette="contrast"] button,
+html[data-palette="contrast"] input,
+html[data-palette="contrast"] select { font-weight: 700; }
+html[data-palette="contrast"] .mode-copy small,
+html[data-palette="contrast"] .note,
+html[data-palette="contrast"] .tagline,
+html[data-palette="contrast"] .ping,
+html[data-palette="contrast"] .result-metrics,
+html[data-palette="contrast"] .hint,
+html[data-palette="contrast"] .tag { font-size: 1rem; font-weight: 600; color: #fff; }
+html[data-palette="contrast"] .hud li,
+html[data-palette="contrast"] .banner,
+html[data-palette="contrast"] .toast { font-weight: 800; }
+html[data-palette="contrast"] .banner { color: var(--gold); }
+/* La letra ancha no cabe en 210 px: el marcador se ensancha y, si aun así no cabe, la etiqueta baja a otra línea. */
+html[data-palette="contrast"] .hud { width: 270px; }
+html[data-palette="contrast"] .hud li { flex-wrap: wrap; }
+html[data-palette="contrast"] .hud li .name { min-width: 5em; }
+
 /* Para daltónicos: sin rojo ni verde como señal; el peligro en magenta y el foco en amarillo. */
 html[data-palette="colorblind"] body,
 html[data-palette="colorblind"] body:not(.playing) {

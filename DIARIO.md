@@ -1722,6 +1722,15 @@ Se pidieron expresamente el sonido, el catalán, el `.exe` y el ajuste de lupas 
 **Qué se hizo:** en `public/index.html`, la lista «Cómo se juega» de Coin Rush (`#how-coin`) lleva ahora la lista de lo que se pisa, con los gadgets que de verdad salen en ese modo (`GADGET_TYPES`, hielo e imán en `server/game.js`): trampa, chicle, acelerador, imán y hielo. Reusa los textos que ya existían (`how_3` y `gadget_desc_*`), así que ya están en castellano, catalán e inglés; lupa, escudo y reloj no salen en Coin Rush y no se listan.
 **Qué se probó:** en el navegador, al elegir Coin Rush se ve la lista con sus iconos, sin errores de consola.
 
+
+### Ampliación 27 de la sesión 27 — Letras del alto contraste
+
+**Autor:** Aleix. **Herramienta:** Claude (Cowork), modelo Sonnet 5.5.
+**Qué se pidió:** «falta cambiar las letras en el contraste alto». Como era ambiguo, se preguntó qué cambiar y se eligió: letras más gruesas y grandes, otro tipo de letra y otros colores de texto.
+**Qué se hizo:** en `public/css/style.css`, un bloque nuevo bajo `html[data-palette="contrast"]`: tipografía Verdana/Tahoma (anchas y legibles, vienen con Windows y Mac), 18 px y peso 600 (700 u 800 en botones, marcador y títulos), texto pequeño a 1 rem y blanco puro, y títulos, leyendas y avisos en amarillo.
+**Problema:** con la letra ancha, el nombre del jugador con bomba se aplastaba en el marcador (210 px). Se ensanchó el marcador a 270 px en este modo y la etiqueta baja de línea si no cabe.
+**Qué se probó:** capturas en el navegador de la portada y de una partida con bots en alto contraste, sin errores de consola. No se midió con un lector de pantalla ni con una herramienta de contraste.
+
 ---
 
 ## Sesión 28 — 2026-11-30 — Interfaz transparente, minimapa oculto al portador, lupa e imán
