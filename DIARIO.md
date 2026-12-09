@@ -1714,6 +1714,14 @@ Lectura: el imán era 2,5 veces más raro por jugador en el Pequeño que en Norm
 
 Se pidieron expresamente el sonido, el catalán, el `.exe` y el ajuste de lupas e imanes (antes `CLAUDE.md` los excluía). Cuatro subagentes los hicieron en paralelo y se juntaron en `game-extras-integrados`. Incidencias: los parches llevaban un enlace simbólico `node_modules` que el disco del portátil no admite (se aplicaron con `git am -3 --exclude=node_modules`); conflictos en `package.json`, `main.js`, `TODO.md`, `README.md` y `CLAUDE.md`; y las tres claves de texto del sonido, que no existían en catalán ni en inglés, las detectó el test de idiomas y se tradujeron. Además el «sí/no» del botón de sonido no seguía el cambio de idioma y se arregló. `npm test` pasa y en el navegador, en catalán, el juego sale sin errores de consola. Sin probar: el build real del `.exe` en Windows, cómo suenan los sonidos y que las traducciones las revise alguien que hable catalán.
 
+
+### Ampliación 26 de la sesión 27 — Gadgets en la descripción de Coin Rush
+
+**Autor:** Aleix. **Herramienta:** Claude (Cowork), modelo Sonnet 5.5.
+**Qué se pidió:** «en la descripción de Coin Rush faltan los gadgets disponibles».
+**Qué se hizo:** en `public/index.html`, la lista «Cómo se juega» de Coin Rush (`#how-coin`) lleva ahora la lista de lo que se pisa, con los gadgets que de verdad salen en ese modo (`GADGET_TYPES`, hielo e imán en `server/game.js`): trampa, chicle, acelerador, imán y hielo. Reusa los textos que ya existían (`how_3` y `gadget_desc_*`), así que ya están en castellano, catalán e inglés; lupa, escudo y reloj no salen en Coin Rush y no se listan.
+**Qué se probó:** en el navegador, al elegir Coin Rush se ve la lista con sus iconos, sin errores de consola.
+
 ---
 
 ## Sesión 28 — 2026-11-30 — Interfaz transparente, minimapa oculto al portador, lupa e imán
