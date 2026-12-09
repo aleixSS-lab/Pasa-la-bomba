@@ -19,7 +19,8 @@ Abre el enlace, crea una sala y pasa el enlace de invitación a los demás. Si r
 5. Los **estanques** del mapa te teletransportan a una zona lejana y despejada.
 6. Cuando la bomba explota, su portador queda **eliminado** y pasa a ser espectador. Poco después, otro jugador vivo recibe una bomba nueva.
 7. Pulsa **Espacio** para esprintar: vas mucho más rápido un momento y después tiene que recargarse.
-8. **Gana el último vivo.** También puedes elegir **Coin Rush**: recoge monedas durante 90 segundos; gana quien consiga más.
+8. **La zona segura se encoge** cuando quedan pocos jugadores (o pasa mucho tiempo): avisa unos segundos antes, lo de fuera se marca con rayas y, si te pilla fuera, no mueres: te recolocan dentro.
+9. **Gana el último vivo.** También puedes elegir **Coin Rush**: recoge monedas durante 90 segundos; gana quien consiga más.
 
 En el modo de bomba pueden aparecer cuatro variantes: estándar, congelada (ralentiza a quienes están cerca), explosiva (radio mayor) y misteriosa (su efecto se revela al explotar). Al final se muestra la clasificación, estadísticas de cada jugador y premios especiales.
 

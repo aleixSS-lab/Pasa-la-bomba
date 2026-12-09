@@ -295,6 +295,9 @@ body.playing main { padding: 0; display: block; height: 100%; }
   white-space: nowrap;
 }
 .banner.danger { color: var(--dark); background: var(--danger); border-color: var(--danger); }
+/* Aviso de la zona segura que se encoge (debajo del cartel de la bomba); en el aviso previo se rellena de ámbar */
+.banner.zone-note { top: 140px; font-size: 1rem; border-color: #ffa94d; }
+.banner.zone-note.warn { color: var(--dark); background: #ffa94d; }
 
 /* Indicador del esprint, abajo en el centro: texto y barra de recarga */
 .sprint {

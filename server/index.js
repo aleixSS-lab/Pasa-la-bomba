@@ -354,6 +354,7 @@ function gameStartData(room) {
     sprintCooldown: CONFIG.SPRINT_SECONDS + CONFIG.SPRINT_COOLDOWN,
     walls: room.game.walls.map((row) => row.map((w) => (w ? '1' : '0')).join('')),
     gadgets: [...room.game.gadgets.values()],
+    zone: game.zoneInfo(room.game),   // null hasta que la zona segura empieza a encogerse
     players: [...room.game.players.values()].map((p) => ({
       id: p.id, name: p.name, index: p.index, shape: p.shape, color: p.color,
       x: p.x, y: p.y, alive: p.alive, fx: game.effectsOf(room.game, p),
@@ -379,6 +380,7 @@ function tick(room) {
 
   io.to(room.code).emit('state', {
     mode: g.mode,
+    zone: game.zoneInfo(g),
     timeLeft: g.mode === 'coinRush' ? Math.max(0, Math.ceil(CONFIG.COIN_RUSH_SECONDS - g.time)) : null,
     players: [...g.players.values()].map((p) => ({
       id: p.id, x: Math.round(p.x), y: Math.round(p.y), alive: p.alive, fx: game.effectsOf(g, p),

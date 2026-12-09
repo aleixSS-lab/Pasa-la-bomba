@@ -36,7 +36,7 @@ Lista de lo que queda por hacer en **Pasa la bomba**. Se amplía desde una conve
 ## Jugabilidad (`game-`, Aleix)
 
 - [ ] Ajustar jugando cuántas lupas e imanes hay y cuánto duran (`LENS_*` y `MAGNET_*` en `config.js`). *(Sesión 28.)*
-- [ ] Mapa que se encoge en las últimas rondas. *(Sesión 12.)*
+- [x] Mapa que se encoge en las últimas rondas. *(Sesión 12; hecho en la sesión 27, ampliación 14: zona segura con aviso, solo en Pasa la bomba; quien queda fuera se recoloca dentro.)*
 - [ ] Dos bombas a la vez con 6 a 8 jugadores. *(Sesión 12.)*
 
 ## Red y salas (`net-`, sin asignar)

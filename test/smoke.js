@@ -7,6 +7,7 @@
 //   E) Tamaño del mapa: el máster lo elige en la sala (solo él, solo esperando), se conserva al volver y llega en game_start.
 //   G) Salas abiertas y partida rápida: lista pública (solo salas en espera, públicas y con hueco, sin datos sensibles) y ping.
 //   F) Reconexión (token de sesión, periodo de gracia, sin suplantar) y modo espectador, con varios sockets.
+//   H) Zona segura que se encoge (Pasa la bomba): cuándo empieza, pasos, recolocar a quien queda fuera y avisos por red.
 // (La parte A incluye también la IA de los bots: perseguir, huir, recoger monedas y partidas enteras de bots.)
 // Uso: npm test
 
@@ -1227,12 +1228,198 @@ async function testReconnection() {
   await wait(200);
 }
 
+// ---------- H) Zona segura que se encoge ----------
+
+// Partida de Pasa la bomba con `alive` jugadores vivos (el resto eliminado) en un mapa de ese tamaño. Sin bomba en juego.
+function zoneGame(size, theme, alive = 8, total = 8) {
+  const g = game.createGame(Array.from({ length: total }, (_, i) => ({ id: `P${i}`, name: `P${i}`, index: i })), theme, 'bomb', size);
+  g.bomb = { holderId: null, left: 0, pause: 99999, type: null };
+  g.gadgets.clear();
+  [...g.players.values()].slice(alive).forEach((p) => { p.alive = false; p.outOrder = ++g.outCount; });
+  return g;
+}
+
+// Primer paso de la zona: avanza el reloj hasta que llega zone_warn y zone_shrink y devuelve los eventos.
+function runZone(g, seconds) {
+  const events = [];
+  for (let i = 0; i < Math.round(seconds * 20); i++) events.push(...game.step(g, 0.05).events);
+  return events;
+}
+
+function testZone() {
+  const stepSeconds = CONFIG.SHRINK_STEP_SECONDS;
+  // Los tres tamaños y los tres temas: pasos proporcionales, siempre dentro del mapa, centro dentro y zona mínima sin pasarse.
+  for (const size of SIZE_NAMES) for (const theme of game.MAP_THEMES) {
+    const g = zoneGame(size, theme, 3);
+    let last = [0, 0, g.cols, g.rows];
+    for (let step = 1; step <= CONFIG.SHRINK_STEPS; step++) {
+      const b = game.zoneBounds(g, step);
+      assert.ok(b[0] >= last[0] && b[1] >= last[1] && b[2] <= last[2] && b[3] <= last[3], `${size}: la zona solo se encoge`);
+      assert.ok(b[0] > last[0] || b[1] > last[1], `${size}: cada paso quita algo`);
+      assert.ok(b[0] < g.landmark.x / game.TILE && g.landmark.x / game.TILE < b[2], `${size}: el centro queda dentro`);
+      assert.ok(b[1] < g.landmark.y / game.TILE && g.landmark.y / game.TILE < b[3], `${size}: el centro queda dentro`);
+      last = b;
+    }
+    const minW = (last[2] - last[0]) / g.cols;
+    const minH = (last[3] - last[1]) / g.rows;
+    assert.ok(minW >= CONFIG.SHRINK_MIN_FRACTION - 0.05 && minW <= 0.75, `${size}: ancho mínimo ${minW}`);
+    assert.ok(minH >= CONFIG.SHRINK_MIN_FRACTION - 0.05 && minH <= 0.75, `${size}: alto mínimo ${minH}`);
+  }
+  ok('la zona se encoge en pasos proporcionales y deja siempre el centro dentro, en los 3 tamaños y los 3 temas');
+
+  // Coin Rush o con SHRINK_ENABLED apagado: no hay zona.
+  let g = game.createGame(eightPlayers(), 'forest', 'coinRush', 'small');
+  assert.strictEqual(g.zone, null);
+  assert.strictEqual(game.zoneInfo(g), null);
+  runZone(g, 120);
+  CONFIG.SHRINK_ENABLED = false;
+  assert.strictEqual(zoneGame('small', 'forest').zone, null);
+  CONFIG.SHRINK_ENABLED = true;
+  ok('Coin Rush y la opción SHRINK_ENABLED = false no tienen zona');
+
+  // Cuándo empieza: con 8 vivos no hasta SHRINK_AFTER_SECONDS; con 3 vivos y una eliminación, enseguida; con 4 vivos, no.
+  g = zoneGame('normal', 'forest', 8);
+  assert.strictEqual(runZone(g, CONFIG.SHRINK_AFTER_SECONDS - 1).filter((e) => e.type.startsWith('zone')).length, 0, 'con muchos vivos no hay zona antes de tiempo');
+  assert.strictEqual(game.zoneInfo(g), null);
+  let ev = runZone(g, 2);
+  assert.ok(ev.some((e) => e.type === 'zone_warn' && e.step === 1), 'pasado el tiempo, aviso del primer paso');
+  g = zoneGame('normal', 'forest', 4);
+  assert.strictEqual(runZone(g, 5).length, 0, 'con 4 vivos todavía no');
+  g = zoneGame('normal', 'forest', 3);
+  ev = runZone(g, 0.2);
+  const warn = ev.find((e) => e.type === 'zone_warn');
+  assert.ok(warn && warn.step === 1 && warn.steps === CONFIG.SHRINK_STEPS && warn.seconds === CONFIG.SHRINK_WARN_SECONDS, 'con 3 vivos y una eliminación, aviso inmediato');
+  assert.strictEqual(game.zoneInfo(g).n.length, 4, 'durante el aviso el cliente recibe la zona siguiente');
+  assert.ok(game.zoneInfo(g).t > 0 && game.zoneInfo(g).t <= CONFIG.SHRINK_WARN_SECONDS);
+  const everyone = zoneGame('normal', 'forest', 3, 3);
+  assert.strictEqual(runZone(everyone, 5).length, 0, 'sin ninguna eliminación, 3 jugadores no activan la zona');
+  ok('empieza con 3 vivos o menos tras una eliminación o a los 90 s, y no antes');
+
+  // Tiempos: el paso 1 a los 6 s del aviso, los demás cada 15 s, hasta el último; después, nada más. Nadie muere por la zona.
+  g = zoneGame('normal', 'forest', 3);
+  const shrinks = [];
+  const t0 = g.time;
+  for (let i = 0; i < 20 * 120; i++) {
+    for (const e of game.step(g, 0.05).events) if (e.type === 'zone_shrink') shrinks.push({ ...e, at: g.time - t0 });
+  }
+  assert.strictEqual(shrinks.length, CONFIG.SHRINK_STEPS, 'un evento por paso y ninguno más');
+  near(shrinks[0].at, CONFIG.SHRINK_WARN_SECONDS, 0.2, 'primer paso');
+  for (let i = 1; i < shrinks.length; i++) near(shrinks[i].at - shrinks[i - 1].at, stepSeconds, 0.2, 'tiempo entre pasos');
+  assert.deepStrictEqual(shrinks.map((e) => e.step), [1, 2, 3, 4, 5]);
+  assert.strictEqual(alivePlayersCount(g), 3, 'la zona no elimina a nadie');
+  assert.strictEqual(game.zoneInfo(g).n, null, 'en la zona mínima ya no hay siguiente');
+  ok(`${CONFIG.SHRINK_STEPS} pasos: el primero a los ${CONFIG.SHRINK_WARN_SECONDS} s del aviso y luego cada ${stepSeconds} s; no mata a nadie`);
+
+  // Quien queda fuera se recoloca dentro, vivo, sin que coincida con otro jugador, y no puede volver a salir caminando.
+  for (const size of SIZE_NAMES) {
+    g = zoneGame(size, 'desert', 3);
+    const [a, b, c] = [...g.players.values()].slice(0, 3);
+    Object.assign(a, { x: 1.5 * game.TILE, y: 1.5 * game.TILE });   // esquina: la primera en quedar fuera
+    Object.assign(b, { x: (g.cols / 2 + 0.5) * game.TILE, y: (g.rows / 2 + 3.5) * game.TILE });
+    Object.assign(c, { x: (g.cols - 1.5) * game.TILE, y: (g.rows - 1.5) * game.TILE });
+    g.walls = g.walls.map((row, y) => row.map((_, x) => x === 0 || y === 0 || x === g.cols - 1 || y === g.rows - 1));
+    g.reachable = g.reachable.filter(([x, y]) => !g.walls[y][x]);
+    const beforeB = { x: b.x, y: b.y };
+    ev = runZone(g, CONFIG.SHRINK_WARN_SECONDS + 0.2);
+    const shrink = ev.find((e) => e.type === 'zone_shrink');
+    assert.ok(shrink, `${size}: hay paso`);
+    assert.deepStrictEqual(shrink.pushed.sort(), [a.id, c.id].sort(), `${size}: solo se recoloca a los de fuera`);
+    for (const p of [a, c]) {
+      assert.ok(p.alive, 'no muere');
+      assert.ok(p.x - game.RADIUS >= shrink.bounds[0] * game.TILE && p.x + game.RADIUS <= shrink.bounds[2] * game.TILE, `${size}: dentro en x`);
+      assert.ok(p.y - game.RADIUS >= shrink.bounds[1] * game.TILE && p.y + game.RADIUS <= shrink.bounds[3] * game.TILE, `${size}: dentro en y`);
+    }
+    assert.ok(Math.hypot(a.x - c.x, a.y - c.y) >= game.TILE * 2);
+    assert.deepStrictEqual({ x: b.x, y: b.y }, beforeB, `${size}: quien ya estaba dentro no se mueve`);
+    assert.ok(g.reachable.every(([x, y]) => x >= shrink.bounds[0] && x < shrink.bounds[2] && y >= shrink.bounds[1] && y < shrink.bounds[3]), `${size}: el reparto solo usa casillas de la zona`);
+    // Empujar contra el borde izquierdo durante 3 s no saca a nadie de la zona.
+    a.input.left = true;
+    runZone(g, 3);
+    assert.ok(a.x - game.RADIUS >= shrink.bounds[0] * game.TILE - 0.01, `${size}: el borde de la zona se comporta como un muro`);
+  }
+  ok('quien queda fuera se recoloca dentro de la zona, vivo y sin amontonarse; el borde de la zona es como un muro (3 tamaños)');
+
+  // Los gadgets nuevos caen dentro de la zona (los saltos de estanque usan la misma lista de casillas).
+  g = zoneGame('large', 'forest', 3);
+  runZone(g, CONFIG.SHRINK_WARN_SECONDS + stepSeconds * (CONFIG.SHRINK_STEPS - 1) + 1);
+  assert.strictEqual(g.zone.step, CONFIG.SHRINK_STEPS);
+  const b = g.zone.bounds;
+  for (let i = 0; i < 30; i++) {
+    const pos = center0(g);
+    assert.ok(pos.x > b[0] * game.TILE && pos.x < b[2] * game.TILE && pos.y > b[1] * game.TILE && pos.y < b[3] * game.TILE, 'el gadget de repuesto cae en la zona');
+  }
+  assert.ok(g.reachable.length > 0 && g.reachable.every(([x, y]) => x >= b[0] && x < b[2] && y >= b[1] && y < b[3]), 'el reparto usa solo casillas de la zona');
+  ok('los gadgets de repuesto y el reparto usan solo la zona final (Grande)');
+
+  // Bots: una partida solo de bots con la zona activa desde el principio no se sale de la zona ni se atasca.
+  for (const size of SIZE_NAMES) {
+    g = game.createGame(Array.from({ length: 4 }, (_, i) => ({ id: `B${i}`, name: `B${i}`, index: i, bot: true })), 'ruins', 'bomb', size);
+    g.outCount = 1;
+    const savedStep = CONFIG.SHRINK_STEP_SECONDS;
+    CONFIG.SHRINK_STEP_SECONDS = 4;
+    g.players.get('B3').alive = false;
+    g.players.get('B3').outOrder = 1;
+    let over = false;
+    for (let i = 0; i < 20 * 90 && !over; i++) {
+      over = game.step(g, 0.05).winnerId !== null;
+      for (const p of g.players.values()) if (p.alive && g.zone.step > 0) {
+        assert.ok(p.x >= g.zone.bounds[0] * game.TILE && p.x <= g.zone.bounds[2] * game.TILE
+          && p.y >= g.zone.bounds[1] * game.TILE && p.y <= g.zone.bounds[3] * game.TILE, `${size}: un bot salió de la zona`);
+      }
+    }
+    CONFIG.SHRINK_STEP_SECONDS = savedStep;
+    assert.ok(over, `${size}: la partida de bots con zona termina (hay ganador)`);
+  }
+  ok('partidas de bots con la zona activa terminan con ganador y nadie se sale de la zona (3 tamaños)');
+}
+
+const alivePlayersCount = (g) => [...g.players.values()].filter((p) => p.alive).length;
+// Una casilla de reparto cualquiera de gadget (como respawnGadget) a través del juego real: coge uno nuevo con un pisotón.
+function center0(g) {
+  const p = [...g.players.values()].find((q) => q.alive);
+  g.gadgets.set(9999, { id: 9999, type: 'boost', x: p.x, y: p.y });
+  const { events } = game.step(g, 0.05);
+  const added = events.find((e) => e.type === 'gadget').added;
+  return { x: added.x, y: added.y };
+}
+
+async function testZoneNetwork() {
+  const ana = await client();
+  const code = (await ask(ana, 'create_room', { name: 'Ana' })).code;
+  assert.ok((await ask(ana, 'add_bot')).ok);
+  assert.ok((await ask(ana, 'add_bot')).ok);
+  const saved = { after: CONFIG.SHRINK_AFTER_SECONDS, warn: CONFIG.SHRINK_WARN_SECONDS, step: CONFIG.SHRINK_STEP_SECONDS };
+  Object.assign(CONFIG, { SHRINK_AFTER_SECONDS: 0, SHRINK_WARN_SECONDS: 0.3, SHRINK_STEP_SECONDS: 0.6 });
+  const events = [];
+  const states = [];
+  ana.on('game_event', (e) => events.push(e));
+  ana.on('state', (s) => states.push(s));
+  const started = once(ana, 'game_start');
+  try {
+    assert.ok((await ask(ana, 'start_game')).ok);
+    const begin = await started;
+    assert.strictEqual(begin.zone, null, 'al empezar no hay zona activa');
+    await new Promise((r) => setTimeout(r, 1500));
+  } finally {
+    Object.assign(CONFIG, { SHRINK_AFTER_SECONDS: saved.after, SHRINK_WARN_SECONDS: saved.warn, SHRINK_STEP_SECONDS: saved.step });
+  }
+  assert.ok(events.some((e) => e.type === 'zone_warn'), 'llega zone_warn');
+  assert.ok(events.some((e) => e.type === 'zone_shrink' && Array.isArray(e.bounds) && Array.isArray(e.pushed)), 'llega zone_shrink');
+  const withZone = states.filter((s) => s.zone);
+  assert.ok(withZone.length > 0 && withZone.every((s) => s.zone.b.length === 4 && s.zone.steps === CONFIG.SHRINK_STEPS), 'el estado lleva la zona');
+  assert.ok(withZone.some((s) => s.zone.step >= 1) && withZone.some((s) => s.zone.n !== null), 'el estado lleva el paso actual y la zona siguiente durante el aviso');
+  ok('por red: game_start sin zona, y luego zone_warn, zone_shrink y la zona en cada estado');
+  ana.close();
+  await new Promise((r) => setTimeout(r, 300));
+}
+
 async function main() {
   CONFIG.RECONNECT_GRACE_SECONDS = 0.2;   // las partes B a E dan por hecho que quien se desconecta sale casi al instante
   console.log('Prueba de Pasa la bomba\n\nA) Reglas del juego');
   testRules();
   testBotRules();
   testMapSizes();
+  testZone();
   console.log('\nB) Partida completa por red');
   await testNetwork();
   console.log('\nC) Series al mejor de 3 y de 5');
@@ -1245,6 +1432,8 @@ async function main() {
   await testReconnection();
   console.log('\nG) Salas abiertas, partida rápida y ping');
   await testOpenRooms();
+  console.log('\nH) Zona segura por red');
+  await testZoneNetwork();
   console.log('\nTodo correcto.');
   io.close();
   process.exit(0);

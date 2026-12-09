@@ -197,6 +197,7 @@ function createGame(playerList, theme = 'forest', mode = 'bomb', size = 'normal'
     players: new Map(),
     time: 0,
     outCount: 0,
+    zone: newZone(mode, cols, rows),   // zona segura que se encoge (solo en Pasa la bomba); null en Coin Rush
     // Sin portador y con una pausa: al terminar la pausa se reparte la bomba al azar.
     bomb: { holderId: null, left: 0, pause: CONFIG.START_COUNTDOWN, type: null },
   };
@@ -263,6 +264,117 @@ function hitsWall(walls, x, y) {
   return walls[y0][x0] || walls[y0][x1] || walls[y1][x0] || walls[y1][x1];
 }
 
+// ---------- Zona segura que se encoge ----------
+// Solo en Pasa la bomba. La zona es un rectángulo de casillas ([x0, y0, x1, y1], con x1 e y1 excluidos) que empieza siendo
+// todo el mapa. Cuando quedan pocos jugadores vivos (o pasa mucho tiempo) se reduce por los cuatro lados en pasos
+// proporcionales al tamaño del mapa. Lo de fuera es como un muro: no se puede entrar, y quien se queda fuera al aplicarse
+// un paso no muere: el servidor lo recoloca en la casilla libre más cercana de la zona.
+
+function newZone(mode, cols, rows) {
+  if (mode !== 'bomb' || !CONFIG.SHRINK_ENABLED) return null;
+  return { step: 0, steps: CONFIG.SHRINK_STEPS, active: false, warned: false, nextAt: null, bounds: [0, 0, cols, rows] };
+}
+
+// Límites de la zona tras `step` pasos. El primer paso ya quita una casilla por encima del muro del borde.
+function zoneBounds(game, step) {
+  const cut = (cells) => Math.max(1, Math.round(Math.floor((cells - 2) * (1 - CONFIG.SHRINK_MIN_FRACTION) / 2) * step / CONFIG.SHRINK_STEPS));
+  const mx = cut(game.cols);
+  const my = cut(game.rows);
+  return [1 + mx, 1 + my, game.cols - 1 - mx, game.rows - 1 - my];
+}
+
+// ¿Cae la casilla (cx, cy) fuera de la zona segura actual?
+function outsideZoneCell(game, cx, cy) {
+  const z = game.zone;
+  return !!z && z.step > 0 && (cx < z.bounds[0] || cx >= z.bounds[2] || cy < z.bounds[1] || cy >= z.bounds[3]);
+}
+
+// ¿Choca con un muro, o se sale de la zona segura, un jugador centrado en (x, y)?
+function blockedAt(game, x, y) {
+  if (hitsWall(game.walls, x, y)) return true;
+  const z = game.zone;
+  if (!z || z.step === 0) return false;
+  return x - RADIUS < z.bounds[0] * TILE || x + RADIUS > z.bounds[2] * TILE
+    || y - RADIUS < z.bounds[1] * TILE || y + RADIUS > z.bounds[3] * TILE;
+}
+
+// Aplica el siguiente paso: reduce la zona, deja como casillas de reparto solo las libres que siguen unidas al centro
+// (si no, un pasillo cortado dejaría islas a las que nadie llega) y recoloca a quien haya quedado fuera.
+function shrinkZone(game, events) {
+  const z = game.zone;
+  z.step++;
+  z.bounds = zoneBounds(game, z.step);
+  z.warned = false;
+  z.nextAt = z.step < z.steps ? game.time + CONFIG.SHRINK_STEP_SECONDS : null;
+
+  const connected = new Set();
+  const start = Math.floor(game.landmark.y / TILE) * game.cols + Math.floor(game.landmark.x / TILE);
+  const queue = [start];
+  connected.add(start);
+  for (let head = 0; head < queue.length; head++) {
+    const x = queue[head] % game.cols;
+    const y = (queue[head] - x) / game.cols;
+    for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) {
+      const key = ny * game.cols + nx;
+      if (game.walls[ny][nx] || outsideZoneCell(game, nx, ny) || connected.has(key)) continue;
+      connected.add(key);
+      queue.push(key);
+    }
+  }
+  const inside = game.reachable.filter(([x, y]) => connected.has(y * game.cols + x));
+  if (inside.length) game.reachable = inside;
+
+  const pushed = [];
+  for (const p of alivePlayers(game)) {
+    const cell = Math.floor(p.y / TILE) * game.cols + Math.floor(p.x / TILE);
+    if (!blockedAt(game, p.x, p.y) && connected.has(cell)) continue;
+    const others = alivePlayers(game).filter((o) => o.id !== p.id);
+    const dist = (pos) => Math.hypot(pos.x - p.x, pos.y - p.y);
+    const spots = game.reachable.map(center);
+    const free = spots.filter((pos) => others.every((o) => Math.hypot(o.x - pos.x, o.y - pos.y) >= TILE * 2));
+    const best = (free.length ? free : spots).reduce((a, b) => (a === null || dist(b) < dist(a) ? b : a), null);
+    if (!best) continue;
+    p.x = best.x;
+    p.y = best.y;
+    p.vx = p.vy = 0;
+    p.inPond = false;
+    pushed.push(p.id);
+  }
+  events.push({ type: 'zone_shrink', step: z.step, steps: z.steps, bounds: z.bounds.slice(), pushed });
+}
+
+// Cada tick: decide si la zona empieza a encogerse, avisa unos segundos antes de cada paso y lo aplica.
+function updateZone(game, events) {
+  const z = game.zone;
+  if (!z || z.step >= z.steps) return;
+  if (!z.active) {
+    const crowded = game.outCount > 0 && alivePlayers(game).length <= CONFIG.SHRINK_ALIVE_MAX;
+    if (!crowded && game.time < CONFIG.SHRINK_AFTER_SECONDS) return;
+    z.active = true;
+    z.nextAt = game.time + CONFIG.SHRINK_WARN_SECONDS;
+  }
+  const left = z.nextAt - game.time;
+  if (!z.warned && left <= CONFIG.SHRINK_WARN_SECONDS) {
+    z.warned = true;
+    events.push({ type: 'zone_warn', step: z.step + 1, steps: z.steps, seconds: Math.max(1, Math.ceil(left)), bounds: zoneBounds(game, z.step + 1) });
+  }
+  if (left <= 0) shrinkZone(game, events);
+}
+
+// Zona para el cliente: null mientras no ha empezado; después, los límites actuales (`b`), los del siguiente paso
+// (`n`) y los segundos que faltan (`t`) solo durante el aviso previo.
+function zoneInfo(game) {
+  const z = game.zone;
+  if (!z || !z.active) return null;
+  const left = z.nextAt === null ? null : z.nextAt - game.time;
+  const warning = left !== null && left <= CONFIG.SHRINK_WARN_SECONDS;
+  return {
+    b: z.bounds.slice(), step: z.step, steps: z.steps,
+    n: warning ? zoneBounds(game, z.step + 1) : null,
+    t: warning ? Math.max(0, Math.round(left * 10) / 10) : null,
+  };
+}
+
 // Esprint: se pide con una pulsación (input.sprint) y se gasta aunque no se pueda usar,
 // para que mantener la tecla no lo dispare solo al terminar la recarga.
 function trySprint(game, p, events) {
@@ -320,9 +432,9 @@ function movePlayer(game, p, dt) {
   const sx = (vx * dt) / steps;
   const sy = (vy * dt) / steps;
   for (let i = 0; i < steps; i++) {
-    if (!hitsWall(game.walls, p.x + sx, p.y)) p.x += sx;
+    if (!blockedAt(game, p.x + sx, p.y)) p.x += sx;
     else if (onIce) p.vx = 0;                     // contra un muro se pierde esa parte del impulso
-    if (!hitsWall(game.walls, p.x, p.y + sy)) p.y += sy;
+    if (!blockedAt(game, p.x, p.y + sy)) p.y += sy;
     else if (onIce) p.vy = 0;
   }
   p.stats.distance += Math.hypot(p.x - startX, p.y - startY);
@@ -556,7 +668,7 @@ function distancesFrom(game, sx, sy, blocked) {
     const x = cur % cols;
     const y = (cur - x) / cols;
     for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) {
-      if (nx < 0 || ny < 0 || nx >= cols || ny >= rows || game.walls[ny][nx]) continue;
+      if (nx < 0 || ny < 0 || nx >= cols || ny >= rows || game.walls[ny][nx] || outsideZoneCell(game, nx, ny)) continue;
       const next = cellIndex(game, nx, ny);
       if (dist[next] !== -1 || blocked.has(next)) continue;
       dist[next] = dist[cur] + 1;
@@ -722,6 +834,7 @@ function step(game, dt) {
   }
   if (game.mode === 'coinRush') updateCoins(game, events);
   else updateBomb(game, dt, events);
+  updateZone(game, events);
   const winnerIds = game.mode === 'coinRush'
     ? findCoinWinners(game)
     : (findWinner(game) === null ? [] : [findWinner(game)]);
@@ -751,6 +864,6 @@ function sprintWait(game, p) {
 }
 
 module.exports = {
-  createGame, step, effectsOf, sprintWait, itemCount, TILE, RADIUS, GADGET_RADIUS, SPEED, TICK_MS,
+  createGame, step, effectsOf, zoneInfo, zoneBounds, sprintWait, itemCount, TILE, RADIUS, GADGET_RADIUS, SPEED, TICK_MS,
   MAP_THEMES, MAP_SIZES, GAME_MODES, SHAPES, SKIN_COLORS,
 };

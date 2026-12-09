@@ -46,6 +46,7 @@ const Game = (() => {
   const view = { tx: 0, ty: 0, dpr: 1 };   // desplazamiento de la cámara y píxeles por unidad del cuadro que se dibuja
   const gadgetSprites = {};         // imagen precreada de cada tipo de gadget (con su sombra)
   let coinSprite = null;            // y la de la moneda
+  let zone = null;                  // zona segura que se encoge: { b, n, t, step, steps } (límites en casillas) o null
   const input = { up: false, down: false, left: false, right: false };
 
   function start(data, id, onInput) {
@@ -59,6 +60,7 @@ const Game = (() => {
     bombLeft = 0;
     blasts = [];
     pulled = [];
+    zone = data.zone || null;
     gadgets = new Map(data.gadgets.map((g) => [g.id, g]));
     coins = new Map((data.coins || []).map((coin) => [coin.id, coin]));
     players = new Map(data.players.map((p) => [p.id, { ...p, drawX: p.x, drawY: p.y }]));
@@ -98,6 +100,7 @@ const Game = (() => {
     bombType = state.bomb.type || 'standard';
     bombLeft = state.bomb.left || 0;
     bombStamp = performance.now();
+    zone = state.zone || null;
     const present = new Set();
     for (const s of state.players) {
       present.add(s.id);
@@ -205,6 +208,7 @@ const Game = (() => {
     view.tx = -originX;
     view.ty = -originY;
     ctx.translate(view.tx, view.ty);
+    if (zone) drawZone(camX, camY, w, h, now);
 
     // Solo se dibujan las monedas y los gadgets que caen dentro de la pantalla (con margen para su sombra y su trazo).
     const coinR = map.tile * 0.22;
@@ -333,6 +337,107 @@ const Game = (() => {
     onScreen.length = count;
     drawMinimap(w, h, onScreen);
     fadeOverlays(onScreen);
+  }
+
+  // ---------- Zona segura ----------
+  // Lo de fuera de la zona se tiñe de oscuro con rayas diagonales y la frontera lleva una línea; el siguiente paso
+  // (solo durante el aviso) es otra línea discontinua con rayas en sentido contrario. No depende solo del color.
+  // Se dibuja cada cuadro encima del fondo, sin tocar la caché del fondo (los muros no cambian).
+  const ZONE_COLOR = '#ffa94d';
+  const ZONE_SHADE = 'rgba(13, 16, 26, 0.55)';
+  const ZONE_DASH = [12, 8];
+  const NO_DASH = [];
+  const hatch = { dpr: 0, down: null, up: null };   // tramas de rayas, hechas para la densidad de píxeles actual
+
+  function makeHatch(dpr, flip) {
+    const size = 12;
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = Math.round(size * dpr);
+    const c = cv.getContext('2d');
+    c.scale(dpr, dpr);
+    c.strokeStyle = 'rgba(255, 169, 77, 0.75)';
+    c.lineWidth = 2;
+    c.beginPath();
+    for (let k = -1; k <= 1; k++) {
+      c.moveTo(flip ? size : 0, k * size);
+      c.lineTo(flip ? 0 : size, k * size + size);
+      c.moveTo(flip ? size : 0, k * size + size);
+      c.lineTo(flip ? 0 : size, k * size + 2 * size);
+    }
+    c.stroke();
+    const pattern = ctx.createPattern(cv, 'repeat');
+    if (pattern.setTransform) pattern.setTransform(new DOMMatrix().scale(1 / dpr));
+    return pattern;
+  }
+
+  // Rellena el hueco entre dos rectángulos (x, y, ancho, alto) con la trama dada.
+  function fillBand(outer, inner, shade, pattern) {
+    ctx.beginPath();
+    ctx.rect(outer[0], outer[1], outer[2], outer[3]);
+    ctx.rect(inner[0], inner[1], inner[2], inner[3]);
+    if (shade) { ctx.fillStyle = shade; ctx.fill('evenodd'); }
+    ctx.fillStyle = pattern;
+    ctx.fill('evenodd');
+  }
+
+  // Rectángulos reutilizados (en px del mundo) para no crear listas en cada cuadro.
+  const zoneBox = { all: [0, 0, 0, 0], now: [0, 0, 0, 0], next: [0, 0, 0, 0] };
+  function setBox(box, b, unit) {
+    box[0] = b[0] * unit;
+    box[1] = b[1] * unit;
+    box[2] = (b[2] - b[0]) * unit;
+    box[3] = (b[3] - b[1]) * unit;
+  }
+
+  function strokeBox(box, color, width, dash, offset) {
+    ctx.setLineDash(dash);
+    ctx.lineDashOffset = offset;
+    ctx.strokeStyle = DARK;
+    ctx.lineWidth = width + 3;
+    ctx.strokeRect(box[0], box[1], box[2], box[3]);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.strokeRect(box[0], box[1], box[2], box[3]);
+    ctx.setLineDash(NO_DASH);
+  }
+
+  function ensureHatch() {
+    if (hatch.dpr === view.dpr && hatch.down) return;
+    hatch.dpr = view.dpr;
+    hatch.down = makeHatch(view.dpr, false);
+    hatch.up = makeHatch(view.dpr, true);
+  }
+
+  // `unit` es el tamaño de una casilla en el sistema de coordenadas actual (la casilla del mundo o los píxeles del minimapa).
+  function paintZone(area, unit) {
+    ensureHatch();
+    setBox(zoneBox.now, zone.b, unit);
+    if (zone.step > 0) {
+      fillBand(area, zoneBox.now, ZONE_SHADE, hatch.down);
+    }
+    if (zone.n) {
+      setBox(zoneBox.next, zone.n, unit);
+      fillBand(zoneBox.now, zoneBox.next, null, hatch.up);
+    }
+  }
+
+  function drawZone(camX, camY, w, h, now) {
+    const box = zoneBox.all;
+    box[0] = camX - 4; box[1] = camY - 4; box[2] = w + 8; box[3] = h + 8;
+    paintZone(box, map.tile);
+    ctx.save();
+    if (zone.step > 0) strokeBox(zoneBox.now, ZONE_COLOR, 3, NO_DASH, 0);
+    if (zone.n) strokeBox(zoneBox.next, ZONE_COLOR, 3, ZONE_DASH, reducedMotion.matches ? 0 : -now / 40);
+    ctx.restore();
+  }
+
+  // En el minimapa: mismo dibujo, a su escala. Se llama con el origen en la esquina del minimapa.
+  function drawMinimapZone(mw, mh) {
+    const box = zoneBox.all;
+    box[0] = 0; box[1] = 0; box[2] = mw; box[3] = mh;
+    paintZone(box, MINI);
+    if (zone.step > 0) strokeBox(zoneBox.now, ZONE_COLOR, 2, NO_DASH, 0);
+    if (zone.n) strokeBox(zoneBox.next, ZONE_COLOR, 2, ZONE_DASH, 0);
   }
 
   // ---------- Interfaz transparente ----------
@@ -1267,6 +1372,15 @@ const Game = (() => {
     }
     if (playerUnder(onScreen, ox, oy, ox + mw, oy + mh)) ctx.globalAlpha = 0.3;
     ctx.drawImage(minimapWalls, ox, oy);
+    if (zone) {
+      ctx.save();
+      ctx.translate(ox, oy);
+      ctx.beginPath();
+      ctx.rect(0, 0, mw, mh);
+      ctx.clip();
+      drawMinimapZone(mw, mh);
+      ctx.restore();
+    }
     // Con la lupa, el borde se vuelve amarillo y más grueso para que se note que está activa.
     const lens = lensActive();
     ctx.strokeStyle = lens ? LENS_COLOR : '#f1f3f5';

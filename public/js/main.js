@@ -574,6 +574,8 @@ socket.on('room_update', (data) => {
 socket.on('game_start', (data) => {
   hudKey = '';
   bannerText = '';
+  zoneText = '';
+  $('zone-note').hidden = true;
   sprintKey = '';
   sprintWasWaiting = false;
   sprintCooldown = data.sprintCooldown || 1;
@@ -592,8 +594,26 @@ socket.on('game_start', (data) => {
     : (inSeries ? t('announce_round', { n: data.round }) : t('announce_start')));
 });
 
+// Cartel de la zona segura: cuenta atrás en el aviso previo y, después, cuántos pasos lleva. Solo toca el DOM si cambia.
+let zoneText = '';
+function renderZone(zone) {
+  let text = '';
+  if (zone) {
+    if (zone.n) text = t('zone_warning', { n: Math.ceil(zone.t) });
+    else if (zone.step >= zone.steps) text = t('zone_final');
+    else if (zone.step > 0) text = t('zone_active', { step: zone.step, steps: zone.steps });
+  }
+  if (text === zoneText) return;
+  zoneText = text;
+  const note = $('zone-note');
+  note.textContent = text;
+  note.hidden = !text;
+  note.classList.toggle('warn', !!(zone && zone.n));
+}
+
 socket.on('state', (state) => {
   Game.onState(state);
+  renderZone(state.zone);
   renderHud(state);
   renderBanner(state);
   renderSprint(state);
@@ -615,6 +635,11 @@ socket.on('game_event', (event) => {
     if (event.bombType === 'mystery') announce(t('announce_mystery_bomb'));
   } else if (event.type === 'gadget' && event.by === me) {
     notify(t(event.kind === 'clock' ? (event.delta > 0 ? 'announce_clock_up' : (event.delta < 0 ? 'announce_clock_down' : 'announce_clock_none')) : `announce_${event.kind}`));
+  } else if (event.type === 'zone_warn') {
+    announce(t('announce_zone_warn', { n: event.seconds }));
+  } else if (event.type === 'zone_shrink') {
+    if (event.pushed.includes(me)) notify(t('announce_zone_pushed'));
+    else announce(t('announce_zone_shrunk', { step: event.step, steps: event.steps }));
   } else if (event.type === 'teleport' && event.by === me) {
     notify(t('announce_teleport'));
   } else if (event.type === 'coin' && event.by === me) {

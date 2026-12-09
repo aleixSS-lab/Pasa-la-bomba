@@ -58,6 +58,17 @@ module.exports = {
   SPRINT_SECONDS: 1.5,    // esprint: cuánto dura
   SPRINT_COOLDOWN: 6,     // esprint: segundos de recarga desde que termina hasta que se puede repetir
 
+  // Zona segura que se encoge (solo en Pasa la bomba). Empieza cuando quedan SHRINK_ALIVE_MAX jugadores vivos o menos
+  // (y ya ha habido una eliminación) o cuando la partida lleva SHRINK_AFTER_SECONDS. Quien queda fuera no muere: lo recoloca
+  // el servidor en la casilla libre más cercana de la zona. Los pasos son proporcionales, así que sirve en los tres tamaños.
+  SHRINK_ENABLED: true,
+  SHRINK_ALIVE_MAX: 3,      // con tantos jugadores vivos o menos, la zona empieza a encogerse
+  SHRINK_AFTER_SECONDS: 90, // o cuando la partida lleva tantos segundos
+  SHRINK_WARN_SECONDS: 6,   // aviso previo a cada paso: la zona nueva se ve marcada antes de aplicarse
+  SHRINK_STEP_SECONDS: 15,  // segundos entre un paso y el siguiente (aviso incluido)
+  SHRINK_STEPS: 5,          // pasos hasta la zona mínima
+  SHRINK_MIN_FRACTION: 0.4, // la zona mínima mide esta fracción del ancho y del alto del mapa
+
   BOT_THINK_SECONDS: 0.25, // bots: cada cuántos segundos vuelven a decidir adónde ir (más alto = más lentos de reflejos)
   BOT_MISTAKE_CHANCE: 0.12, // bots: probabilidad de saltarse una decisión y seguir como iban (más alto = más torpes)
   BOT_SPRINT_TILES: 6,    // bots: usan el esprint cuando el objetivo o el peligro está a menos de estas casillas
