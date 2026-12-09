@@ -1366,6 +1366,117 @@ La IA eligió y explicó las tecnologías, pero el alumno tiene que poder defend
 
 **Siguiente paso:** avisar a Adriana de que haga `git pull`; queda sin fusionar solo lo que traiga otra conversación nueva. Pendientes de `TODO.md`: mapa que se encoge, dos bombas, reconexión.
 
+
+### Ampliación 12 de la sesión 27 — Fondo del mapa en caché
+
+**Autor:** Aleix.
+**Herramienta:** Claude (Cowork) con subagente, modelo Sonnet 5.5.
+**Qué se pidió:** optimización del cliente n.º 1: dibujar el fondo estático del mapa una sola vez en canvas fuera de pantalla (rama `view-fondo-en-cache`), con el aspecto idéntico, sin fugas y con el mapa Grande troceado.
+**Qué se hizo:**
+- `public/js/game.js`: `drawBackground` copia al canvas lo visible desde una caché de bloques de 512 × 512 px del mapa; cada bloque se dibuja con `drawFloor`, `drawObstacle`, `drawLandmark` y `drawPonds` la primera vez que se ve. `drawFloor` recibe ahora un rango de casillas en vez de la cámara.
+- La caché se rehace en `start()` y si cambia el mapa o la escala (`min(devicePixelRatio, 2)`), y se libera en `stop()` poniendo a 0 el tamaño de cada bloque.
+- `CLAUDE.md` (cómo se dibuja el fondo y cuándo se invalida) y `TODO.md` («Hecho»).
+**Decisiones y por qué:**
+- Bloques lazy de 512 px y no un lienzo único: el Grande mide 2400 × 1800 (la casilla real es de 40 px, no de 32) y a `devicePixelRatio` 2 serían ~69 MB en un lienzo. Así solo existe lo que se ha visitado y ningún lienzo es enorme.
+- Escala máxima 2: con más resolución solo se gasta memoria.
+- La copia se hace en píxeles de pantalla enteros con el origen `Math.round(camX)`, sin reescalar ni costuras. Con `devicePixelRatio` fraccionario (1,25) el fondo puede ir hasta medio píxel de pantalla desplazado respecto a los objetos.
+- No hay nada animado en el fondo (laguna, estanques y suelo son estáticos): todo va a la caché. Jugadores, gadgets, monedas, flechas, HUD y minimapa siguen cada cuadro.
+- Medido: construir los 20 bloques del Grande cuesta ~21 ms a 1× y ~86 ms a 4×, así que no hace falta precargar ni repartir el trabajo (se probó y se descartó).
+**Qué falló y cómo se arregló:**
+- La primera comparación píxel a píxel daba muchas diferencias. Causas: el degradado se tramea según la posición en pantalla (±1 nivel, y el original «bailaba» con la cámara; la caché es estable), y el original no dibujaba el desbordamiento de las casillas vecinas en la primera columna/fila visible. Un margen de 16 px de relleno por bloque no mejoró nada y se descartó.
+- Resultado final (misma partida, con y sin caché, 20 posiciones de cámara por caso, dpr 1 y 2): en el mapa, 0 píxeles con diferencia > 40 de 255 salvo 1 por caso en algunos casos de dpr 2. Cientos o miles de píxeles de contorno con diferencias de 8 a 40 de 255.
+- Diferencia visible conocida (fallo ya existente, no del cambio): el original dibujaba una franja de detalles de césped fuera del mapa, a la derecha y abajo, cuando la vista era mayor que el mapa (Pequeño y Normal a 1920×1080). Con la caché ya no se dibuja.
+- Al limpiar tras las medidas lancé un `pkill` de `server/index.js` demasiado general que pudo cerrar el servidor de pruebas del otro subagente.
+**Medidas** (2 humanos + 6 bots, 20 s, el equipo compartía CPU con otro agente, así que hay ruido; antes y después alternados):
+
+| Caso | FPS antes → después | p95 intervalo (ms) | draw medio (ms) |
+|---|---|---|---|
+| Normal 1100×700, CPU 1× | 47,2 → 59,8 | 33,4 → 16,8 | 3,77 → 2,91 |
+| Normal 1100×700, CPU 4× | 11,8 → 44,8 | 150 → 50 | 14,7 → 3,4 |
+| Grande 1100×700, CPU 1× | 34,8 → 59,0 | 66,6 → 16,8 | 5,17 → 2,69 |
+| Grande 1100×700, CPU 4× | 11,8 → 31,8 | 166,7 → 66,6 | 16,3 → 6,8 |
+| Grande 1920×1080, CPU 1× | 16,9 → 52,3 | 116,6 → 33,4 | 9,44 → 2,33 |
+
+Memoria JS tras 3 partidas Grande (`memoria.js`): sala antes 1,97 MB; tras 3 partidas 2,77 MB (antes) y 2,68 MB (después). Los lienzos no cuentan en el heap de JS; se comprobó aparte que los bloques de cada partida quedan a tamaño 0 al terminar. Partidas completas de dos jugadores en los 9 temas × tamaños (dpr 1) y 4 casos a dpr 2, con segunda ronda, sin errores de consola (ni `404 /api/lan`).
+**Pendiente de investigar por el alumno:** qué es un canvas fuera de pantalla y por qué `drawImage` es mucho más barato que repintar formas; el límite de tamaño de un canvas y la memoria de un lienzo (ancho × alto × 4 bytes); `devicePixelRatio`; el tramado (dithering) de los degradados.
+**Siguiente paso:** el resto de la optimización (recorte de gadgets y monedas, iconos, arrays por cuadro) lo hace la otra rama. Con la caché, el fondo deja de ser lo que más cuesta del `draw`.
+
+### Ampliación 13 de la sesión 27 — Dibujo más ligero
+
+**Autor:** Aleix.
+**Herramienta:** Claude (Cowork) con subagente, modelo Sonnet 5.5.
+**Qué se pidió:** optimización del cliente n.º 2, en la rama `view-aligerar-dibujo`: aligerar el dibujo por cuadro de gadgets, monedas y listas, siguiendo el informe de rendimiento (los iconos de gadgets eran ~29 % del JS, las monedas ~9 % en Coin Rush, `fadeOverlays` ~2,5 %, y había arrays literales por cuadro). Cuatro propuestas, por orden y «solo si la medida confirma ganancia»: 1) recortar a lo visible; 2) dibujar gadgets y monedas desde imágenes precreadas; 3) constantes y bucles `for` en vez de arrays y copias de listas por cuadro; 4) cachear los rectángulos de `fadeOverlays`. Aspecto idéntico, nítido con `devicePixelRatio` 1 y 2, leyenda y marcador sin cambios, sin tocar `drawObstacle`/`drawFloor` (los trabaja otro subagente) y sin arreglar el posible doble bucle de `requestAnimationFrame`.
+**Qué se hizo:**
+
+- `public/js/game.js`, propuesta 1: las monedas y los gadgets fuera del rectángulo de la cámara (más un margen para su sombra y su trazo) ya no se dibujan.
+- Propuesta 2: `makeSprite` pinta una sola vez cada tipo de gadget (con su sombra) y la moneda en un canvas pequeño, a la resolución real (`devicePixelRatio`), y `blit` lo copia cada cuadro con el centro en un píxel entero de pantalla. Se rehacen al empezar la partida y si cambia el dpr. Siguen dibujándose directamente la bomba con mecha, los iconos de efectos junto a cada jugador, las flechas y las monedas que atrae el imán (se encogen).
+- Propuesta 3: listas fijas de los iconos como constantes de módulo (`SIDES`, `TRAP_JAWS`, `GUM_BLOBS`, `BOOST_BOLT`, `ICE_TURNS`); en `draw` ya no hay `[...players.values()].filter().map()`, `[...p.fx].map().filter()` ni `filter` de explosiones y monedas atraídas (la lista `onScreen` y sus puntos se reutilizan; las otras se compactan en su sitio); `playerUnder` sin `some` con función.
+- Propuesta 4: `fadeOverlays` mide los rectángulos de los paneles solo cuando pueden haber cambiado (`resize`, `ResizeObserver` sobre el canvas y los cinco paneles, un panel que se muestra u oculta y el inicio de partida) y solo toca la clase `see-through` cuando cambia. Sin `ResizeObserver` mide en cada cuadro, como antes.
+- `CLAUDE.md` (sección 5, viñeta «Dibujo del cliente») y `TODO.md` («Hecho»). No hay cambios en `README.md`, `AGENTS.md`, `main.js`, el servidor ni el CSS.
+
+**Medidas** (Chromium sin GPU, 2 núcleos, 1100×700, 2 humanos + 6 bots, 20 s, media de 2 repeticiones alternando antes y después; otro subagente usa la misma máquina, así que hay ruido):
+
+| Modo | Mapa | CPU | FPS medio | p95 del intervalo (ms) | draw medio (ms) | Cuadros >33 ms (%) |
+|---|---|---|---|---|---|---|
+| Pasa la bomba | Grande | 1× | 59,3 → 60,0 | 16,8 → 16,8 | 2,71 → 2,04 | 0,3 → 0,1 |
+| Pasa la bomba | Normal | 1× | 59,4 → 59,9 | 16,8 → 16,8 | 2,29 → 1,82 | 0,2 → 0,1 |
+| Coin Rush | Grande | 1× | 58,8 → 60,0 | 16,8 → 16,8 | 2,66 → 1,96 | 0,6 → 0,0 |
+| Coin Rush | Normal | 1× | 59,5 → 59,8 | 16,8 → 16,8 | 2,16 → 1,89 | 0,2 → 0,2 |
+| Pasa la bomba | Grande | 4× | 18,9 → 20,4 | 83,3 → 75,1 | 9,93 → 8,18 | 77,6 → 69,5 |
+| Pasa la bomba | Normal | 4× | 18,1 → 19,9 | 83,3 → 75,1 | 9,20 → 8,07 | 83,3 → 74,5 |
+| Coin Rush | Grande | 4× | 13,1 → 18,7 | 125,0 → 83,3 | 14,02 → 8,04 | 96,3 → 78,4 |
+| Coin Rush | Normal | 4× | 15,2 → 17,1 | 108,3 → 100,0 | 10,48 → 8,76 | 89,5 → 86,1 |
+
+Con CPU 1× el juego ya iba a 60 FPS, así que la ganancia se ve en el `draw` medio (−0,3 a −0,7 ms) y no en los FPS; con 4× sí suben los FPS y baja el p95. Sin errores de consola ni `requestAnimationFrame` duplicado en ninguna de las 32 ejecuciones.
+
+Basura y trabajo de JS (`profile.js`, una ejecución de 20 s por celda, CPU 1×):
+
+| Modo | Mapa | JS del juego (ms) | Asignación (MB/s) | Recolecciones menores en 20 s |
+|---|---|---|---|---|
+| Pasa la bomba | Grande | 3800 → 2502 | 5,82 → 4,01 | 94 → 63 |
+| Pasa la bomba | Normal | 2698 → 2523 | 4,93 → 3,90 | 77 → 59 |
+| Coin Rush | Grande | 3925 → 2659 | 5,56 → 3,96 | 85 → 61 |
+| Coin Rush | Normal | 2960 → 2183 | 4,85 → 3,86 | 75 → 61 |
+
+Ganancia de cada propuesta (microprueba: mismo estado fijo, copias alternadas en el mismo navegador, `draw` con rasterizado forzado y basura por dibujo; mapa Grande):
+
+| Propuesta | Pasa la bomba: ms · KB | Coin Rush: ms · KB | ¿Se queda? |
+|---|---|---|---|
+| Antes | 9,17 · 98 | 7,97 · 86 | |
+| 1. Recorte | 8,71 · 82 | 7,35 · 57 | Sí |
+| 2. Imágenes precreadas | 7,27 · 67 | 6,21 · 51 | Sí (es la que más da: `drawIcon` pasaba de 890 ms, 21 % del JS, a ~60 ms de `blit`; `drawCoin`, 336 ms, a ~75 ms) |
+| 3. Listas y constantes | 7,43 · 64 (sin cambio en ms) | 6,13 · 47 | Sí, pero pequeña: no baja el tiempo, quita 3-4 KB por dibujo (−5 %) |
+| 4. Rectángulos en caché | sin cambio en ms ni KB | igual | Sí, pequeña: `fadeOverlays` 55-74 ms → 26-29 ms por cada 20 s y `getBoundingClientRect` 31-41 ms → 0 |
+
+**Comprobación de aspecto:** se dibujó el mismo estado fijo con la copia de antes y la de después (mapa Grande de cada modo, todos los gadgets y monedas, cámara en 5 sitios y gadgets pegados a cada borde, con dpr 1, 1,5 y 2) y se compararon píxel a píxel y con capturas ampliadas ×6. Con dpr 1, 2 y 3 cada gadget y la moneda salen iguales con ±2 niveles de 255 (la lupa y el hielo tienen algún píxel suelto de hasta 13-16); `iconURL` (leyenda y marcador) da exactamente la misma imagen en los 12 iconos. Dos efectos conocidos: un icono cortado por el borde de la pantalla se rasteriza distinto con el dibujo vectorial (hasta ~14 niveles en unos pocos píxeles de borde) y con dpr fraccionario (1,25 o 1,5) la imagen se ajusta al píxel de pantalla más cercano (desplazamiento de hasta medio píxel físico, el icono sale igual de nítido, no más borroso). Partida completa de dos jugadores en el navegador por tamaño (pequeño, normal, grande) y modo (bomba, Coin Rush), con los tiempos acortados: los seis llegan a resultados en los dos jugadores y sin mensajes de consola. `npm test`: «Todo correcto». Prueba aparte de `fadeOverlays` (ventana de 5 tamaños, aviso que se muestra y se oculta, cartel más ancho, marcador más alto, leyenda oculta): 0 fallos frente a medir cada cuadro, y la misma prueba falla si se quita el `ResizeObserver` (no es una prueba vacía).
+
+**Decisiones y por qué:**
+
+- Un canvas pequeño por tipo y tamaño en vez de `OffscreenCanvas`: es lo mismo que ya hacía `iconURL`, funciona en todos los navegadores y no hay que recibir nada de otro hilo.
+- Centro de la imagen en un píxel entero y destino redondeado al píxel físico: con dpr entero sale idéntico al dibujo vectorial y con dpr fraccionario sale nítido en vez de interpolado.
+- `ResizeObserver` en vez de invalidar la caché desde `renderHud` (que proponía el encargo): también se entera de los cambios del cartel, el aviso, el esprint y la leyenda sin tocar `main.js`.
+- La imagen de cada gadget se pinta con `lineCap = 'round'`: en el juego el contexto principal ya lo tenía así por un efecto no deseado de `drawFloor`, que no restaura su estado; se nota en los extremos de la franja del escudo. Para dejar el aspecto idéntico (y la leyenda sin cambios) se copió ese estado en vez de arreglar el icono.
+- No se tocó `drawObstacle`, `drawFloor`, el fondo ni los estanques. Lo que queda de basura (~47-64 KB por dibujo) sale casi todo de `drawObstacle` (41 de los 45 MB muestreados en 20 s), así que no se puede bajar más desde esta rama.
+
+**Qué falló y cómo se arregló:**
+
+- Las medidas de la partida real eran demasiado ruidosas (la máquina tiene 2 núcleos y otro subagente medía a la vez; además usó el puerto 3322 que yo también usé en un par de pruebas): una misma versión daba de 3,1 a 6,5 ms de `draw`. Se pasó a una microprueba con el mismo estado fijo y las copias alternadas en el mismo navegador, y las tablas finales alternan antes y después y se repiten dos veces. Las cifras de FPS siguen siendo orientativas.
+- La primera comparación de aspecto enseñaba diferencias enormes. Eran dos errores de mi propio script (centraba el recorte suponiendo un canvas de 1100×700 cuando era de 1068×534, y el jugador local tapaba el gadget) y uno real: los extremos de la franja del escudo (redondos en el juego, rectos en una imagen creada aparte). Se arregló con el `lineCap` explicado arriba.
+- Primera medida de las imágenes con CPU 4× peor que sin ellas: era ruido (otra ejecución a la vez); repetida alternando salió a favor en todas las celdas.
+
+**Fallos ajenos (anotados, no arreglados):**
+
+- Doble bucle de `requestAnimationFrame` **reproducido** (simulando pestaña oculta, con `requestAnimationFrame` en pausa): `stop()` seguido de `start()` deja dos cuadros pendientes y al volver cada animación llama a `frame()` dos veces (`max_llamadas_por_cuadro: 2`), así que se dibuja el doble para siempre. En una pestaña visible no pasa porque el cuadro pendiente se ejecuta antes de que llegue la siguiente ronda. No se ha probado con una pestaña realmente oculta. Una posible solución (no hecha): guardar el identificador del cuadro pendiente en `start()` y cancelarlo en `stop()`.
+- `drawFloor` cambia `lineCap` del contexto principal sin guardar y restaurar. Si el otro subagente lo mete en `save/restore` o lo dibuja desde una imagen, el escudo del juego pasa a tener la franja recta como en la leyenda y habría que quitar el `lineCap = 'round'` de `makeSprite`.
+- `drawObstacle` crea basura por cuadro (ver arriba): es el mayor trozo de lo que queda.
+
+**Pendiente de investigar por el alumno:** `devicePixelRatio` y por qué un canvas necesita más píxeles que el tamaño CSS en pantallas de alta densidad; qué es un *sprite* precreado y por qué copiar una imagen es más barato que redibujar curvas; recorte por visibilidad (*culling*); basura y recolector de memoria en un bucle de 60 cuadros por segundo; `ResizeObserver` frente a medir con `getBoundingClientRect` (que obliga al navegador a recalcular la maquetación).
+**Siguiente paso:** fusionar con `FUSION.md` (el otro subagente toca `draw()` en la misma zona: puede haber que resolver conflictos en `game.js`); decidir si se arregla el doble bucle de `requestAnimationFrame` en una rama `fix-`.
+
+### Ampliación 14 de la sesión 27 — Resultado de la optimización
+
+Al juntar las dos ramas en `view-optimizar-dibujo` (conflictos en `game.js` y `CLAUDE.md` resueltos a mano) y medir con la CPU frenada 4× (mapa Grande, 4 bots), el cliente pasa de **20 FPS a 60 FPS**. `npm test` pasa y los tres tamaños de mapa no dan errores en consola.
+
 ---
 
 ## Sesión 28 — 2026-11-30 — Interfaz transparente, minimapa oculto al portador, lupa e imán
