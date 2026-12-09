@@ -349,6 +349,30 @@ body.playing main { padding: 0; display: block; height: 100%; }
   font-size: 0.9rem;
 }
 
+/* Iconos animados de «Cómo se juega» (#how-bomb y #how-coin): una animación sutil por gadget, solo CSS.
+   Son decorativos (alt=""), no cambian lo que lee el lector de pantalla y solo mueven el dibujo (transform y brillo,
+   sin colores propios), así que valen con las tres paletas. Con prefers-reduced-motion: reduce no se anima nada.
+   Aún no existe un ajuste propio de «reducir efectos»; si se añade, basta con anular estas animaciones allí. */
+@media (prefers-reduced-motion: no-preference) {
+  .how .legend img { animation-duration: 2.4s; animation-iteration-count: infinite; animation-timing-function: ease-in-out; }
+  .how .legend img[data-icon="trap"] { animation-name: how-trap; transform-origin: 50% 80%; }
+  .how .legend img[data-icon="gum"] { animation-name: how-gum; }
+  .how .legend img[data-icon="boost"] { animation-name: how-boost; animation-duration: 1.2s; }
+  .how .legend img[data-icon="lens"] { animation-name: how-lens; animation-duration: 3s; }
+  .how .legend img[data-icon="magnet"] { animation-name: how-magnet; animation-duration: 1.8s; }
+  .how .legend img[data-icon="ice"] { animation-name: how-ice; animation-duration: 3s; }
+  .how .legend img[data-icon="shield"] { animation-name: how-shield; animation-duration: 1.6s; }
+  .how .legend img[data-icon="clock"] { animation-name: how-clock; animation-duration: 8s; animation-timing-function: linear; }
+}
+@keyframes how-trap { 0%, 55%, 100% { transform: scale(1, 1); } 65% { transform: scale(1.12, 0.62); } 80% { transform: scale(1, 0.95); } }
+@keyframes how-gum { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(1.25, 0.85); } }
+@keyframes how-boost { 0%, 100% { transform: scale(1); filter: brightness(1); } 50% { transform: scale(1.18); filter: brightness(1.3); } }
+@keyframes how-lens { 0%, 100% { transform: translate(0, 0); } 25% { transform: translate(3px, -2px); } 50% { transform: translate(0, -3px); } 75% { transform: translate(-3px, -1px); } }
+@keyframes how-magnet { 0%, 100% { transform: translateX(-2px) rotate(-6deg); } 50% { transform: translateX(3px) rotate(6deg); } }
+@keyframes how-ice { 0%, 70%, 100% { filter: brightness(1); } 85% { filter: brightness(1.5) drop-shadow(0 0 4px currentColor); } }
+@keyframes how-shield { 0%, 100% { transform: scale(1); } 15% { transform: scale(1.14); } 30% { transform: scale(1); } 45% { transform: scale(1.1); } }
+@keyframes how-clock { to { transform: rotate(360deg); } }
+
 /* Si un jugador pasa por debajo de un panel, el panel se aclara para no taparlo */
 #screen-game .banner, #screen-game .hud, #screen-game .toast, #screen-game .sprint, #screen-game .hint { transition: opacity 0.2s; }
 #screen-game .see-through { opacity: 0.3; }

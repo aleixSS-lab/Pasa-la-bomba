@@ -25,7 +25,7 @@ Lista de lo que queda por hacer en **Pasa la bomba**. Se amplía desde una conve
 - [x] Flecha en el borde de la pantalla que señale siempre al portador de la bomba (o a ti, si la llevas). Ahora solo hay flechas mientras dura la lupa. *(Sesión 12; hecho en la sesión 27, ampliación 7.)* Si la llevas tú no hay flecha: ya está el cartel «¡Tienes la bomba!».
 - [ ] Explosión con partículas y un pequeño temblor de pantalla, desactivados con `prefers-reduced-motion`. *(Sesión 12.)*
 - [x] Mecha que se acorta y parpadea en los últimos 5 segundos. *(Sesión 12; hecho en la sesión 27, ampliación 7.)*
-- [ ] Iconos animados en «Cómo se juega». *(Sesión 12.)*
+- [x] Iconos animados en «Cómo se juega»: una animación CSS sutil por gadget, desactivada con `prefers-reduced-motion`. *(Sesión 12; hecho en la sesión 27, ampliación 20.)*
 
 ## Accesibilidad (`view-`, sin asignar)
 
