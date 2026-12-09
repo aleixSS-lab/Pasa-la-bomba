@@ -13,6 +13,9 @@ const PORT = process.env.PORT || 3000;
 const MIN_PLAYERS = 2;
 const MAX_PLAYERS = 8;
 const CODE_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+const MAX_OPEN_ROOMS = 20;      // salas que devuelve como máximo GET /api/rooms
+const PING_BROADCAST_MS = 2000; // cada cuánto se reparte a cada sala el ping de sus jugadores
+const PING_MIN_GAP_MS = 500;    // un cliente no puede dar su ping más a menudo que esto
 const SERIES_OPTIONS = [1, 3, 5];   // partida única, al mejor de 3 o al mejor de 5
 const winsNeeded = (best) => Math.floor(best / 2) + 1;   // rondas que hay que ganar para llevarse la serie
 
@@ -32,6 +35,13 @@ app.get('/api/games/:id', (req, res) => {
   const data = room ? summary(room) : results.get(id);
   if (!data) return res.status(404).json({ error: 'game_not_found' });
   res.json(data);
+});
+
+// Lista de salas abiertas para la pantalla de inicio. Solo salas en la sala de espera, públicas y con hueco.
+// Nunca incluye apodos, ids de socket ni nada que no sea ya la configuración pública de la sala.
+app.get('/api/rooms', (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({ rooms: openRooms().slice(0, MAX_OPEN_ROOMS).map(openRoomInfo), max: MAX_PLAYERS });
 });
 
 // Direcciones del portátil en la red local, para que el máster pueda invitar por IP en el plan B.
@@ -68,6 +78,17 @@ function newCode() {
   return code;
 }
 
+// Salas a las que se puede entrar desde la lista: esperando, públicas y con hueco. Las más llenas primero.
+function openRooms() {
+  return [...rooms.values()]
+    .filter((r) => r.isPublic && r.status === 'lobby' && r.players.size < MAX_PLAYERS)
+    .sort((a, b) => b.players.size - a.players.size);
+}
+
+function openRoomInfo(room) {
+  return { code: room.code, mode: room.mode, theme: room.theme, mapSize: room.mapSize, series: room.series, players: room.players.size };
+}
+
 function cleanName(value) {
   if (typeof value !== 'string') return null;
   const name = value.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 12);
@@ -84,7 +105,8 @@ function publicRoom(room) {
     series: room.series,
     hostId: room.hostId,
     status: room.status,
-    players: [...room.players.values()],
+    isPublic: !!room.isPublic,
+    players: [...room.players.values()].map(({ pingAt, ...p }) => p),
   };
 }
 
@@ -321,20 +343,41 @@ io.on('connection', (socket) => {
   const reply = (ack, data) => typeof ack === 'function' && ack(data);
   const myRoom = () => rooms.get(socket.data.code);
 
-  socket.on('create_room', (data, ack) => {
-    const name = cleanName(data && data.name);
-    if (!name) return reply(ack, { ok: false, error: 'invalid_name' });
-    removePlayer(socket);
-    const theme = game.MAP_THEMES.includes(data && data.theme) ? data.theme : 'forest';
-    const mode = game.GAME_MODES.includes(data && data.mode) ? data.mode : 'bomb';
+  // Crea una sala nueva con el socket como máster (la usan create_room y quick_match).
+  const openNewRoom = (name, theme, mode, isPublic) => {
     const room = {
-      code: newCode(), theme, mode, mapSize: CONFIG.DEFAULT_MAP_SIZE, hostId: socket.id, status: 'lobby',
+      code: newCode(), theme, mode, mapSize: CONFIG.DEFAULT_MAP_SIZE, hostId: socket.id, status: 'lobby', isPublic,
       players: new Map(), game: null, timer: null, winner: null, winners: [],
       series: 1, round: 0, seriesWins: new Map(), seriesWinners: [], seriesOver: false, nextBotId: 1,
     };
     rooms.set(room.code, room);
     addPlayer(room, socket, name);
+    return room;
+  };
+  const themeOf = (data) => (game.MAP_THEMES.includes(data && data.theme) ? data.theme : 'forest');
+  const modeOf = (data) => (game.GAME_MODES.includes(data && data.mode) ? data.mode : 'bomb');
+
+  socket.on('create_room', (data, ack) => {
+    const name = cleanName(data && data.name);
+    if (!name) return reply(ack, { ok: false, error: 'invalid_name' });
+    removePlayer(socket);
+    // Por defecto la sala es privada: solo se entra con el código.
+    const room = openNewRoom(name, themeOf(data), modeOf(data), !!data && data.public === true);
     reply(ack, { ok: true, code: room.code });
+  });
+
+  // «Partida rápida»: entra en la sala abierta más llena en la que el apodo esté libre o, si no hay ninguna, crea una pública.
+  socket.on('quick_match', (data, ack) => {
+    const name = cleanName(data && data.name);
+    if (!name) return reply(ack, { ok: false, error: 'invalid_name' });
+    removePlayer(socket);
+    const free = openRooms().find((r) => ![...r.players.values()].some((p) => p.name.toLowerCase() === name.toLowerCase()));
+    if (free) {
+      addPlayer(free, socket, name);
+      return reply(ack, { ok: true, code: free.code, created: false });
+    }
+    const room = openNewRoom(name, themeOf(data), modeOf(data), true);
+    reply(ack, { ok: true, code: room.code, created: true });
   });
 
   socket.on('join_room', (data, ack) => {
@@ -457,6 +500,32 @@ io.on('connection', (socket) => {
     reply(ack, { ok: true });
   });
 
+  // El máster marca su sala como pública (sale en la lista de salas abiertas) o privada (solo con código).
+  socket.on('set_visibility', (data, ack) => {
+    const room = myRoom();
+    if (!room) return reply(ack, { ok: false, error: 'room_not_found' });
+    if (room.hostId !== socket.id) return reply(ack, { ok: false, error: 'not_host' });
+    if (room.status !== 'lobby') return reply(ack, { ok: false, error: 'game_in_progress' });
+    if (!data || typeof data.public !== 'boolean') return reply(ack, { ok: false, error: 'invalid_visibility' });
+    room.isPublic = data.public;
+    io.to(room.code).emit('room_update', publicRoom(room));
+    reply(ack, { ok: true });
+  });
+
+  // Ping: el cliente envía `ping` con su hora, el servidor contesta `pong` con la misma hora, el cliente mide
+  // la ida y vuelta y envía `latency` con los milisegundos; el servidor lo reparte a la sala con `pings`.
+  socket.on('ping', (sent) => socket.emit('pong', typeof sent === 'number' ? sent : null));
+  socket.on('latency', (data) => {
+    const room = myRoom();
+    const player = room && room.players.get(socket.id);
+    const ms = data && data.ms;
+    if (!player || typeof ms !== 'number' || !Number.isFinite(ms) || ms < 0) return;
+    const now = Date.now();
+    if (now - (player.pingAt || 0) < PING_MIN_GAP_MS) return;
+    player.pingAt = now;
+    player.ping = Math.min(Math.round(ms), 9999);
+  });
+
   socket.on('customize_player', (data, ack) => {
     const room = myRoom();
     if (!room) return reply(ack, { ok: false, error: 'room_not_found' });
@@ -494,6 +563,16 @@ io.on('connection', (socket) => {
   socket.on('leave_room', () => removePlayer(socket));
   socket.on('disconnect', () => removePlayer(socket));
 });
+
+// Cada pocos segundos, cada sala recibe el ping de sus jugadores (solo personas que ya lo han medido).
+function broadcastPings() {
+  for (const room of rooms.values()) {
+    const pings = {};
+    for (const p of room.players.values()) if (!p.bot && typeof p.ping === 'number') pings[p.id] = p.ping;
+    if (Object.keys(pings).length) io.to(room.code).emit('pings', pings);
+  }
+}
+setInterval(broadcastPings, PING_BROADCAST_MS).unref();
 
 // ---------- Arranque ----------
 

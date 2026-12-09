@@ -43,8 +43,8 @@ Lista de lo que queda por hacer en **Pasa la bomba**. Se amplía desde una conve
 
 - [ ] Reconexión: al refrescar la página, volver a la misma sala. *(Sesión 12.)*
 - [ ] Modo espectador o proyector, para enseñar la partida en la exposición. *(Sesión 12.)*
-- [ ] Indicador de ping junto al apodo. *(Sesión 12.)*
-- [ ] Lista de salas abiertas o «partida rápida». *(Sesión 12.)*
+- [x] Indicador de ping junto al apodo, en la sala de espera y el marcador. *(Sesión 12; hecho en la sesión 27, ampliación 14.)*
+- [x] Lista de salas abiertas o «partida rápida». Salas privadas por defecto; el máster las marca públicas. *(Sesión 12; hecho en la sesión 27, ampliación 14.)*
 
 ## Fallos (`fix-`)
 

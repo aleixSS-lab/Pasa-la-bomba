@@ -12,7 +12,7 @@ Abre el enlace, crea una sala y pasa el enlace de invitación a los demás. Est�
 
 ## Cómo se juega
 
-1. Escribe un apodo y **crea una sala**, eligiendo uno de los tres mapas pixelados, o **únete** con un código de 4 letras (o con el enlace de invitación).
+1. Escribe un apodo y **crea una sala**, eligiendo uno de los tres mapas pixelados, o **únete** con un código de 4 letras (o con el enlace de invitación). También puedes unirte desde la lista de **salas abiertas** o pulsar **Partida rápida** (entra en una sala abierta o crea una). Las salas son privadas salvo que el máster marque «Sala pública»; junto a cada apodo se ve el **ping** (barras y milisegundos).
 2. En la sala de espera, el máster puede cambiar el mapa, su **tamaño** (pequeño 24×18, normal 40×30 o grande 60×45; los gadgets y las monedas se reparten según el espacio libre), el modo y el **formato** (partida única, al mejor de 3 o al mejor de 5); cada jugador puede escoger una figura geométrica y su color. El máster puede añadir **bots** (jugadores controlados por el servidor, hasta completar 8) para jugar con menos gente o probar el juego solo; basta una persona y un bot para empezar. El máster inicia la partida cuando estén todos listos. En una serie, el máster pulsa «Siguiente ronda» al acabar cada una y gana quien llegue primero a 2 victorias (al mejor de 3) o a 3 (al mejor de 5). Al volver a la sala se puede cambiar el formato.
 3. Tras una cuenta atrás, un jugador al azar recibe la **bomba**. Su temporizador no se reinicia al pasarla.
 4. Quien la lleva corre un poco más, pero **no ve el minimapa**. Para pasarla, **toca a otro jugador**. Quien la acaba de pasar es inmune un instante, y quien la recibe se queda parado un momento, para que no se la devuelvan sin parar.
@@ -113,6 +113,8 @@ GET /api/games/:codigo
 ```
 
 `status` puede ser `lobby`, `playing` o `finished`. `mapSize` es el tamaño del mapa de la sala: `small`, `normal` o `large`. `winner` y `winners` son de la última ronda; `series` lleva las rondas ganadas por cada jugador (`best` es 1 en una partida única) y, cuando `over` es `true`, quién gana la serie. Si la partida no existe, responde `404` con `{ "error": "game_not_found" }`. El resultado sigue disponible aunque todos salgan de la sala.
+
+`GET /api/rooms` devuelve `{ "rooms": [...], "max": 8 }` con las salas públicas que esperan jugadores y tienen hueco (código, modo, mapa, tamaño, formato y número de jugadores; nunca apodos).
 
 Otro endpoint, `GET /api/lan`, devuelve `{ "addresses": ["192.168.1.20"], "port": 3000 }`: las direcciones del portátil en la red local (sin adaptadores virtuales), que usa el enlace de invitación cuando el máster entra por `localhost`.
 

@@ -5,6 +5,7 @@
 //   C) Series al mejor de 3 y de 5: formato elegido en la sala, rondas, ganador de la serie y vuelta a la sala.
 //   D) Bots: añadirlos y quitarlos en la sala, jugar contra uno y cerrar la sala cuando no quedan personas.
 //   E) Tamaño del mapa: el máster lo elige en la sala (solo él, solo esperando), se conserva al volver y llega en game_start.
+//   F) Salas abiertas y partida rápida: lista pública (solo salas en espera, públicas y con hueco, sin datos sensibles) y ping.
 // (La parte A incluye también la IA de los bots: perseguir, huir, recoger monedas y partidas enteras de bots.)
 // Uso: npm test
 
@@ -921,6 +922,87 @@ async function testMapSizeNetwork() {
   await new Promise((r) => setTimeout(r, 300));
 }
 
+async function testOpenRooms() {
+  const list = async () => (await (await fetch(`${URL}/api/rooms`)).json());
+  const codes = async () => (await list()).rooms.map((r) => r.code);
+  const [ana, luis, marta, pepe] = await Promise.all([client(), client(), client(), client()]);
+
+  // Una sala nueva es privada por defecto y no sale en la lista.
+  const priv = await ask(ana, 'create_room', { name: 'Ana' });
+  assert.ok(priv.ok);
+  assert.ok(!(await codes()).includes(priv.code), 'las salas son privadas por defecto');
+  assert.strictEqual((await ask(ana, 'set_visibility', { public: 'yes' })).error, 'invalid_visibility');
+  assert.strictEqual((await ask(luis, 'set_visibility', { public: true })).error, 'room_not_found');
+
+  // El máster la hace pública: sale en la lista, solo con datos de configuración.
+  const seen = once(ana, 'room_update');
+  assert.ok((await ask(ana, 'set_visibility', { public: true })).ok);
+  assert.strictEqual((await seen).isPublic, true);
+  let data = await list();
+  const entry = data.rooms.find((r) => r.code === priv.code);
+  assert.ok(entry, 'una sala pública en espera sale en la lista');
+  assert.deepStrictEqual(Object.keys(entry).sort(), ['code', 'mapSize', 'mode', 'players', 'series', 'theme']);
+  assert.strictEqual(entry.players, 1);
+  assert.ok(!JSON.stringify(data).includes('Ana') && !JSON.stringify(data).includes(ana.id), 'sin apodos ni ids de socket');
+  // Solo el máster cambia la visibilidad.
+  assert.ok((await ask(luis, 'join_room', { name: 'Luis', code: priv.code })).ok);
+  assert.strictEqual((await ask(luis, 'set_visibility', { public: false })).error, 'not_host');
+  ok('salas privadas por defecto; el máster la hace pública y la lista solo lleva su configuración');
+
+  // Partida rápida: entra en la sala abierta (Marta, que no tiene apodo repetido) y, con el apodo repetido, crea otra.
+  const quick = await ask(marta, 'quick_match', { name: 'Marta' });
+  assert.deepStrictEqual([quick.ok, quick.code, quick.created], [true, priv.code, false]);
+  const dup = await ask(pepe, 'quick_match', { name: 'ana' });
+  assert.ok(dup.ok && dup.created && dup.code !== priv.code, 'con el apodo repetido se crea una sala nueva');
+  assert.ok((await codes()).includes(dup.code), 'la sala creada por partida rápida es pública');
+  assert.strictEqual((await ask(pepe, 'quick_match', { name: '  ' })).error, 'invalid_name');
+  ok('partida rápida: entra en una sala abierta o crea una pública si no hay hueco con ese apodo');
+
+  // Con 3 personas y 5 bots (8): sin hueco desaparece de la lista; en partida o privada, también.
+  for (let i = 0; i < 5; i++) assert.ok((await ask(ana, 'add_bot')).ok);
+  assert.ok(!(await codes()).includes(priv.code), 'una sala llena no sale en la lista');
+  // Al salirse de la llena, el hueco que deja es el que encuentra la partida rápida (vuelve a entrar y se llena otra vez).
+  const back = await ask(ana, 'quick_match', { name: 'Ana' });
+  assert.deepStrictEqual([back.ok, back.code, back.created], [true, priv.code, false]);
+  assert.ok(!(await codes()).includes(priv.code));
+  // Una sala en partida no sale aunque sea pública.
+  const solo = await ask(pepe, 'create_room', { name: 'Pepe', public: true });
+  assert.ok((await codes()).includes(solo.code));
+  assert.ok((await ask(pepe, 'add_bot')).ok);
+  assert.ok((await ask(pepe, 'start_game')).ok);
+  assert.ok(!(await codes()).includes(solo.code), 'una sala en partida no sale en la lista');
+  assert.strictEqual((await ask(pepe, 'set_visibility', { public: false })).error, 'game_in_progress');
+  const hidden = await ask(luis, 'create_room', { name: 'Luis', public: false });
+  assert.ok(!(await codes()).includes(hidden.code));
+  assert.ok((await ask(luis, 'set_visibility', { public: true })).ok);
+  assert.ok((await codes()).includes(hidden.code));
+  assert.ok((await ask(luis, 'set_visibility', { public: false })).ok);
+  assert.ok(!(await codes()).includes(hidden.code), 'volver a privada la quita de la lista');
+  ok('la lista excluye salas llenas, en partida o privadas, y el máster puede volver a ocultar la suya');
+
+  // Ping: ping -> pong con la misma hora; latency válida se reparte a la sala con `pings`; valores inválidos se ignoran.
+  const t0 = Date.now();
+  const sentBack = once(luis, 'pong');
+  luis.emit('ping', t0);
+  assert.strictEqual(await sentBack, t0);
+  const pinged = once(luis, 'pings');
+  luis.emit('latency', { ms: 42.4 });
+  const got = await pinged;
+  assert.strictEqual(got[luis.id], 42);
+  luis.emit('latency', { ms: 'mucho' });
+  luis.emit('latency', { ms: -5 });
+  luis.emit('latency', { ms: Infinity });
+  luis.emit('latency', null);
+  await new Promise((r) => setTimeout(r, 700));
+  const again = once(luis, 'pings');
+  luis.emit('latency', { ms: 123456 });
+  assert.strictEqual((await again)[luis.id], 9999, 'el ping se limita a 9999');
+  ok('ping/pong: el servidor devuelve la hora, reparte el ping a la sala y descarta valores inválidos');
+
+  [ana, luis, marta, pepe].forEach((s) => s.close());
+  await new Promise((r) => setTimeout(r, 300));
+}
+
 async function main() {
   console.log('Prueba de Pasa la bomba\n\nA) Reglas del juego');
   testRules();
@@ -934,6 +1016,8 @@ async function main() {
   await testBots();
   console.log('\nE) Tamaño del mapa por red');
   await testMapSizeNetwork();
+  console.log('\nF) Salas abiertas, partida rápida y ping');
+  await testOpenRooms();
   console.log('\nTodo correcto.');
   io.close();
   process.exit(0);

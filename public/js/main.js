@@ -65,6 +65,7 @@ function show(name) {
   for (const s of ['home', 'lobby', 'game', 'results']) $(`screen-${s}`).hidden = s !== name;
   document.body.classList.toggle('playing', name === 'game');
   if (name === 'home') setVisualTheme(homeTheme());
+  watchOpenRooms();
   // Llevar el foco al título de la pantalla nueva ayuda a teclado y lectores de pantalla.
   const heading = $(`screen-${name}`).querySelector('h1');
   if (heading) heading.focus();
@@ -88,8 +89,52 @@ function showError(code, target = 'error') {
   $(target).textContent = code ? t(`error_${code}`) : '';
 }
 
+// ---------- Ping ----------
+
+const pings = {};   // id de jugador -> milisegundos, según los últimos datos del servidor
+const pingLevel = (ms) => (ms < 80 ? 'good' : ms < 200 ? 'ok' : 'bad');
+
+// Rellena el indicador de un jugador: barras (3, 2 o 1) y milisegundos como texto; el nivel va también en el texto accesible.
+function paintPing(el, ms) {
+  if (typeof ms !== 'number') { el.hidden = true; return; }
+  const level = pingLevel(ms);
+  el.hidden = false;
+  el.className = `ping ping-${level}`;
+  el.setAttribute('aria-label', t('ping_label', { n: ms, level: t(`ping_${level}`) }));
+  el.replaceChildren();
+  const bars = document.createElement('span');
+  bars.className = 'bars';
+  bars.setAttribute('aria-hidden', 'true');
+  bars.textContent = { good: '▂▄▆', ok: '▂▄', bad: '▂' }[level];
+  el.append(bars, document.createTextNode(t('ping_ms', { n: ms })));
+}
+
+function pingElement(id) {
+  const el = document.createElement('span');
+  el.dataset.ping = id;
+  el.setAttribute('role', 'img');
+  paintPing(el, pings[id]);
+  return el;
+}
+
+// Mide la latencia con los eventos ping/pong y se la manda al servidor, que la reparte a la sala.
+const sendPing = () => { if (socket.id) socket.emit('ping', Date.now()); };
+setInterval(sendPing, 2000);
+socket.on('connect', sendPing);
+socket.on('pong', (sent) => {
+  if (typeof sent !== 'number') return;
+  const ms = Math.max(0, Date.now() - sent);
+  pings[socket.id] = ms;
+  socket.emit('latency', { ms });
+  document.querySelectorAll(`[data-ping="${socket.id}"]`).forEach((el) => paintPing(el, ms));   // el propio, sin esperar al servidor
+});
+socket.on('pings', (data) => {
+  Object.assign(pings, data);
+  document.querySelectorAll('[data-ping]').forEach((el) => paintPing(el, pings[el.dataset.ping]));
+});
+
 // Crea una fila con la figura de color, el apodo y un texto extra.
-function playerItem(p, extra) {
+function playerItem(p, extra, withPing = false) {
   const li = document.createElement('li');
   const symbol = document.createElement('span');
   symbol.className = 'symbol';
@@ -102,6 +147,7 @@ function playerItem(p, extra) {
   name.className = 'name';
   name.textContent = p.bot ? `${p.name} (${t('tag_bot')})` : p.name;
   li.append(symbol, name);
+  if (withPing && !p.bot) li.append(pingElement(p.id));
   if (extra) {
     const tag = document.createElement('span');
     tag.className = 'tag';
@@ -150,8 +196,12 @@ function renderLobby() {
   $('lobby-count').textContent = t('players_count', { n: room.players.length });
   $('lobby-players').replaceChildren(...room.players.map((p) => {
     const tags = [p.id === room.hostId && t('host'), p.id === socket.id && t('you')].filter(Boolean);
-    return playerItem(p, tags.join(' · '));
+    return playerItem(p, tags.join(' · '), true);
   }));
+  $('lobby-public').checked = !!room.isPublic;
+  $('lobby-public').disabled = !isHost();
+  $('public-note').hidden = isHost();
+  $('public-note').textContent = t(room.isPublic ? 'public_room_guest_on' : 'public_room_guest_off');
   const enough = room.players.length >= 2;
   $('bot-controls').hidden = !isHost();
   $('bot-note').hidden = !isHost();
@@ -185,7 +235,7 @@ function renderHud(state) {
     const extra = state.mode === 'coinRush'
       ? `${place === 1 ? t('podium_first') : t('podium_place', { n: place })} · ${t('coin_score', { n: s.coins || 0 })}`
       : (hasBomb ? t(`bomb_type_${state.bomb.type || 'standard'}`) : (s.alive ? '' : t('tag_out')));
-    const li = playerItem({ ...playerById(s.id), id: s.id }, extra);
+    const li = playerItem({ ...playerById(s.id), id: s.id }, extra, true);
     li.classList.toggle('coin-leader', coinMode && highScore > 0 && (s.coins || 0) === highScore);
     li.classList.toggle('podium-first', coinMode && index === 0 && highScore > 0);
     li.classList.toggle('bomb', hasBomb);
@@ -282,7 +332,69 @@ function enterRoom(event, payload) {
 $('btn-create').addEventListener('click', () => {
   const theme = document.querySelector('input[name="theme"]:checked').value;
   const mode = document.querySelector('input[name="mode"]:checked').value;
-  enterRoom('create_room', { theme, mode });
+  enterRoom('create_room', { theme, mode, public: $('public-room').checked });
+});
+
+// Partida rápida: el servidor entra en una sala abierta o crea una pública con el mapa y el modo elegidos.
+$('btn-quick').addEventListener('click', () => {
+  const theme = document.querySelector('input[name="theme"]:checked').value;
+  const mode = document.querySelector('input[name="mode"]:checked').value;
+  showError(null);
+  const name = $('name').value.trim();
+  if (!name) return showError('invalid_name');
+  try { localStorage.setItem('bomba-name', name); } catch (e) { /* sin almacenamiento */ }
+  socket.emit('quick_match', { name, theme, mode }, (res) => {
+    if (!res.ok) return showError(res.error);
+    announce(t(res.created ? 'announce_quick_created' : 'announce_quick_joined', { code: res.code }));
+  });
+});
+
+// Lista de salas abiertas (se actualiza sola mientras se está en la pantalla de inicio).
+let openRoomsTimer = null;
+async function loadOpenRooms(manual = false) {
+  let data;
+  try {
+    data = await (await fetch('api/rooms', { cache: 'no-store' })).json();
+  } catch (e) {
+    $('open-rooms-status').textContent = t('open_rooms_error');
+    return;
+  }
+  const list = data.rooms || [];
+  $('open-rooms-status').textContent = !list.length ? t('open_rooms_none')
+    : (list.length === 1 ? t('open_rooms_count_one') : t('open_rooms_count', { n: list.length }));
+  $('open-rooms').replaceChildren(...list.map((r) => {
+    const li = document.createElement('li');
+    const info = document.createElement('span');
+    info.textContent = t('open_room_info', {
+      code: r.code, mode: t(r.mode === 'coinRush' ? 'mode_coin_rush' : 'mode_bomb'), map: t(`map_${r.theme}`),
+      size: t(`size_name_${r.mapSize}`), players: r.players, max: data.max || 8,
+    });
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = t('join_open_room');
+    button.setAttribute('aria-label', t('join_open_room_label', { code: r.code }));
+    button.addEventListener('click', () => enterRoom('join_room', { code: r.code }));
+    li.append(info, button);
+    return li;
+  }));
+  if (manual) announce($('open-rooms-status').textContent);
+}
+$('btn-refresh-rooms').addEventListener('click', () => loadOpenRooms(true));
+function watchOpenRooms() {
+  clearInterval(openRoomsTimer);
+  openRoomsTimer = null;
+  if (screen !== 'home') return;
+  loadOpenRooms();
+  openRoomsTimer = setInterval(loadOpenRooms, 5000);
+}
+watchOpenRooms();
+
+$('lobby-public').addEventListener('change', () => {
+  const value = $('lobby-public').checked;
+  socket.emit('set_visibility', { public: value }, (res) => {
+    showError(res && res.ok ? null : (res && res.error), 'lobby-error');
+    if (res && res.ok) announce(t(value ? 'announce_public_on' : 'announce_public_off'));
+  });
 });
 
 document.querySelectorAll('#lobby-map-picker input').forEach((input) => {
@@ -380,7 +492,9 @@ $('btn-next').addEventListener('click', () => {
 
 socket.on('room_update', (data) => {
   const before = room && room.code === data.code ? room.players : [];
+  if (!before.length) sendPing();   // sala nueva: medir ya, sin esperar a los 2 s
   room = data;
+  data.players.forEach((p) => { if (typeof p.ping === 'number' && p.id !== socket.id) pings[p.id] = p.ping; });
   setVisualTheme(data.theme);
 
   // Anunciar quién entra y quién sale.

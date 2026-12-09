@@ -114,14 +114,14 @@ input {
   border: 2px solid var(--line);
   border-radius: 10px;
 }
-body:not(.playing) input:not([type="radio"]):not([type="color"]),
+body:not(.playing) input:not([type="radio"]):not([type="color"]):not([type="checkbox"]),
 body:not(.playing) select {
   background: #0c1519;
   border-color: #35656b;
   border-radius: 4px;
   box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.5), 0 1px rgba(177, 215, 217, 0.06);
 }
-body:not(.playing) input:not([type="radio"]):not([type="color"]):focus,
+body:not(.playing) input:not([type="radio"]):not([type="color"]):not([type="checkbox"]):focus,
 body:not(.playing) select:focus {
   border-color: #54e9e5;
   outline: 2px solid rgba(84, 233, 229, 0.24);
@@ -234,6 +234,17 @@ body:not(.playing) .players li { border: 1px solid rgba(72, 227, 226, 0.2); bord
 .players li.me { border-color: var(--text); }
 .symbol { width: 1.3em; flex: none; font-size: 1.3rem; text-align: center; line-height: 1; text-shadow: 0 1px 2px #000, 0 0 2px #fff; }
 .name { flex: 1; font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+/* Ping: barras (3, 2 o 1) + milisegundos; el color solo refuerza, el nivel también va en el texto accesible */
+.ping { color: var(--muted); font-size: 0.85rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ping .bars { letter-spacing: 1px; margin-right: 3px; }
+.ping-good .bars { color: #6be08a; }
+.ping-ok .bars { color: var(--gold); }
+.ping-bad .bars { color: #ff8a80; }
+.check-option { display: flex; align-items: center; gap: 10px; margin: 12px 0; cursor: pointer; }
+.check-option input { width: 1.3em; height: 1.3em; min-height: auto; padding: 0; margin: 0; flex: none; accent-color: var(--gold); }
+.check-option span { font-weight: 400; }
+.open-rooms { list-style: none; margin: 8px 0 0; padding: 0; }
+.open-rooms li { display: flex; align-items: center; gap: 10px; justify-content: space-between; padding: 8px 12px; margin-bottom: 6px; background: var(--bg); border: 1px solid rgba(72, 227, 226, 0.2); border-radius: 3px; }
 .tag { color: var(--muted); font-size: 0.9rem; font-variant-numeric: tabular-nums; }
 ol.players { counter-reset: pos; }
 #ranking li::before { counter-increment: pos; content: counter(pos) "."; color: var(--muted); width: 1.4em; }

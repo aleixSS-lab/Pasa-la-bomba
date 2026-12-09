@@ -33,6 +33,7 @@
           <label class="mode-option"><input type="radio" name="mode" value="coinRush"><span class="mode-copy"><strong data-i18n="mode_coin_rush"></strong><small data-i18n="mode_coin_rush_desc"></small></span></label>
         </fieldset>
 
+        <label class="check-option"><input type="checkbox" id="public-room"><span data-i18n="public_room"></span></label>
         <button type="button" id="btn-create" class="primary" data-i18n="create_room"></button>
 
         <p class="separator" data-i18n="or_join"></p>
@@ -42,6 +43,15 @@
           <input id="code" type="text" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false">
           <button type="submit" id="btn-join" data-i18n="join_room"></button>
         </div>
+
+        <h2 id="open-rooms-title" data-i18n="open_rooms_title"></h2>
+        <div class="row">
+          <button type="button" id="btn-quick" class="primary" aria-describedby="quick-hint" data-i18n="quick_match"></button>
+          <button type="button" id="btn-refresh-rooms" data-i18n="refresh_rooms"></button>
+        </div>
+        <p id="quick-hint" class="note" data-i18n="quick_match_hint"></p>
+        <p id="open-rooms-status" class="note"></p>
+        <ul id="open-rooms" class="open-rooms" aria-labelledby="open-rooms-title"></ul>
       </form>
       <p id="error" class="error" role="alert"></p>
 
@@ -157,6 +167,9 @@
         <button type="button" id="btn-copy" data-i18n="copy"></button>
       </div>
       <p id="share-note" class="note"></p>
+
+      <label class="check-option"><input type="checkbox" id="lobby-public"><span data-i18n="public_room_lobby"></span></label>
+      <p id="public-note" class="note" hidden></p>
 
       <h2 id="lobby-count"></h2>
       <ul id="lobby-players" class="players"></ul>
