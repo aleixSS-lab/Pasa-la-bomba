@@ -179,7 +179,7 @@ const Sound = (() => {
     const button = document.getElementById('btn-sound');
     if (button) button.addEventListener('click', () => setEnabled(!enabled));
     render();
-    document.addEventListener('langchange', render);   // el «sí/no» sigue el idioma elegido
+    if (typeof document.addEventListener === 'function') document.addEventListener('langchange', render);   // el «sí/no» sigue el idioma elegido
     // Si el sonido ya estaba activado de otra visita, el contexto se crea en el primer gesto del usuario.
     if (enabled) {
       const unlock = () => { ensureContext(); window.removeEventListener('pointerdown', unlock, true); window.removeEventListener('keydown', unlock, true); };
