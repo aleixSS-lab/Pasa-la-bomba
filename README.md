@@ -44,7 +44,7 @@ Los tiempos y multiplicadores exactos están en [`server/config.js`](server/conf
 
 | Acción | Tecla |
 |---|---|
-| Moverse | **WASD** o **flechas** |
+| Moverse | **WASD** o **flechas** (se pueden cambiar en «Ajustes de accesibilidad») |
 | Esprint (con recarga) | **Espacio** |
 | Menús y sala de espera | **Tab** y **Enter** |
 

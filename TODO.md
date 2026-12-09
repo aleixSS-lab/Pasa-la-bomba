@@ -29,9 +29,9 @@ Lista de lo que queda por hacer en **Pasa la bomba**. Se amplía desde una conve
 
 ## Accesibilidad (`view-`, sin asignar)
 
-- [ ] Modo de alto contraste o paleta para daltónicos. *(Sesión 12.)*
-- [ ] Teclas configurables. *(Sesión 12.)*
-- [ ] Opción de texto más grande en el marcador. *(Sesión 12.)*
+- [x] Modo de alto contraste o paleta para daltónicos. *(Sesión 12; hecho en la sesión 27, ampliación 15.)*
+- [x] Teclas configurables. *(Sesión 12; hecho en la sesión 27, ampliación 15.)*
+- [x] Opción de texto más grande en el marcador. *(Sesión 12; hecho en la sesión 27, ampliación 15.)*
 
 ## Jugabilidad (`game-`, Aleix)
 
@@ -50,6 +50,8 @@ Lista de lo que queda por hacer en **Pasa la bomba**. Se amplía desde una conve
 
 - [x] El endpoint `GET /api/lan` no existía en el servidor: el enlace de invitación decía `localhost` si el máster entraba así. Solo afectaba al plan B del portátil. *(Sesiones 3 y 5; arreglado en la sesión 27, ampliación 5.)*
 - [x] Al volver a la sala de espera tras una partida, a veces no aparece el selector de mapas. *(Sesión 21; arreglado en la sesión 27, ampliación 8: no se reproduce, el selector de la sala de espera se añadió en la sesión 22.)*
+
+- [x] Posible doble bucle `requestAnimationFrame` en `stop()`/`start()` con la pestaña oculta, y `drawFloor` que dejaba cambiado el `lineCap`. *(Arreglado en la sesión 27, ampliación 15.)*
 
 ## Pruebas
 

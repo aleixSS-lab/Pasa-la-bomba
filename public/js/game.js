@@ -16,12 +16,19 @@ const Game = (() => {
     ruins: { floor: '#75cf7a', detail: '#a4e584', shade: '#55ad6c', obstacle: '#373552' },
   };
   const DARK = '#0d101a';
-  const DANGER = '#ff6b6b';
+  // Color de peligro (bomba, flechas, mecha urgente) según la paleta elegida en los ajustes; ver setPalette.
+  const PALETTE_DANGER = { normal: '#ff6b6b', contrast: '#d10025', colorblind: '#e6007e' };
+  let DANGER = PALETTE_DANGER.normal;
   const FUSE_URGENT_SECONDS = 5;   // aviso visual de la mecha (no es un valor de equilibrio: la bomba dura lo que diga el servidor)
-  const KEYS = {
-    ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down',
-    ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
-  };
+  // Teclas por defecto; el jugador puede cambiarlas en los ajustes (Settings → setKeys). Las flechas siempre mueven.
+  const DEFAULT_KEYS = { up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD', sprint: 'Space' };
+  const buildKeyMap = (k) => ({
+    ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right',
+    [k.up]: 'up', [k.down]: 'down', [k.left]: 'left', [k.right]: 'right',
+  });
+  let KEYS = buildKeyMap(DEFAULT_KEYS);
+  let sprintCode = DEFAULT_KEYS.sprint;
+  let rafId = 0;                    // bucle de dibujo pendiente (para no tener nunca dos a la vez)
 
   let canvas, ctx, map, gadgets, players, myId, sendInput, minimapWalls;
   let holderId = null;
@@ -69,12 +76,14 @@ const Game = (() => {
       window.addEventListener('keyup', onKey);
       window.addEventListener('blur', releaseKeys);
       lastTime = performance.now();
-      requestAnimationFrame(frame);
+      cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(frame);
     }
   }
 
   function stop() {
     running = false;
+    cancelAnimationFrame(rafId);   // con la pestaña oculta el cuadro pendiente no llega a ver running=false y el siguiente start() crearía un segundo bucle
     releaseBackground();
     window.removeEventListener('keydown', onKey);
     window.removeEventListener('keyup', onKey);
@@ -123,8 +132,8 @@ const Game = (() => {
   // ---------- Teclado ----------
 
   function onKey(e) {
-    // Espacio = esprint: se envía una sola petición por pulsación (mantenerla no la repite).
-    if (e.code === 'Space') {
+    // Esprint (Espacio por defecto): se envía una sola petición por pulsación (mantenerla no la repite).
+    if (e.code === sprintCode) {
       if (e.ctrlKey || e.altKey || e.metaKey) return;
       e.preventDefault();
       if (e.type === 'keydown' && !e.repeat && !isSpectator()) sendInput({ ...input, sprint: true });
@@ -163,7 +172,7 @@ const Game = (() => {
       spectator.y = clamp(spectator.y, 0, map.rows * map.tile);
     }
     draw(now);
-    requestAnimationFrame(frame);
+    rafId = requestAnimationFrame(frame);
   }
 
   function draw(now) {
@@ -418,7 +427,7 @@ const Game = (() => {
     off.height = hd * 2;
     const c = off.getContext('2d');
     c.scale(dpr, dpr);
-    c.lineCap = 'round';   // el contexto principal ya lo tiene así al dibujar los gadgets (lo deja drawFloor): se conserva el aspecto de la franja del escudo
+    c.lineCap = 'round';   // extremo redondo en todos los iconos (el aspecto de la franja del escudo depende de ello)
     paint(c, hd / dpr, hd / dpr);
     return { canvas: off, hd, size: (hd * 2) / dpr };
   }
@@ -496,6 +505,7 @@ const Game = (() => {
     const ty0 = Math.floor(top / T);
     const ty1 = Math.ceil((top + bh) / T) - 1;
     drawFloor(c, map.theme, Math.max(0, tx0 - 1), Math.min(map.cols - 1, tx1), Math.max(0, ty0 - 1), Math.min(map.rows - 1, ty1), T);
+    c.lineCap = 'round';   // los obstáculos y el resto del fondo se dibujaban con el extremo redondo que dejaba drawFloor: se pide aquí, a las claras, para que se vean igual
     for (let y = Math.max(0, ty0 - 1); y <= Math.min(map.rows - 1, ty1 + 1); y++) {
       for (let x = Math.max(0, tx0 - 1); x <= Math.min(map.cols - 1, tx1 + 1); x++) {
         if (map.walls[y][x] === '1') drawObstacle(c, map.theme, x * T, y * T, T, x, y);
@@ -548,6 +558,7 @@ const Game = (() => {
 
   // Césped, baldosas o dunas de las casillas [x0..x1] × [y0..y1] (índices de casilla).
   function drawFloor(c, theme, x0, x1, y0, y1, tile) {
+    const savedCap = c.lineCap;
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
       const n = noise(x, y, 3);
       const px = x * tile + 5 + noise(x, y, 4) * (tile - 14);
@@ -586,6 +597,7 @@ const Game = (() => {
         if (n < 0.08) { c.fillStyle = '#d9bf79'; c.beginPath(); c.arc(px + 16, py + 16, 1.6, 0, Math.PI * 2); c.fill(); }
       }
     }
+    c.lineCap = savedCap;   // no dejar el contexto cambiado a quien lo use después
   }
 
   function drawObstacle(c, theme, x, y, size, gx, gy) {
@@ -1451,5 +1463,19 @@ const Game = (() => {
 
   const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
 
-  return { start, stop, onState, onEvent, isSpectator, iconURL, COLORS, SHAPES, SYMBOLS };
+  // Teclas elegidas por el jugador: { up, down, left, right, sprint } con códigos de tecla (KeyW, Space...).
+  function setKeys(keys) {
+    const k = { ...DEFAULT_KEYS, ...keys };
+    KEYS = buildKeyMap(k);
+    sprintCode = k.sprint;
+    if (running) releaseKeys();   // por si había una tecla pulsada con el asignador anterior
+  }
+
+  // Paleta elegida: de momento cambia el color de peligro del canvas; los iconos precreados se rehacen.
+  function setPalette(name) {
+    DANGER = PALETTE_DANGER[name] || PALETTE_DANGER.normal;
+    resetSprites();
+  }
+
+  return { start, stop, onState, setKeys, setPalette, DEFAULT_KEYS, onEvent, isSpectator, iconURL, COLORS, SHAPES, SYMBOLS };
 })();

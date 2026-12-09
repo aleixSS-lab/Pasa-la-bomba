@@ -16,6 +16,7 @@ let sprintWasWaiting = false;
 let sprintKey = '';
 
 applyI18n();
+Settings.init();   // ajustes de accesibilidad guardados (colores, marcador grande, teclas); va después de applyI18n
 document.querySelectorAll('img[data-icon]').forEach((img) => { img.src = Game.iconURL(img.dataset.icon); });
 
 const setVisualTheme = (theme) => {
@@ -198,7 +199,7 @@ function renderHud(state) {
     li.classList.toggle('out', !s.alive);
     return li;
   }));
-  $('hint').textContent = t(Game.isSpectator() ? 'spectator_hint' : 'controls_hint');
+  $('hint').textContent = t(Game.isSpectator() ? 'spectator_hint' : 'controls_hint', Settings.keyVars());
 }
 
 // Cartel superior con la cuenta atrás de la bomba.
@@ -244,7 +245,7 @@ function renderSprint(state) {
   let text;
   if (active) text = t('sprint_active');
   else if (wait > 0) text = t('sprint_wait', { n: Math.ceil(wait) });
-  else text = t('sprint_ready');
+  else text = t('sprint_ready', Settings.keyVars());
   $('sprint-state').textContent = text;
   $('sprint-fill').style.width = `${Math.round((1 - Math.min(1, wait / sprintCooldown)) * 100)}%`;
   box.classList.toggle('ready', !active && wait === 0);

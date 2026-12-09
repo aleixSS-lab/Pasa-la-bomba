@@ -366,3 +366,64 @@ body.playing main { padding: 0; display: block; height: 100%; }
 }
 
 [hidden] { display: none !important; }
+
+/* ---------- Ajustes de accesibilidad (js/settings.js) ---------- */
+.settings { margin-top: 18px; padding: 8px 12px 12px; border: 1px solid var(--line); border-radius: 4px; }
+.settings summary { padding: 6px 0; font-weight: 700; cursor: pointer; }
+.palette-picker { grid-template-columns: 1fr; }
+.check-option { display: flex; align-items: center; gap: 10px; min-height: 44px; margin: 12px 0 0; font-weight: 600; cursor: pointer; }
+.check-option input { flex: none; width: 22px; min-height: 0; height: 22px; margin: 0; accent-color: var(--gold); }
+.key-settings { margin: 12px 0 0; padding: 10px; border: 1px solid var(--line); border-radius: 4px; }
+.key-settings legend { padding: 0 6px; font-weight: 700; }
+.key-list { list-style: none; margin: 10px 0; padding: 0; }
+.key-list li { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
+.key-list button { min-width: 140px; min-height: 40px; }
+
+/* Texto grande en el marcador de jugadores */
+body.big-hud .hud { width: min(340px, calc(100vw - 24px)); max-height: calc(100vh - 24px); overflow-y: auto; }
+body.big-hud .hud.coin-mode { width: min(440px, calc(100vw - 24px)); }
+body.big-hud .hud li { padding: 6px 12px; font-size: 1.45rem; }
+body.big-hud .hud .symbol { font-size: 1.6rem; }
+body.big-hud .hud .hud-icon { width: 30px; height: 30px; }
+
+/* Alto contraste: negro y blanco con bordes marcados. Las variables se redefinen también para los menús (que ya las cambian en body:not(.playing)). */
+html[data-palette="contrast"] body,
+html[data-palette="contrast"] body:not(.playing) {
+  --bg: #000;
+  --card: #000;
+  --line: #fff;
+  --text: #fff;
+  --muted: #f0f0f0;
+  --gold: #ffe600;
+  --dark: #000;
+  --error: #ffb3b3;
+  --focus: #ffe600;
+  --danger: #ff6b6b;
+}
+html[data-palette="contrast"] body[data-theme]:not(.playing) { background: #000; }
+html[data-palette="contrast"] body[data-theme]:not(.playing)::before { display: none; }
+html[data-palette="contrast"] body:not(.playing) button { background: #000; border-color: #fff; }
+html[data-palette="contrast"] body:not(.playing) button:hover { background: #333; border-color: #ffe600; }
+html[data-palette="contrast"] body:not(.playing) button.primary { color: #000; background: #ffe600; border-color: #fff; box-shadow: none; }
+html[data-palette="contrast"] body:not(.playing) input:not([type="radio"]):not([type="color"]),
+html[data-palette="contrast"] body:not(.playing) select { border-color: #fff; }
+html[data-palette="contrast"] body:not(.playing) .map-picker,
+html[data-palette="contrast"] body:not(.playing) .skin-picker,
+html[data-palette="contrast"] body:not(.playing) .mode-picker,
+html[data-palette="contrast"] body:not(.playing) .players li { border-color: #fff; }
+html[data-palette="contrast"] .hud li,
+html[data-palette="contrast"] .hud.coin-mode li,
+html[data-palette="contrast"] .banner,
+html[data-palette="contrast"] .sprint,
+html[data-palette="contrast"] .hint,
+html[data-palette="contrast"] .toast { background: #000; border: 2px solid #fff; }
+html[data-palette="contrast"] .hud li.bomb,
+html[data-palette="contrast"] .banner.danger { border-color: #fff; }
+
+/* Para daltónicos: sin rojo ni verde como señal; el peligro en magenta y el foco en amarillo. */
+html[data-palette="colorblind"] body,
+html[data-palette="colorblind"] body:not(.playing) {
+  --danger: #ff5cc0;
+  --error: #ffd166;
+  --focus: #ffe14d;
+}

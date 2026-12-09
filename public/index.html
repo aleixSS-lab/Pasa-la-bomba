@@ -45,6 +45,31 @@
       </form>
       <p id="error" class="error" role="alert"></p>
 
+      <!-- Ajustes de accesibilidad: se guardan en este navegador (js/settings.js) -->
+      <details id="settings" class="settings">
+        <summary data-i18n="settings_title"></summary>
+        <fieldset class="mode-picker palette-picker">
+          <legend data-i18n="palette_title"></legend>
+          <label class="mode-option"><input type="radio" name="palette" value="normal" checked><span class="mode-copy"><strong data-i18n="palette_normal"></strong><small data-i18n="palette_normal_desc"></small></span></label>
+          <label class="mode-option"><input type="radio" name="palette" value="contrast"><span class="mode-copy"><strong data-i18n="palette_contrast"></strong><small data-i18n="palette_contrast_desc"></small></span></label>
+          <label class="mode-option"><input type="radio" name="palette" value="colorblind"><span class="mode-copy"><strong data-i18n="palette_colorblind"></strong><small data-i18n="palette_colorblind_desc"></small></span></label>
+        </fieldset>
+        <label class="check-option"><input type="checkbox" id="opt-big-hud"><span data-i18n="big_hud_label"></span></label>
+        <fieldset class="key-settings" aria-describedby="keys-note">
+          <legend data-i18n="keys_title"></legend>
+          <p id="keys-note" class="note" data-i18n="keys_note"></p>
+          <ul id="key-list" class="key-list">
+            <li><span data-i18n="key_up"></span><button type="button" data-action="up"></button></li>
+            <li><span data-i18n="key_left"></span><button type="button" data-action="left"></button></li>
+            <li><span data-i18n="key_down"></span><button type="button" data-action="down"></button></li>
+            <li><span data-i18n="key_right"></span><button type="button" data-action="right"></button></li>
+            <li><span data-i18n="key_sprint"></span><button type="button" data-action="sprint"></button></li>
+          </ul>
+          <button type="button" id="btn-keys-reset" data-i18n="keys_reset"></button>
+          <p id="keys-status" class="note" role="status"></p>
+        </fieldset>
+      </details>
+
       <h2 data-i18n="how_title"></h2>
       <ul id="how-bomb" class="how">
         <li data-i18n="how_1"></li>
@@ -63,12 +88,12 @@
             <li><img data-icon="clock" alt=""><span data-i18n="gadget_desc_clock"></span></li>
           </ul>
         </li>
-        <li data-i18n="how_4"></li>
+        <li data-i18n="how_4" data-keys></li>
         <li data-i18n="how_5"></li>
       </ul>
       <ul id="how-coin" class="how" hidden>
         <li data-i18n="how_coin_1"></li>
-        <li data-i18n="how_coin_2"></li>
+        <li data-i18n="how_coin_2" data-keys></li>
         <li data-i18n="how_coin_3"></li>
       </ul>
     </section>
@@ -162,7 +187,7 @@
       </div>
       <div class="hint">
         <p id="round-info" class="round-info"></p>
-        <p id="hint" data-i18n="controls_hint"></p>
+        <p id="hint" data-i18n="controls_hint" data-keys></p>
         <ul class="legend">
           <li><img data-icon="trap" alt=""><span data-i18n="gadget_trap"></span></li>
           <li><img data-icon="gum" alt=""><span data-i18n="gadget_gum"></span></li>
@@ -207,6 +232,7 @@
   <script src="socket.io/socket.io.js"></script>
   <script src="js/i18n.js"></script>
   <script src="js/game.js"></script>
+  <script src="js/settings.js"></script>
   <script src="js/main.js"></script>
 </body>
 </html>
