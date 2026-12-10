@@ -45,6 +45,13 @@ function lanzar(env, cwd) {
   return { proc, listo, salida: () => salida };
 }
 
+// Cierra el proceso y espera a que termine de verdad: en Windows, mientras no ha terminado,
+// su carpeta de trabajo sigue ocupada y no se puede borrar (EPERM).
+function cerrar(proc) {
+  if (proc.exitCode !== null || proc.signalCode !== null) return Promise.resolve();
+  return new Promise((resolve) => { proc.once('exit', resolve); proc.kill(); });
+}
+
 async function main() {
   console.log('G) Versión .exe (punto de entrada y carpeta del cliente configurable)');
   const trabajo = fs.mkdtempSync(path.join(os.tmpdir(), 'pasa-exe-'));
@@ -75,11 +82,12 @@ async function main() {
     const b = lanzar({ PORT: String(port), PUBLIC_DIR: recursos }, trabajo);
     await b.listo;
     assert.ok(/ocupado/.test(b.salida()), `no avisa del puerto ocupado: ${b.salida()}`);
-    b.proc.kill();
+    await cerrar(b.proc);
     ok('si el puerto está ocupado lo explica en vez de cerrarse con un error');
   } finally {
-    a.proc.kill();
-    fs.rmSync(trabajo, { recursive: true, force: true });
+    await cerrar(a.proc);
+    // Por si Windows tarda un instante más en soltar la carpeta, el borrado se reintenta.
+    fs.rmSync(trabajo, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   }
 
   // El servidor sin PUBLIC_DIR sigue sirviendo el cliente de siempre.
