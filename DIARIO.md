@@ -1731,6 +1731,96 @@ Se pidieron expresamente el sonido, el catalán, el `.exe` y el ajuste de lupas 
 **Problema:** con la letra ancha, el nombre del jugador con bomba se aplastaba en el marcador (210 px). Se ensanchó el marcador a 270 px en este modo y la etiqueta baja de línea si no cabe.
 **Qué se probó:** capturas en el navegador de la portada y de una partida con bots en alto contraste, sin errores de consola. No se midió con un lector de pantalla ni con una herramienta de contraste.
 
+
+### Ampliación 28 de la sesión 27 — Iconos animados en «Cómo se juega»
+
+**Autor:** Aleix.
+**Herramienta:** Claude (Cowork) con subagente, modelo Sonnet 5.5.
+**Qué se pidió:** iconos animados en «Cómo se juega» (listas `#how-bomb` y `#how-coin`): una animación CSS sutil por gadget, sin librerías, desactivada con `prefers-reduced-motion`, sin cambiar lo que leen los lectores de pantalla y válida con las tres paletas (rama `view-iconos-animados`).
+**Qué se hizo:**
+- `public/css/style.css`: bloque `@media (prefers-reduced-motion: no-preference)` con una animación por icono (`how-trap`: se cierra; `how-gum`: se estira; `how-boost`: pulsa; `how-lens`: se mueve; `how-magnet`: atrae; `how-ice`: brilla; `how-shield`: late; `how-clock`: gira) y sus `@keyframes`. Solo `transform` y `filter`.
+- `test/iconos-animados.js` (nuevo, enlazado en `npm test`): comprueba que los 8 gadgets tienen animación bajo `no-preference` y que todos los iconos son `alt=""`.
+- `CLAUDE.md` y `TODO.md` («sesión 27, ampliación 20»).
+**Decisiones y por qué:**
+- Se activan solo con `no-preference` en vez de anularlas con `reduce`: así, si el navegador no informa, no hay movimiento.
+- Sin colores propios (el brillo del hielo usa `currentColor` y `brightness`), así que funciona igual con la paleta normal, la de alto contraste y la de daltónicos.
+- En `main` no existe aún un ajuste de «reducir efectos» (otra rama lo añade); no se ha inventado uno aquí, queda anotado en `CLAUDE.md` para anular también estas animaciones con él.
+- Las leyendas de dentro de la partida (`.hint .legend`) no se animan: solo las de la pantalla de inicio.
+**Qué se probó:** `npm test` completo, sin fallos. Con Playwright (puerto 3457): con `reducedMotion: no-preference` los 8 iconos tienen su animación (paleta normal y alto contraste); con `reduce`, `animation-name: none` en todos; sin errores de consola.
+**Qué falló:** mi primer commit se hizo en un clon compartido y arrastró cambios sin confirmar de otra rama (partículas de explosión); lo deshice y rehíce el parche en un clon limpio (solo 4 archivos y 1 nuevo). No se probó la paleta de daltónicos en navegador (las animaciones no usan color).
+**Pendiente de investigar por el alumno:** `@keyframes` y `animation-timing-function`; por qué animar solo `transform`/`filter` es barato; la media query `prefers-reduced-motion` y por qué es una norma de accesibilidad (WCAG 2.3.3).
+**Siguiente paso:** si se crea un ajuste «reducir efectos», anular también estas animaciones.
+
+### Ampliación 29 de la sesión 27 — Explosión con partículas y temblor
+
+**Autor:** Aleix.
+**Herramienta:** Claude (Cowork) con subagente, modelo Sonnet 5.5.
+**Qué se pidió:** explosión con partículas y pequeño temblor de pantalla al llegar el evento `game_event` `explosion` (rama `view-explosion-particulas`), con los colores de cada tipo de bomba, ligera, sin romper la caché del fondo ni la optimización del dibujo, y desactivable con `prefers-reduced-motion` y con una opción «Reducir efectos» en los ajustes de accesibilidad.
+**Qué se hizo:**
+- `public/js/game.js`: `onEvent` crea hasta 40 chispas en un grupo fijo de 96 (`Float32Array`, sin arrays nuevos al dibujar) con tres tonos por tipo de bomba (`BLAST_COLORS`: azul congelante, naranja explosiva, dorado normal; el anillo usa el primero). `drawParticles` hace un pase por color y descarta las que quedan fuera de pantalla. El temblor dura 260 ms, 5 px, decae al cuadrado y solo suma un desplazamiento entero a `originX/originY`, así que `drawBackground` copia la caché desde otro punto sin invalidarla.
+- El temblor solo arranca si la explosión cae dentro de la pantalla (con margen de 80 px).
+- `public/js/settings.js` + `index.html`: ajuste `reduceFx` (casilla «Reducir efectos»), guardado con los demás; `Game.setReduceEffects`. Con él o con `prefers-reduced-motion` no hay chispas ni temblor; el anillo se mantiene.
+- `i18n.js`: `reduce_fx_label` en es, ca y en. `test/ajustes.js`, `CLAUDE.md`, `README.md`, `TODO.md` (sesión 27, ampliación 16).
+**Qué se probó:** `npm test` completo (incluye idiomas). Playwright: partida con bots y explosiones reales y explosiones inyectadas de los tres tipos (capturas con chispas del color correcto; con «Reducir efectos» solo el anillo; con `reducedMotion: reduce` sin errores), 0 errores de consola.
+**Medidas** (CPU 4×, mapa Grande 1100×760, 6 bots, explosión inyectada cada 350 ms durante 10 s, 3 repeticiones alternadas): FPS antes 60,0 / 59,0 / 59,9; después 59,6 / 59,7 / 59,1; p95 del intervalo ~21-22 ms en los dos casos. Sin diferencia apreciable (el equipo comparte CPU, hay ruido).
+**Problemas:** la primera captura con explosiones reales no enseñaba chispas (la explosión caía fuera de la vista y a 120 ms eran pequeñas); se subió el tamaño a 3-6 px y se comprobó inyectando la explosión en la posición del jugador. El temblor no se ha podido medir por captura (dura 260 ms); se revisó leyendo el código y el origen. El temblor también mueve los objetos del mundo pero no las flechas de los bordes ni el HUD (van en coordenadas de pantalla), diferencia de ≤5 px y durante 0,26 s.
+- Incidente: la carpeta `/home/claude/w/pasa-la-bomba` la usó también el subagente de `view-iconos-animados` (cambió de rama con mis cambios sin confirmar), y mi primer commit se hizo en su rama mezclado con los suyos. Se rehízo en un clon propio (`/home/claude/w/mine`, rama `view-explosion-particulas`) solo con mis archivos y se devolvió esa carpeta a su estado (sus cambios sin confirmar intactos, mi commit retirado).
+**Pendiente de investigar por el alumno:** qué es un grupo de objetos (object pool) y por qué evita trabajo al recolector de basura; `Float32Array`; por qué el temblor es peligroso para algunas personas (vestibular) y qué dice `prefers-reduced-motion`.
+
+### Ampliación 30 de la sesión 27 — Gadgets nuevos: intercambio y moneda doble
+
+**Autor:** Aleix.
+**Herramienta:** Claude (Cowork) con subagente, modelo Sonnet 5.5.
+**Qué se pidió:** dos gadgets nuevos con reglas sencillas y justas (rama `game-gadgets-nuevos`), hechos como los actuales y equilibrados con `scripts/simular-gadgets.js`.
+**Qué se hizo:**
+- **Intercambio** (solo Pasa la bomba, `SWAP_*` en `config.js`): quien lo pisa cambia de sitio con un jugador vivo al azar que no lleve bomba (aunque quien lo pisa sí la lleve) ni esté en un estanque; los dos quedan 1 s sin poder recibir la bomba. Sin candidato se gasta sin efecto.
+- **Moneda doble** (solo Coin Rush, `DOUBLE_*`): 5 s en los que cada moneda vale 2 (también en las estadísticas). Efecto «d» en `state`.
+- Servidor (`server/game.js`, `config.js`): ambos con cantidad proporcional a las casillas libres (0,61 por cada 100, como escudo e imán); el evento `gadget` del intercambio lleva `with`, `a` y `b`, y el evento `coin` lleva `value`.
+- Cliente: iconos dibujados por código (disco violeta con dos flechas cruzadas; moneda dorada con un 2), aro dorado con moneda doble, anillos violeta y salto sin deslizamiento al intercambiar, sonidos nuevos `swap` y `coin2` (`sound.js`), leyenda de «Cómo se juega» y de la partida, y textos en ca, en y es (descripción, nombre, avisos para quien cambia y para el otro jugador, «+2 monedas»).
+- Pruebas: `test/smoke.js` (cantidades, solo en su modo, intercambio con y sin candidatos, el portador no se mueve, inmunidad, moneda doble 2 y 1, media del mapa Normal) y `test/sonido.js`. `scripts/simular-gadgets.js` imprime una tabla nueva con los dos. Documentado en `CLAUDE.md`, `README.md` y `TODO.md`.
+**Decisiones y por qué:**
+- De las ideas dadas, solo estas dos: el intercambio da una jugada nueva a quien huye (cortar una persecución) y una incertidumbre al portador, con reglas de una frase; la moneda doble es la forma más simple de dar a Coin Rush una decisión de ruta (¿voy a por ella?). El portal ya lo cubren los estanques; la niebla y el salto exigen cambiar la vista o el movimiento y son más difíciles de explicar y de hacer accesibles (niebla perjudica a quien ya ve poco); quedan apuntados en `TODO.md`.
+- Por qué el intercambio nunca es con un portador: así no sirve para ponerse junto a la bomba ni para librarse de ella; y la inmunidad de 1 s a los dos evita que alguien reciba la bomba por culpa del azar de otro (el cambio pone a un jugador al azar al lado del portador).
+- Se excluyen los jugadores dentro de un estanque porque al aparecer ahí el que pisa el gadget se teletransportaría.
+- Los bots no buscan ninguno de los dos (como con lupas e imanes). Probé a que fueran a por la moneda doble a 5 casillas o menos: la recogían 5 a 12 veces por jugador y partida, y daba un 70-90 % de monedas de más, así que lo quité.
+**Equilibrio** (`node scripts/simular-gadgets.js --partidas=8 --jugadores=2,4,8`, semilla 1, bots que no los buscan, así que son un suelo): moneda doble, 1,5 a 2,5 recogidas por jugador y partida en Normal y Grande, que son entre un 10 y un 15 % más de monedas (cerca de lo que da el imán); intercambio, 0,3 a 0,8 recogidos por jugador y partida, y con 2 jugadores casi nunca tiene con quién cambiar (el otro es el portador). No toqué valores.
+**Qué falló y cómo se arregló:**
+- Mi primera prueba del intercambio colocaba a los jugadores en el centro del mapa, donde hay un estanque: se teletransportaban. Los coloco ahora en las posiciones de `arena()`.
+- La moneda doble hizo aparecer un fallo intermitente en una prueba antigua de Coin Rush (`coins === 1`): un gadget justo donde estaba la moneda de la prueba, y ahora podía ser una moneda doble. Y en mi prueba de la moneda doble, las monedas que reaparecían al azar podían caer sobre el jugador. Ahora se limpian los gadgets y `pendingCoins` en esas pruebas; `test/smoke.js` pasó 10 veces seguidas.
+- Prueba en el navegador (Playwright, puerto propio 4893): páginas sin errores de consola, iconos nuevos bien dibujados, partida de cada modo con un bot. (Al principio usé el puerto 4871 y estaba ocupado por otro servidor: el cliente no tenía mis cambios; no se cierra ningún proceso ajeno.) No he comprobado con dos personas reales el aspecto del intercambio.
+**Pendiente de investigar por el alumno:** probar con 3 o 4 jugadores si 1 s de inmunidad al cambiar es suficiente, y si una moneda doble de 5 s en el mapa Pequeño (solo hay una) es muy fácil de acaparar; cómo se hace un icono con `canvas` sin copiar uno de marca.
+
+### Ampliación 31 de la sesión 27 — Jugadores más distinguibles
+
+**Autor:** Aleix.
+**Herramienta:** Claude (Cowork) con subagente, modelo Sonnet 5.5.
+**Qué se pidió:** que los jugadores se distingan mejor en el mapa (TODO, sesiones 4 y 12; rama `view-jugadores-distinguibles`): apodo siempre legible, marca clara de «tú», diferencia por forma además de por color (también en alto contraste y daltónicos) y buen aspecto con 8 jugadores y bots. Sin tocar reglas ni red, y sin perder rendimiento.
+**Qué se hizo:**
+- `public/js/game.js`: cada jugador se dibuja con dos imágenes precreadas (`playerSprite` y `labelSprite`, con la misma `makeSprite`/`blit` de la optimización, que ahora admite imágenes rectangulares). Se guardan en dos `Map` con clave y se vacían en `resetSprites()`; cada cuadro solo las copia.
+- Rótulo del apodo según la paleta: normal, texto con contorno oscuro; alto contraste, fondo negro con borde blanco y letra algo mayor; daltónicos, fondo oscuro con borde del color del jugador.
+- «Tú»: aro amarillo alrededor de la figura y flecha amarilla bajo tu rótulo; te dibujas el último para quedar encima si se amontonan. En el minimapa, tu marca es algo mayor y con borde amarillo.
+- Bots: robotito dibujado delante del nombre (el cliente los reconoce por el id `bot-…`; el servidor no envía nada nuevo).
+- Alto contraste y daltónicos: disco blanco con el número del jugador (1 a 8) sobre la figura, para distinguir a quien repite figura o elige colores parecidos sin depender del color.
+- `Game.playerMarks` (lógica pura), `test/jugadores.js` (nuevo, en `npm test`), `CLAUDE.md`, `README.md` y `TODO.md`. No hay textos nuevos, así que `i18n.js` no cambia.
+**Decisiones y por qué:**
+- La figura y el color los elige cada jugador y el servidor permite repetirlos; como no se debe tocar la red, el dorsal (el `index` de la sala, único) es lo que garantiza que dos jugadores nunca sean idénticos.
+- El dorsal primero iba dentro de la figura con un halo; en la estrella, la cruz y el triángulo no se leía. Se cambió por un disco blanco, que se lee sobre cualquier figura.
+- Con la paleta normal no hay dorsal: figura, color, rótulo y marca «tú» bastan y se evita ruido visual.
+**Qué se probó:**
+- `npm test` completo (con `flock`) en verde, y la prueba nueva comprueba con un canvas falso que, con 8 jugadores y las 3 paletas, no se crean imágenes ni se escribe texto en los cuadros siguientes al primero.
+- Playwright (puerto propio, sin errores de consola): 8 jugadores (2 personas y 6 bots) en los tres tamaños de mapa × tres paletas (9 capturas), y 9 capturas con los 8 jugadores amontonados y dos estrellas iguales (peor caso) más una a 390 px con `devicePixelRatio` 2. Capturas en `/mnt/user-data/outputs/jugadores/`.
+- Coste de `draw` con 8 jugadores juntos (1100×700, mapa normal): ~0,3 a 0,9 ms antes y ~0,3 a 0,9 ms ahora a CPU 1× (ruido mayor que la diferencia); 1,2 a 1,5 ms antes y 1,1 a 1,3 ms ahora a CPU 4×.
+**Qué falló y cómo se arregló:**
+- La primera comprobación de capturas con partidas reales no enseñaba jugadores juntos; se hizo un script que arranca `Game` con datos inventados y los 8 amontonados.
+- Un servidor arrancado en segundo plano con un subshell sencillo murió al acabar la llamada; se relanzó con `setsid`.
+- Limitación conocida: si varios jugadores se solapan, sus rótulos se tapan entre sí (el tuyo queda siempre encima); no se hizo reubicación automática de rótulos.
+**Pendiente de investigar por el alumno:** contraste de color (WCAG) de rótulos y aros sobre los tres fondos; qué es una imagen precreada (sprite) en canvas y por qué copiarla es más barato que repintar; `devicePixelRatio`.
+**Siguiente paso:** si en las pruebas con personas los rótulos se tapan demasiado, separar rótulos que se solapan; y probar las paletas con alguien daltónico.
+
+### Ampliación 32 de la sesión 27 — Integración de las cuatro ramas de funciones
+
+Cuatro subagentes trabajaron en paralelo; se juntaron en `game-extras2-integrados` con `git am -3 --exclude=node_modules`. Conflictos: el color del anillo de explosión (las partículas usan una tabla `BLAST_COLORS` y el gadget de intercambio necesitaba un color propio, así que se añadió `swap` a la tabla), la lista de funciones públicas de `game.js` (`setReduceEffects` y `playerMarks`), la línea `npm test` de `package.json` y `CLAUDE.md`. `npm test` pasa; una comprobación de monedas de `test/smoke.js` falló una vez por azar (tolerancia de 1,5 sobre 30 mapas) y pasó 3 de 3 al repetirla, conviene ensanchar esa tolerancia. En el navegador, con 8 jugadores en alto contraste, se ven el rótulo y el aro de «tú», el gadget de intercambio en la leyenda y no hay errores de consola. Sin probar con personas reales: el temblor (dura 0,26 s), el equilibrio del intercambio con 2 jugadores y el aspecto de las animaciones de los iconos con lector de pantalla.
+
 ---
 
 ## Sesión 28 — 2026-11-30 — Interfaz transparente, minimapa oculto al portador, lupa e imán
