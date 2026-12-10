@@ -32,14 +32,15 @@ function pedir(port, ruta) {
   });
 }
 
-// Lanza la entrada y espera a que escriba «en marcha» (o a que termine).
+// Lanza la entrada y espera a que escriba «en marcha» con la dirección local (o a que termine). La salida llega a trozos:
+// esperar solo a «en marcha» hacía que a veces se comprobara antes de que llegara la línea con la dirección.
 function lanzar(env, cwd) {
   const proc = spawn(process.execPath, [ENTRADA], { cwd, env: { ...process.env, NO_BROWSER: '1', ...env }, stdio: ['pipe', 'pipe', 'pipe'] });
   let salida = '';
   proc.stdout.on('data', (c) => { salida += c; });
   proc.stderr.on('data', (c) => { salida += c; });
   const listo = new Promise((resolve) => {
-    const t = setInterval(() => { if (/en marcha|ocupado|No se ha podido/.test(salida)) { clearInterval(t); resolve(); } }, 50);
+    const t = setInterval(() => { if (/en marcha[\s\S]*http:\/\/localhost:\d+|ocupado|No se ha podido/.test(salida)) { clearInterval(t); resolve(); } }, 50);
     proc.once('exit', () => { clearInterval(t); resolve(); });
   });
   return { proc, listo, salida: () => salida };

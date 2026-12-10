@@ -2329,6 +2329,7 @@ Cuatro subagentes trabajaron en paralelo; se juntaron en `game-extras2-integrado
 
 - El `.exe` no servía el cliente de Socket.IO (ver arriba). `test/exe.js` no lo detectaba porque prueba el punto de entrada con Node, no el `.exe` construido.
 - La ventana del `.exe` enseña tres IP «de la red local» en el portátil de Aleix: dos son adaptadores virtuales con nombres genéricos («Ethernet 3» y «Ethernet 4»), que el filtro de `/api/lan` no puede reconocer por el nombre. La buena es la de la Wi-Fi. No se ha cambiado; queda anotado.
+- Al pedir la fusión, `test/exe.js` falló una vez con «no enseña la dirección local»: la salida del servidor llega a trozos y la prueba comprobaba en cuanto veía «en marcha», a veces antes de la línea con la dirección. Ahora espera también a esa línea.
 
 **Pendiente de investigar por el alumno:** qué hace pkg con los archivos que el programa lee del disco (el «snapshot») y por qué no ve las rutas que se calculan al ejecutar; qué guarda `package-lock.json`.
 
