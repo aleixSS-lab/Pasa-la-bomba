@@ -44,7 +44,8 @@ Lista de lo que queda por hacer en **Pasa la bomba**. Se amplía desde una conve
 - [x] Indicador de ping junto al apodo, en la sala de espera y el marcador. *(Sesión 12; hecho en la sesión 27, ampliación 14.)*
 - [x] Lista de salas abiertas o «partida rápida». Salas privadas por defecto; el máster las marca públicas. *(Sesión 12; hecho en la sesión 27, ampliación 14.)*
 - [x] Reconexión: al refrescar la página, volver a la misma sala. *(Sesión 12; hecho en la sesión 27, ampliación 15.)*
-- [x] Modo espectador o proyector, para enseñar la partida en la exposición: versión mínima, entrar a una sala en curso solo para mirar (`?espectador=1` o botón). *(Sesión 12; hecho en la sesión 27, ampliación 15.)* - [x] Modo proyector (pantalla completa, cámara que sigue la acción, sin teclas): enlace `?sala=XXXX&proyector=1`. *(Hecho en la sesión 43.)*
+- [x] Modo espectador o proyector, para enseñar la partida en la exposición: versión mínima, entrar a una sala en curso solo para mirar (`?espectador=1` o botón). *(Sesión 12; hecho en la sesión 27, ampliación 15.)*
+- [x] Modo proyector (pantalla completa, cámara que sigue la acción, sin teclas): enlace `?sala=XXXX&proyector=1`. *(Hecho en la sesión 43.)*
 
 ## Fallos (`fix-`)
 
