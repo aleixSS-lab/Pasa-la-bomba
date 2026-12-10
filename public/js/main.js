@@ -15,8 +15,10 @@ let sprintCooldown = 1;  // segundos totales de esprint + recarga (los envía el
 let sprintWasWaiting = false;
 let sprintKey = '';
 let spectating = false;  // estás mirando una partida sin jugar
-let watchCode = new URLSearchParams(location.search).get('espectador') === '1'
-  ? (new URLSearchParams(location.search).get('sala') || '').toUpperCase().slice(0, 4) : '';   // sala que se mira (enlace ?sala=XXXX&espectador=1)
+const urlParams = new URLSearchParams(location.search);
+const projector = urlParams.get('proyector') === '1';   // modo proyector (?sala=XXXX&proyector=1): espectador sin leyenda ni esprint
+let watchCode = urlParams.get('espectador') === '1' || projector
+  ? (urlParams.get('sala') || '').toUpperCase().slice(0, 4) : '';   // sala que se mira (enlace ?sala=XXXX&espectador=1)
 
 // Token de sesión para volver a la misma sala tras refrescar la página (solo vive en esta pestaña).
 const SESSION_KEY = 'bomba-session';
@@ -86,6 +88,7 @@ function show(name) {
   screen = name;
   for (const s of ['home', 'lobby', 'game', 'results']) $(`screen-${s}`).hidden = s !== name;
   document.body.classList.toggle('playing', name === 'game');
+  if (name !== 'game') document.body.classList.remove('projector');
   if (name === 'home') setVisualTheme(homeTheme());
   watchOpenRooms();
   // Llevar el foco al título de la pantalla nueva ayuda a teclado y lectores de pantalla.
@@ -548,6 +551,18 @@ function spectate(code) {
 }
 $('btn-spectate').addEventListener('click', () => spectate($('code').value.trim().toUpperCase()));
 
+// Pantalla completa para el espectador (proyector en clase). El texto cambia al entrar y salir, también con Esc.
+function renderFullscreen() {
+  const key = document.fullscreenElement ? 'fullscreen_off' : 'fullscreen_on';
+  $('btn-fullscreen').dataset.i18n = key;
+  $('btn-fullscreen').textContent = t(key);
+}
+$('btn-fullscreen').addEventListener('click', () => {
+  const done = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+  if (done && done.catch) done.catch(() => {});
+});
+document.addEventListener('fullscreenchange', renderFullscreen);
+
 // ---------- Mensajes del servidor ----------
 
 // Al conectar (también al reconectar tras un corte): volver a la sala con el token guardado o, si no hay, seguir mirando.
@@ -616,6 +631,8 @@ socket.on('game_start', (data) => {
   // La leyenda solo muestra los objetos propios del modo que se juega.
   document.querySelectorAll('#screen-game .legend [data-mode]').forEach((li) => { li.hidden = li.dataset.mode !== data.mode; });
   spectating = Boolean(data.spectating);
+  document.body.classList.toggle('projector', spectating && projector);
+  $('btn-fullscreen').hidden = !spectating || !document.fullscreenEnabled;
   show('game');
   Game.start(data, socket.id, (input) => socket.emit('input', input));
   Sound.reset();

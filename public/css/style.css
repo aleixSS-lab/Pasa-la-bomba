@@ -513,3 +513,17 @@ html[data-palette="colorblind"] body:not(.playing) {
   font-size: 0.9rem;
 }
 .sound-toggle[aria-pressed="true"] { border-color: var(--gold); box-shadow: 0 0 0 2px var(--gold); }
+
+/* Modo proyector (espectadores): botón de pantalla completa bajo el de sonido; con ?proyector=1 se quitan
+   la leyenda y el esprint para que en la pantalla grande se vea sobre todo el mapa. */
+.fullscreen-toggle {
+  position: fixed;
+  top: 64px;
+  right: 12px;
+  z-index: 30;
+  min-height: 44px;
+  padding: 6px 14px;
+  font-size: 0.9rem;
+}
+body.projector #screen-game .sprint,
+body.projector #screen-game .hint { display: none; }

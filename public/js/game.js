@@ -63,6 +63,8 @@ const Game = (() => {
   let pulled = [];                  // monedas que el imán está atrayendo (solo animación)
   let overlays = [];                // paneles de la interfaz que flotan sobre el mapa
   const spectator = { x: 0, y: 0 }; // cámara libre cuando estás eliminado
+  const AUTO_CAM_IDLE_MS = 4000;    // sin tocar las teclas, la cámara del espectador vuelve sola a seguir la acción
+  let manualCamAt = -1e9;           // última vez que el espectador movió la cámara a mano
   const onScreen = [];              // dónde cae cada jugador vivo en la pantalla (se reutiliza en cada cuadro)
   const view = { tx: 0, ty: 0, dpr: 1 };   // desplazamiento de la cámara y píxeles por unidad del cuadro que se dibuja
   const gadgetSprites = {};         // imagen precreada de cada tipo de gadget (con su sombra)
@@ -89,6 +91,7 @@ const Game = (() => {
     players = new Map(data.players.map((p) => [p.id, { ...p, drawX: p.x, drawY: p.y }]));
     // Un espectador (que no está en la partida) empieza mirando el centro del mapa.
     if (!players.has(id)) Object.assign(spectator, { x: map.cols * map.tile / 2, y: map.rows * map.tile / 2 });
+    manualCamAt = -1e9;
     minimapWalls = buildMinimap();
     releaseBackground();   // el mapa es nuevo: la caché del anterior ya no vale
     resetSprites();
@@ -211,6 +214,21 @@ const Game = (() => {
     shake.y = Math.round(Math.cos(t * 0.073) * shake.amp * fade * fade);
   }
 
+  // A quién sigue la cámara automática del espectador: el portador de la primera bomba; en Coin Rush (o en la pausa
+  // entre bombas), quien lleva más monedas o, si no, el primer jugador vivo. Sin crear nada: se recorre el mapa.
+  function actionFocus() {
+    for (let i = 0; i < bombs.length; i++) {
+      const p = bombs[i].holder !== null ? players.get(bombs[i].holder) : null;
+      if (p && p.alive) return p;
+    }
+    let best = null;
+    for (const p of players.values()) {
+      if (!p.alive) continue;
+      if (!best || (p.coins || 0) > (best.coins || 0)) best = p;
+    }
+    return best;
+  }
+
   const isSpectator = () => {
     const me = players.get(myId);
     return !me || !me.alive;
@@ -253,8 +271,18 @@ const Game = (() => {
       p.drawY += (p.y - p.drawY) * k;
     }
     if (isSpectator()) {
-      spectator.x += ((input.right ? 1 : 0) - (input.left ? 1 : 0)) * 500 * dt;
-      spectator.y += ((input.down ? 1 : 0) - (input.up ? 1 : 0)) * 500 * dt;
+      const dx = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+      const dy = (input.down ? 1 : 0) - (input.up ? 1 : 0);
+      if (dx || dy || input.up || input.down || input.left || input.right) manualCamAt = now;
+      const target = now - manualCamAt > AUTO_CAM_IDLE_MS ? actionFocus() : null;
+      if (target) {
+        // Cámara automática (modo proyector): se acerca con suavidad a quien protagoniza la partida.
+        const f = Math.min(1, dt * 3);
+        spectator.x += (target.drawX - spectator.x) * f;
+        spectator.y += (target.drawY - spectator.y) * f;
+      }
+      spectator.x += dx * 500 * dt;
+      spectator.y += dy * 500 * dt;
       spectator.x = clamp(spectator.x, 0, map.cols * map.tile);
       spectator.y = clamp(spectator.y, 0, map.rows * map.tile);
     }

@@ -69,6 +69,7 @@ Registro de cómo se ha construido el juego con agentes de IA. Tiene dos partes:
 | 39 | 30-11 | Gadgets nuevos: hielo, escudo y reloj | Hielo (patinar con inercia, en los dos modos); escudo y reloj solo en Pasa la bomba; probados con pruebas nuevas y captura de los iconos |
 | 40 | 02-12 | Diario sin números repetidos | Bots pasa de 28 a 29 y gadgets nuevos de 32 a 39; resumen del estado al día (todo fusionado, `/api/lan` y selector de mapas arreglados) |
 | 41 | 10-12 | `npm test` fallaba en Windows y frenaba la fusión | `test/exe.js` borraba su carpeta temporal antes de que el servidor de prueba terminara (EPERM); ahora espera a que termine. Desbloquea fusionar `game-extras2-integrados` |
+| 43 | 10-12 | Modo proyector | Cámara del espectador que sigue sola al portador de la bomba (o al primero en Coin Rush), pantalla completa y enlace `?proyector=1` sin leyenda |
 
 ## 1. Herramientas de IA
 
@@ -2307,3 +2308,31 @@ Cuatro subagentes trabajaron en paralelo; se juntaron en `game-extras2-integrado
 **Pendiente de investigar por el alumno:** por qué Windows no deja borrar una carpeta que otro proceso usa como carpeta de trabajo y Linux sí; qué es el evento `exit` de un proceso hijo en Node y por qué `kill()` no espera a que termine.
 
 **Siguiente paso:** comprobar en Render las funciones de `game-extras2-integrados` y avisar a Adriana de que haga `git pull`.
+
+## Sesión 43 — 2026-12-10 — Modo proyector para la exposición
+
+**Autor:** Aleix.
+**Herramienta:** Claude Code en la aplicación de escritorio (Windows), modelo `claude-opus-5-5`, con el navegador integrado.
+**Qué se pidió:** la misma petición de la sesión 42 («todas las funcionalidades que faltan con el nombre de aleix y las que no tienen nombre»); esta es la tarea sin dueño de `TODO.md` «modo proyector».
+**Qué se hizo:**
+
+- Cámara automática para quien no juega (espectadores y eliminados): sigue con suavidad al portador de la bomba o, en Coin Rush, a quien lleva más monedas. Las teclas siguen moviéndola; a los 4 s sin tocarlas vuelve a seguir la acción.
+- Botón «Pantalla completa» para los espectadores, con el texto en los tres idiomas y que cambia al salir con Esc.
+- Enlace `?sala=XXXX&proyector=1`: espectador que además quita la leyenda y la barra de esprint para que en el proyector se vea el mapa.
+- Las pistas del espectador y del eliminado lo explican y usan las teclas elegidas (`{move}`): estaba pendiente desde la ampliación 21 de la sesión 27.
+
+**Decisiones y por qué:**
+
+- **Solo cliente** (IA): el servidor ya enviaba a los espectadores todo lo necesario, así que no cambian ni eventos ni reglas.
+- **La cámara automática también vale para los eliminados** (IA): antes se quedaban mirando el sitio donde explotaron; así siguen la partida sin tocar nada.
+- **La pantalla completa es un botón y no una tecla**, porque el navegador solo la permite tras un clic o una tecla del usuario, y una tecla fija chocaría con las teclas configurables.
+
+**Qué falló y cómo se arregló:**
+
+- Al añadir los textos en catalán, el apóstrofo de «l'acció» cortaba la cadena de JavaScript y `npm test` falló; se escapó con una barra invertida delante del apóstrofo.
+
+**Prueba:** `npm test` correcto. En el navegador, una pestaña juega con dos bots y otra abre `?sala=XXXX&proyector=1`: la cámara se centra en el portador, no hay leyenda ni esprint, sale el botón de pantalla completa y la consola no da errores.
+
+**Pendiente de investigar por el alumno:** la Fullscreen API y por qué exige un gesto del usuario; cómo se suaviza una cámara acercándola un poco cada cuadro (interpolación lineal).
+
+**Siguiente paso:** gadgets niebla y salto.
