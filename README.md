@@ -92,7 +92,7 @@ Además de la web hay una versión que se abre con doble clic en un PC con Windo
 
 **Usarlo:** copia el `.exe` donde quieras y ábrelo. Windows preguntará por el cortafuegos: permite el acceso en redes privadas, o los demás jugadores no podrán entrar. Para parar el juego, cierra la ventana negra. Si el puerto 3000 está ocupado (otra ventana del juego abierta), lo dice y no arranca; para otro puerto, abre `cmd` en su carpeta y escribe `set PORT=3001` y luego el nombre del `.exe`.
 
-**Cómo funciona:** [`@yao-pkg/pkg`](https://github.com/yao-pkg/pkg) mete en el `.exe` un Node.js, el código del servidor y la carpeta `public/` (`pkg.assets` en `package.json`); el punto de entrada es `scripts/exe.js`. La carpeta del cliente se puede cambiar con la variable `PUBLIC_DIR`. Las razones de esta herramienta están en el `DIARIO.md`.
+**Cómo funciona:** [`@yao-pkg/pkg`](https://github.com/yao-pkg/pkg) mete en el `.exe` un Node.js, el código del servidor y la carpeta `public/` y el cliente de Socket.IO (`pkg.assets` en `package.json`); el punto de entrada es `scripts/exe.js`. La carpeta del cliente se puede cambiar con la variable `PUBLIC_DIR`. Las razones de esta herramienta están en el `DIARIO.md`.
 
 **Limitaciones:** el `.exe` no está firmado, así que SmartScreen o el antivirus pueden avisar («Windows protegió su PC»: Más información → Ejecutar de todos modos). No incluye el túnel de `cloudflared`; para jugar por internet sigue valiendo la web de Render o `start.bat`.
 

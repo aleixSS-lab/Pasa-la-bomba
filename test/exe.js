@@ -105,9 +105,12 @@ async function main() {
   // Configuración de empaquetado: sin esto el .exe saldría sin el cliente.
   const pkg = require('../package.json');
   assert.ok(pkg.pkg.assets.includes('public/**/*'), 'falta public/**/* en pkg.assets');
+  // socket.io lee su cliente (/socket.io/socket.io.js) con una ruta que pkg no detecta: sin esto, el
+  // .exe arranca pero el navegador no puede conectar (se vio al construirlo en la sesión 42).
+  assert.ok(pkg.pkg.assets.includes('node_modules/socket.io/client-dist/*.js'), 'falta el cliente de socket.io en pkg.assets');
   assert.strictEqual(pkg.bin, 'scripts/exe.js');
   assert.ok(pkg.scripts.empaquetar && pkg.devDependencies['@yao-pkg/pkg']);
-  ok('package.json incluye el cliente en el .exe y el script empaquetar');
+  ok('package.json incluye el cliente (y el de socket.io) en el .exe y el script empaquetar');
 
   console.log('Versión .exe: todo correcto');
 }

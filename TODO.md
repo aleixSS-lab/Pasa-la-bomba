@@ -57,8 +57,8 @@ Lista de lo que queda por hacer en **Pasa la bomba**. Se amplía desde una conve
 
 - [ ] Una partida real con otra persona desde otro PC, en la web de Render. *(Sesiones 3, 7 y 12.)*
 - [ ] Probar `start.bat` y el túnel (plan B). *(Sesión 1.)*
-- [ ] Construir y probar el `.exe` en Windows: doble clic en `empaquetar.bat`, abrir `dist\pasa-la-bomba.exe`, comprobar que sale el navegador y que entra un segundo PC por la IP de la red. Si pkg falla con `node24-win-x64`, ver «Problemas» en la entrada del diario. *(Sesión 27, ampliación 21.)*
-- [ ] Tras el primer `npm install` con internet, subir el `package-lock.json` actualizado (no se ha podido regenerar desde la nube). *(Sesión 27, ampliación 21.)*
+- [x] Construir y probar el `.exe` en Windows: doble clic en `empaquetar.bat`, abrir `dist\pasa-la-bomba.exe`, comprobar que sale el navegador y que entra un segundo PC por la IP de la red. Si pkg falla con `node24-win-x64`, ver «Problemas» en la entrada del diario. *(Sesión 27, ampliación 21; hecho en la sesión 42: construido con `node24-win-x64` y probada una partida de dos jugadores por la IP de la red. Faltaba el cliente de Socket.IO dentro del `.exe` y se añadió. La prueba desde un segundo PC de verdad sigue pendiente.)*
+- [x] Tras el primer `npm install` con internet, subir el `package-lock.json` actualizado (no se ha podido regenerar desde la nube). *(Sesión 27, ampliación 21; hecho en la sesión 42.)*
 
 ## Solo si se pide expresamente (`CLAUDE.md` los excluye)
 
