@@ -68,6 +68,7 @@ Registro de cómo se ha construido el juego con agentes de IA. Tiene dos partes:
 | 38 | 02-12 | `AGENTS.md` ordenado | Reescrito por fases de trabajo; quitadas una contradicción sobre quién fusiona y dos repeticiones; añadido cómo evitar números de sesión repetidos |
 | 39 | 30-11 | Gadgets nuevos: hielo, escudo y reloj | Hielo (patinar con inercia, en los dos modos); escudo y reloj solo en Pasa la bomba; probados con pruebas nuevas y captura de los iconos |
 | 40 | 02-12 | Diario sin números repetidos | Bots pasa de 28 a 29 y gadgets nuevos de 32 a 39; resumen del estado al día (todo fusionado, `/api/lan` y selector de mapas arreglados) |
+| 41 | 10-12 | `npm test` fallaba en Windows y frenaba la fusión | `test/exe.js` borraba su carpeta temporal antes de que el servidor de prueba terminara (EPERM); ahora espera a que termine. Desbloquea fusionar `game-extras2-integrados` |
 
 ## 1. Herramientas de IA
 
@@ -155,6 +156,7 @@ La IA eligió y explicó las tecnologías, pero el alumno tiene que poder defend
 - **Lo que las pruebas automáticas no dicen:** si el juego es divertido o está equilibrado. Hace falta jugar con personas.
 - **Los primeros mapas parecían bloques repetidos y el desierto estaba demasiado vacío** → se redibujaron los obstáculos según cada tema, se añadieron puntos de interés y se aumentó la densidad de cactus.
 - **Bots:** la primera ejecución de las pruebas falló sin tocar la IA: la API devolvía un campo nuevo (`bot`) y una comprobación antigua esperaba el objeto exacto, y en otra prueba se usó un jugador que ya estaba en la sala para comprobar un apodo repetido, y el servidor lo dejó pasar por ser él mismo. La IA de los bots pasó sus pruebas a la primera, pero eso solo demuestra que persiguen, huyen y recogen monedas, no que sean divertidos de jugar: falta jugar contra ellos.
+- **`npm test` fallaba siempre en el Windows del alumno** (sesión 41) → `test/exe.js` cerraba el servidor de prueba y borraba enseguida su carpeta, que Windows aún tenía ocupada (EPERM). Reintentar el borrado no bastó; lo que lo arregló fue esperar a que el proceso termine de verdad. En la nube (Linux) no pasaba, por eso no se vio antes.
 - **Series al mejor de 3 y 5:** el primer commit salió de un `main` viejo y, al ir a subirlo, `main` ya llevaba Coin Rush, estanques y skins, con conflictos en servidor, cliente y documentación → se descartó el parche y se reaplicó la función sobre el código nuevo, ahora compatible con los dos modos y con empates.
 
 ---
@@ -2278,3 +2280,30 @@ Cuatro subagentes trabajaron en paralelo; se juntaron en `game-extras2-integrado
 **Pendiente de investigar por el alumno:** por qué varias conversaciones a la vez acaban repitiendo números, y qué ventaja tendría numerar las sesiones por fecha u hora en vez de con un contador.
 
 **Siguiente paso:** con el diario limpio, preparar la exposición a partir del resumen.
+
+## Sesión 41 — 2026-12-10 — `npm test` fallaba en Windows y frenaba la fusión
+
+**Autor:** Aleix.
+**Herramienta:** Claude Code en la aplicación de escritorio (Windows), modelo `claude-opus-5-5`, con el navegador integrado para la prueba con dos jugadores.
+**Qué se pidió:** «Lee la carpeta y los .md para tener contexto y sube las ramas pendientes y fusionalas». Después, a la propuesta de arreglar el test: «Sí, arréglalo».
+**Qué se hizo:**
+
+- Puesta al día: la única rama sin fusionar era `game-extras2-integrados` (ampliaciones 28 a 32 de la sesión 27), ya subida tal cual y con todo `main` dentro. Había un `.fusionar-main` de las 10:09 que la tarea programada no había atendido en 20 minutos (sin candados de git; causa sin averiguar); la IA lo apartó para fusionar solo después de las comprobaciones de `FUSION.md`.
+- Comprobaciones de `game-extras2-integrados`: prueba en el navegador con dos jugadores (sala, unirse, bomba, explosión y resultado «¡Has ganado!»; se ven el aro de «tú», los rótulos y el intercambio en la leyenda; sin errores de consola) y documentación al día. **`npm test` fallaba**, así que no se fusionó.
+- Rama `fix-test-exe-windows`: `test/exe.js` ahora espera a que cada servidor de prueba termine (`cerrar`) antes de borrar la carpeta temporal, y el borrado se reintenta por si acaso. `npm test` pasa entero en Windows.
+- Después se fusionan en `main`, por este orden, `fix-test-exe-windows` y `game-extras2-integrados` (puesta al día con `main`).
+
+**Decisiones y por qué:**
+
+- **No fusionar con el test en rojo** (IA, siguiendo `FUSION.md`), aunque el fallo no era de la rama: se preguntó al alumno y decidió arreglarlo antes.
+- **Arreglo en una rama `fix-` aparte** y no dentro de `game-extras2-integrados`, porque es otro tema (norma de una rama por cosa).
+
+**Qué falló y cómo se arregló:**
+
+- El fallo ya estaba en `main` desde que se añadió `test/exe.js` (sesión 27, ampliación 21): en Windows, un proceso al que se le pide cerrarse sigue usando su carpeta de trabajo un momento, y `fs.rmSync` da `EPERM`. Las pruebas de la nube (Linux) no lo notan.
+- **Primer intento sin éxito:** reintentar el borrado 10 veces durante 2 s seguía fallando. Lo que funcionó fue esperar al evento `exit` del proceso antes de borrar.
+- Al editar con un script, el archivo se guardó con otros finales de línea y git lo veía cambiado entero; se dejaron como estaban (LF) para que el cambio sean solo 14 líneas.
+
+**Pendiente de investigar por el alumno:** por qué Windows no deja borrar una carpeta que otro proceso usa como carpeta de trabajo y Linux sí; qué es el evento `exit` de un proceso hijo en Node y por qué `kill()` no espera a que termine.
+
+**Siguiente paso:** comprobar en Render las funciones de `game-extras2-integrados` y avisar a Adriana de que haga `git pull`.
