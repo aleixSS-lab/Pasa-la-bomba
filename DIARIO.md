@@ -75,6 +75,7 @@ Registro de cómo se ha construido el juego con agentes de IA. Tiene dos partes:
 | 45 | 11-12 | Cinco funciones nuevas propuestas por la IA (en curso) | Repetición a cámara lenta de la explosión final antes de los resultados; se puede saltar con botón, Escape o Enter |
 | 45.1 | 11-12 | Tutorial jugable | «Aprender a jugar»: partida contra un bot en el mapa pequeño con cuatro pasos que se marcan solos; bomba de 60 s para la persona |
 | 45.2 | 11-12 | Menos gadgets | La mitad de gadgets en todos los mapas (Normal: de 56 a 28 en Pasa la bomba); el Pequeño baja menos porque hay mínimo 1 de cada tipo |
+| 45.4 | 11-12 | Modo «Bomba caliente» | Tercer modo: reglas de Pasa la bomba, pero cada pase quita 1 s a la bomba (sin bajar de 2 s) |
 
 ## 1. Herramientas de IA
 
@@ -2477,3 +2478,30 @@ Al poner la rama al día con `main` (que ya tenía la repetición final) chocaro
 **Pendiente de investigar por el alumno:** por qué un mínimo por tipo hace que la densidad deje de ser proporcional en los mapas pequeños.
 
 **Siguiente paso:** seguir con emotes, «Bomba caliente» y estadísticas de la sala.
+
+## Sesión 45, ampliación 4 — 2026-12-11 — Modo «Bomba caliente»
+
+**Autor:** Aleix.
+**Herramienta:** Claude Code en la aplicación de escritorio (Windows), modelo `claude-opus-5-5`, con el navegador integrado.
+**Qué se pidió:** la cuarta función de «1-5»: un tercer modo, «Bomba caliente», en el que cada pase le quita 1 s a la bomba.
+**Qué se hizo (rama `game-bomba-caliente`):**
+
+- Modo nuevo `hotBomb` en la portada y en la sala de espera, entre Pasa la bomba y Coin Rush. Usa todo lo de Pasa la bomba (gadgets, zona que se encoge, dos bombas, premios y repetición final): donde el código decía `mode === 'bomb'` ahora dice `mode !== 'coinRush'`.
+- Cada pase quita `HOT_BOMB_PASS_PENALTY` (1 s) a la bomba, sin dejarla por debajo de `HOT_BOMB_MIN_LEFT` (2 s), los dos en `config.js`. El `game_event` `pass` lleva `delta` y el aviso (cartel y lector de pantalla) añade «La bomba pierde 1 s».
+- Textos en los tres idiomas y pruebas de la regla en `test/smoke.js`.
+
+**Decisiones y por qué:**
+
+- **Mínimo de 2 s** (IA): sin él, la bomba podía llegar a 0 justo al recibirla, y quien la recibe se queda parado medio segundo; explotaría sin poder hacer nada.
+- **Modo aparte y no una opción de Pasa la bomba** (alumno, al aceptar la propuesta de «un tercer modo»).
+
+**Qué falló y cómo se arregló:**
+
+- En la primera partida de prueba, la leyenda del juego escondía la lupa, el escudo, el reloj, el intercambio y la niebla: filtraba por el nombre exacto del modo. Se vio en la captura y se arregló (Bomba caliente enseña la leyenda de Pasa la bomba).
+- Un `npm test` se cortó otra vez por el límite de 2 minutos de `test/smoke.js` (en la sección C); repetido, pasó en 57 s. Además, ese comando no terminaba porque después arrancaba el servidor en la misma orden; se separaron.
+
+**Prueba:** `npm test` correcto. En el navegador, partida de dos jugadores y un bot en Bomba caliente: el bot pasó la bomba a Ana y en las dos pestañas se anunció «…La bomba pierde 1 s.»; la partida terminó con el resultado en las dos. Sin errores de consola.
+
+**Pendiente de investigar por el alumno:** por qué es mejor preguntar «¿no es Coin Rush?» que «¿es Pasa la bomba?» cuando se añade una variante de un modo.
+
+**Siguiente paso:** estadísticas de la sala.

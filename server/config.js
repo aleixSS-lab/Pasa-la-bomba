@@ -17,6 +17,11 @@ module.exports = {
   // Tutorial («Aprender a jugar»): partida contra un bot en el mapa pequeño, con una bomba más lenta para que dé
   // tiempo a probar cada paso (moverse, esprintar, pisar un gadget y pasar la bomba). Sin zona que se encoge.
   TUTORIAL_BOMB_SECONDS: 60,
+  // Modo «Bomba caliente» (sesión 45): las reglas de Pasa la bomba, pero cada pase le quita segundos a la bomba, así que
+  // pasarla sin parar la acelera. El pase nunca la deja por debajo de HOT_BOMB_MIN_LEFT, para que quien la recibe
+  // (que se queda parado RECEIVE_STUN) tenga siempre un momento para reaccionar.
+  HOT_BOMB_PASS_PENALTY: 1,
+  HOT_BOMB_MIN_LEFT: 2,
   // Dos bombas a la vez (Pasa la bomba): cada una tiene su temporizador y su portador, y nadie lleva las dos.
   // Se juegan dos desde el principio si la sala tiene al menos estos jugadores, y la segunda solo se vuelve a repartir
   // mientras queden vivos al menos tantos (con menos, tras explotar, sigue una sola bomba).

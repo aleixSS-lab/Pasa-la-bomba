@@ -40,6 +40,7 @@ Lista de lo que queda por hacer en **Pasa la bomba**. Se amplía desde una conve
 - [x] Dos bombas a la vez con 6 a 8 jugadores. *(Sesión 12; hecho en la sesión 27, ampliación 14.)*
 - [x] Tutorial jugable «Aprender a jugar»: partida contra un bot en el mapa pequeño con los pasos moverse, esprintar, pisar un gadget y pasar la bomba. *(Propuesta de la IA; hecho en la sesión 45, ampliación 1.)*
 - [x] Menos gadgets en el mapa: la mitad de cada tipo en todos los tamaños. *(Pedido por Aleix; hecho en la sesión 45, ampliación 2.)*
+- [x] Modo «Bomba caliente»: Pasa la bomba, pero cada pase le quita 1 s a la bomba. *(Propuesta de la IA; hecho en la sesión 45, ampliación 4.)*
 
 ## Red y salas (`net-`, sin asignar)
 

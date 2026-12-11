@@ -10,7 +10,7 @@ const SPEED = 220;        // píxeles por segundo
 const TICK_MS = 50;       // el servidor avanza 20 veces por segundo
 const GADGET_TYPES = ['trap', 'gum', 'boost'];
 const MAP_THEMES = ['forest', 'desert', 'ruins'];
-const GAME_MODES = ['bomb', 'coinRush'];
+const GAME_MODES = ['bomb', 'coinRush', 'hotBomb'];   // hotBomb: Pasa la bomba con −1 s en cada pase
 const SHAPES = ['circle', 'square', 'triangle', 'diamond', 'star', 'hexagon', 'cross', 'pentagon'];
 const SKIN_COLORS = ['#ff6b6b', '#4dabf7', '#69db7c', '#f783ac', '#da77f2', '#ff922b', '#38d9a9', '#f1f3f5'];
 
@@ -158,7 +158,7 @@ function gadgetList(mode, free, theme) {
   for (let i = 0; i < count(CONFIG.GADGETS_PER_TYPE); i++) list.push(...GADGET_TYPES);
   for (let i = 0; i < count(CONFIG.ICE_GADGETS); i++) list.push('ice');
   for (let i = 0; i < count(CONFIG.JUMP_GADGETS); i++) list.push('jump');
-  if (mode === 'bomb') {
+  if (mode !== 'coinRush') {   // Pasa la bomba y Bomba caliente
     for (let i = 0; i < countSpecial(CONFIG.LENS_GADGETS); i++) list.push('lens');
     for (let i = 0; i < count(CONFIG.SHIELD_GADGETS); i++) list.push('shield');
     for (let i = 0; i < count(CONFIG.CLOCK_GADGETS); i++) list.push('clock');
@@ -290,7 +290,7 @@ function hitsWall(walls, x, y) {
 // un paso no muere: el servidor lo recoloca en la casilla libre más cercana de la zona.
 
 function newZone(mode, cols, rows) {
-  if (mode !== 'bomb' || !CONFIG.SHRINK_ENABLED) return null;
+  if (mode === 'coinRush' || !CONFIG.SHRINK_ENABLED) return null;
   return { step: 0, steps: CONFIG.SHRINK_STEPS, active: false, warned: false, nextAt: null, bounds: [0, 0, cols, rows] };
 }
 
@@ -754,7 +754,13 @@ function updateOneBomb(game, bomb, index, dt, events) {
     bomb.holderId = target.id;
     holder.stats.bombsPassed++;
     target.stats.bombsReceived++;
-    events.push({ type: 'pass', from: holder.id, to: target.id, bombType: bomb.type });
+    const pass = { type: 'pass', from: holder.id, to: target.id, bombType: bomb.type };
+    if (game.mode === 'hotBomb') {   // Bomba caliente: cada pase le quita tiempo (sin bajar del mínimo, ni subirla si ya estaba por debajo)
+      const before = bomb.left;
+      bomb.left = Math.max(Math.min(before, CONFIG.HOT_BOMB_MIN_LEFT), before - CONFIG.HOT_BOMB_PASS_PENALTY);
+      pass.delta = Math.round((bomb.left - before) * 10) / 10;   // segundos quitados (negativo o 0)
+    }
+    events.push(pass);
   }
 }
 

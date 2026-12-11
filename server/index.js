@@ -201,7 +201,7 @@ function summary(room) {
   awardMost('longestSurvival', (p) => p.stats.survivalTime);
   awardMost('teleporter', (p) => p.stats.teleports);
   awardMost('trapper', (p) => p.stats.traps);
-  if (mode === 'bomb') {
+  if (mode !== 'coinRush') {
     awardMost('bombMagnet', (p) => p.stats.bombsReceived);
     const unlucky = list.filter((p) => !p.alive && p.out > 0).sort((a, b) => a.out - b.out)[0];
     if (unlucky) awards.push({ key: 'unlucky', player: unlucky.name });
