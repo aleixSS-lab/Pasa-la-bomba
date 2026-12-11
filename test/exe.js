@@ -32,14 +32,15 @@ function pedir(port, ruta) {
   });
 }
 
-// Lanza la entrada y espera a que escriba «en marcha» (o a que termine).
+// Lanza la entrada y espera a que escriba «en marcha» con la dirección local (o a que termine). La salida llega a trozos:
+// esperar solo a «en marcha» hacía que a veces se comprobara antes de que llegara la línea con la dirección.
 function lanzar(env, cwd) {
   const proc = spawn(process.execPath, [ENTRADA], { cwd, env: { ...process.env, NO_BROWSER: '1', ...env }, stdio: ['pipe', 'pipe', 'pipe'] });
   let salida = '';
   proc.stdout.on('data', (c) => { salida += c; });
   proc.stderr.on('data', (c) => { salida += c; });
   const listo = new Promise((resolve) => {
-    const t = setInterval(() => { if (/en marcha|ocupado|No se ha podido/.test(salida)) { clearInterval(t); resolve(); } }, 50);
+    const t = setInterval(() => { if (/en marcha[\s\S]*http:\/\/localhost:\d+|ocupado|No se ha podido/.test(salida)) { clearInterval(t); resolve(); } }, 50);
     proc.once('exit', () => { clearInterval(t); resolve(); });
   });
   return { proc, listo, salida: () => salida };
@@ -105,9 +106,12 @@ async function main() {
   // Configuración de empaquetado: sin esto el .exe saldría sin el cliente.
   const pkg = require('../package.json');
   assert.ok(pkg.pkg.assets.includes('public/**/*'), 'falta public/**/* en pkg.assets');
+  // socket.io lee su cliente (/socket.io/socket.io.js) con una ruta que pkg no detecta: sin esto, el
+  // .exe arranca pero el navegador no puede conectar (se vio al construirlo en la sesión 42).
+  assert.ok(pkg.pkg.assets.includes('node_modules/socket.io/client-dist/*.js'), 'falta el cliente de socket.io en pkg.assets');
   assert.strictEqual(pkg.bin, 'scripts/exe.js');
   assert.ok(pkg.scripts.empaquetar && pkg.devDependencies['@yao-pkg/pkg']);
-  ok('package.json incluye el cliente en el .exe y el script empaquetar');
+  ok('package.json incluye el cliente (y el de socket.io) en el .exe y el script empaquetar');
 
   console.log('Versión .exe: todo correcto');
 }

@@ -69,6 +69,7 @@ Registro de cómo se ha construido el juego con agentes de IA. Tiene dos partes:
 | 39 | 30-11 | Gadgets nuevos: hielo, escudo y reloj | Hielo (patinar con inercia, en los dos modos); escudo y reloj solo en Pasa la bomba; probados con pruebas nuevas y captura de los iconos |
 | 40 | 02-12 | Diario sin números repetidos | Bots pasa de 28 a 29 y gadgets nuevos de 32 a 39; resumen del estado al día (todo fusionado, `/api/lan` y selector de mapas arreglados) |
 | 41 | 10-12 | `npm test` fallaba en Windows y frenaba la fusión | `test/exe.js` borraba su carpeta temporal antes de que el servidor de prueba terminara (EPERM); ahora espera a que termine. Desbloquea fusionar `game-extras2-integrados` |
+| 42 | 10-12 | Pendientes sin dueño: `.exe` real y `package-lock.json` | Primer build real del `.exe` en Windows; no funcionaba (faltaba el cliente de Socket.IO dentro) y se arregló; partida de dos jugadores por la IP de la red con el `.exe`. Lockfile al día |
 | 43 | 10-12 | Modo proyector | Cámara del espectador que sigue sola al portador de la bomba (o al primero en Coin Rush), pantalla completa y enlace `?proyector=1` sin leyenda |
 
 ## 1. Herramientas de IA
@@ -158,6 +159,7 @@ La IA eligió y explicó las tecnologías, pero el alumno tiene que poder defend
 - **Los primeros mapas parecían bloques repetidos y el desierto estaba demasiado vacío** → se redibujaron los obstáculos según cada tema, se añadieron puntos de interés y se aumentó la densidad de cactus.
 - **Bots:** la primera ejecución de las pruebas falló sin tocar la IA: la API devolvía un campo nuevo (`bot`) y una comprobación antigua esperaba el objeto exacto, y en otra prueba se usó un jugador que ya estaba en la sala para comprobar un apodo repetido, y el servidor lo dejó pasar por ser él mismo. La IA de los bots pasó sus pruebas a la primera, pero eso solo demuestra que persiguen, huyen y recogen monedas, no que sean divertidos de jugar: falta jugar contra ellos.
 - **`npm test` fallaba siempre en el Windows del alumno** (sesión 41) → `test/exe.js` cerraba el servidor de prueba y borraba enseguida su carpeta, que Windows aún tenía ocupada (EPERM). Reintentar el borrado no bastó; lo que lo arregló fue esperar a que el proceso termine de verdad. En la nube (Linux) no pasaba, por eso no se vio antes.
+- **El primer `.exe` real arrancaba pero no dejaba jugar** (sesión 42) → socket.io lee su archivo de cliente con una ruta que pkg no detecta, así que el navegador no podía conectar. La prueba automática no lo veía porque arranca el servidor con Node, no el `.exe`. Se añadió el archivo a `pkg.assets` y una comprobación en `test/exe.js`.
 - **Series al mejor de 3 y 5:** el primer commit salió de un `main` viejo y, al ir a subirlo, `main` ya llevaba Coin Rush, estanques y skins, con conflictos en servidor, cliente y documentación → se descartó el parche y se reaplicó la función sobre el código nuevo, ahora compatible con los dos modos y con empates.
 
 ---
@@ -2308,6 +2310,31 @@ Cuatro subagentes trabajaron en paralelo; se juntaron en `game-extras2-integrado
 **Pendiente de investigar por el alumno:** por qué Windows no deja borrar una carpeta que otro proceso usa como carpeta de trabajo y Linux sí; qué es el evento `exit` de un proceso hijo en Node y por qué `kill()` no espera a que termine.
 
 **Siguiente paso:** comprobar en Render las funciones de `game-extras2-integrados` y avisar a Adriana de que haga `git pull`.
+
+## Sesión 42 — 2026-12-10 — Tareas pendientes sin dueño: `.exe` real, lockfile y más
+
+**Autor:** Aleix.
+**Herramienta:** Claude Code en la aplicación de escritorio (Windows), modelo `claude-opus-5-5`, con el navegador integrado.
+**Qué se pidió:** «cuando acabes vamos a seguir con todas las funcionalidades que faltan con el nombre de aleix y las que no tienen nombre, despue me diras nuevas funciones que se podrian añadir y se añadiran».
+**Qué se hizo:**
+
+- Repaso de `TODO.md`: todo lo de Aleix (`game-`) estaba hecho. Sin dueño quedaban las pruebas (`.exe`, `package-lock.json`, túnel, partida desde otro PC), el modo proyector y los gadgets niebla y salto. Lo de Adriana (estilo nuevo, menú, logo) no se toca.
+- Rama `test-exe-windows`: `npm install` con internet (el `package-lock.json` por fin incluye `@yao-pkg/pkg`) y primer `npm run empaquetar` real: sale `dist\pasa-la-bomba.exe` (~98 MB) con `node24-win-x64`.
+- Al abrirlo y entrar por la IP de la red, la página cargaba pero no conectaba: `/socket.io/socket.io.js` devolvía una respuesta vacía. Se añadió `node_modules/socket.io/client-dist/*.js` a `pkg.assets` y una comprobación en `test/exe.js`. Con el `.exe` nuevo, partida de dos jugadores por `http://192.168.1.253:3100` hasta la bomba.
+
+**Decisiones y por qué:**
+
+- El arreglo del `.exe` va en la misma rama de la prueba (IA): es lo que la prueba encontró y sin él la tarea del `TODO.md` no se puede marcar.
+
+**Qué falló y cómo se arregló:**
+
+- El `.exe` no servía el cliente de Socket.IO (ver arriba). `test/exe.js` no lo detectaba porque prueba el punto de entrada con Node, no el `.exe` construido.
+- La ventana del `.exe` enseña tres IP «de la red local» en el portátil de Aleix: dos son adaptadores virtuales con nombres genéricos («Ethernet 3» y «Ethernet 4»), que el filtro de `/api/lan` no puede reconocer por el nombre. La buena es la de la Wi-Fi. No se ha cambiado; queda anotado.
+- Al pedir la fusión, `test/exe.js` falló una vez con «no enseña la dirección local»: la salida del servidor llega a trozos y la prueba comprobaba en cuanto veía «en marcha», a veces antes de la línea con la dirección. Ahora espera también a esa línea.
+
+**Pendiente de investigar por el alumno:** qué hace pkg con los archivos que el programa lee del disco (el «snapshot») y por qué no ve las rutas que se calculan al ejecutar; qué guarda `package-lock.json`.
+
+**Siguiente paso:** modo proyector y gadgets niebla y salto, cada uno en su rama.
 
 ## Sesión 43 — 2026-12-10 — Modo proyector para la exposición
 
