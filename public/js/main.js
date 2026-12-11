@@ -488,6 +488,8 @@ $('btn-quick').addEventListener('click', () => {
   });
 });
 
+const MODE_NAMES = { bomb: 'mode_bomb', coinRush: 'mode_coin_rush', hotBomb: 'mode_hot_bomb' };
+
 // Lista de salas abiertas (se actualiza sola mientras se está en la pantalla de inicio).
 let openRoomsTimer = null;
 async function loadOpenRooms(manual = false) {
@@ -505,7 +507,7 @@ async function loadOpenRooms(manual = false) {
     const li = document.createElement('li');
     const info = document.createElement('span');
     info.textContent = t('open_room_info', {
-      code: r.code, mode: t(r.mode === 'coinRush' ? 'mode_coin_rush' : 'mode_bomb'), map: t(`map_${r.theme}`),
+      code: r.code, mode: t(MODE_NAMES[r.mode] || 'mode_bomb'), map: t(`map_${r.theme}`),
       size: t(`size_name_${r.mapSize}`), players: r.players, max: data.max || 8,
     });
     const button = document.createElement('button');
@@ -722,7 +724,9 @@ socket.on('game_start', (data) => {
   $('round-info').textContent = inSeries ? t('round_info', { n: data.round, name: t(`series_name_${data.series}`) }) : '';
   showError(null, 'results-error');
   // La leyenda solo muestra los objetos propios del modo que se juega.
-  document.querySelectorAll('#screen-game .legend [data-mode]').forEach((li) => { li.hidden = li.dataset.mode !== data.mode; });
+  // Bomba caliente usa los mismos objetos que Pasa la bomba.
+  const legendMode = data.mode === 'coinRush' ? 'coinRush' : 'bomb';
+  document.querySelectorAll('#screen-game .legend [data-mode]').forEach((li) => { li.hidden = li.dataset.mode !== legendMode; });
   spectating = Boolean(data.spectating);
   document.body.classList.toggle('projector', spectating && projector);
   $('btn-fullscreen').hidden = !spectating || !document.fullscreenEnabled;
@@ -732,7 +736,7 @@ socket.on('game_start', (data) => {
   Game.start(data, socket.id, (input) => socket.emit('input', input));
   Sound.reset();
   renderHud({ mode: data.mode, players: data.players, bombs: [] });
-  const twoBombs = data.mode === 'bomb' && data.bombCount > 1;
+  const twoBombs = data.mode !== 'coinRush' && data.bombCount > 1;
   const startText = data.spectating ? t('announce_spectating') : data.resumed ? t('announce_resumed')
     : (inSeries ? t('announce_round', { n: data.round }) : t(twoBombs ? 'announce_start_two' : 'announce_start'));
   // En el tutorial se anuncia también el primer paso (en el mismo aviso: uno nuevo taparía el anterior).
@@ -836,6 +840,16 @@ socket.on('state', (state) => {
   renderSprint(state);
 });
 
+// Emotes rápidos: teclas 1 a 4 (también las del teclado numérico) durante la partida, solo jugadores (no espectadores)
+// y no durante la repetición final. El servidor limita la frecuencia y lo reparte como game_event «emote».
+const EMOTE_KEYS = { Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3, Numpad1: 0, Numpad2: 1, Numpad3: 2, Numpad4: 3 };
+document.addEventListener('keydown', (e) => {
+  const emote = EMOTE_KEYS[e.code];
+  if (emote === undefined || e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
+  if (screen !== 'game' || spectating || document.body.classList.contains('replaying')) return;
+  socket.emit('emote', { emote });
+});
+
 socket.on('game_event', (event) => {
   recordReplay('event', event);
   Game.onEvent(event);
@@ -844,9 +858,11 @@ socket.on('game_event', (event) => {
   Sound.onEvent(event, me);
   if (event.type === 'bomb' || event.type === 'pass') {
     const to = event.type === 'bomb' ? event.holder : event.to;
-    if (to === me) notify(t('announce_bomb_you'));
-    else if (event.from === me) notify(t('announce_passed', { name: playerById(to).name }));
-    else announce(t('announce_bomb_other', { name: playerById(to).name }));
+    // Bomba caliente: el pase lleva `delta` (segundos que ha perdido la bomba); se añade al aviso.
+    const hot = event.delta ? ` ${t('hot_pass_delta', { n: -event.delta })}` : '';
+    if (to === me) notify(t('announce_bomb_you') + hot);
+    else if (event.from === me) notify(t('announce_passed', { name: playerById(to).name }) + hot);
+    else announce(t('announce_bomb_other', { name: playerById(to).name }) + hot);
   } else if (event.type === 'explosion') {
     notify(event.id === me ? t('announce_out_you') : t('announce_out_other', { name: playerById(event.id).name }));
     if (event.effectType === 'frozen') announce(t('announce_freeze_bomb'));
@@ -862,6 +878,8 @@ socket.on('game_event', (event) => {
   } else if (event.type === 'zone_shrink') {
     if (event.pushed.includes(me)) notify(t('announce_zone_pushed'));
     else announce(t('announce_zone_shrunk', { step: event.step, steps: event.steps }));
+  } else if (event.type === 'emote') {
+    announce(t('announce_emote', { name: event.by === me ? t('you') : playerById(event.by).name, emote: t(`emote_${event.emote}`) }));
   } else if (event.type === 'teleport' && event.by === me) {
     notify(t('announce_teleport'));
   } else if (event.type === 'coin' && event.by === me) {
@@ -871,7 +889,7 @@ socket.on('game_event', (event) => {
 
 socket.on('game_over', (result) => {
   // En Pasa la bomba, antes de los resultados, la repetición a cámara lenta de la última explosión.
-  if (result.mode === 'bomb' && screen === 'game' && playReplay(() => showResults(result))) return;
+  if (result.mode !== 'coinRush' && screen === 'game' && playReplay(() => showResults(result))) return;
   replayLog = [];
   showResults(result);
 });

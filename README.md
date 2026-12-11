@@ -20,7 +20,7 @@ Abre el enlace, crea una sala y pasa el enlace de invitación a los demás. Si e
 6. Cuando la bomba explota, su portador queda **eliminado** y pasa a ser espectador. Poco después, otro jugador vivo recibe una bomba nueva. Con **6 o más jugadores** hay **dos bombas a la vez**, cada una con su cuenta atrás y su portador (nadie lleva las dos).
 7. Pulsa **Espacio** para esprintar: vas mucho más rápido un momento y después tiene que recargarse.
 8. **La zona segura se encoge** cuando quedan pocos jugadores (o pasa mucho tiempo): avisa unos segundos antes, lo de fuera se marca con rayas y, si te pilla fuera, no mueres: te recolocan dentro.
-9. **Gana el último vivo.** También puedes elegir **Coin Rush**: recoge monedas durante 90 segundos; gana quien consiga más.
+9. **Gana el último vivo.** También puedes elegir **Bomba caliente** (las mismas reglas, pero cada vez que alguien pasa la bomba le quita un segundo, sin bajar de dos) o **Coin Rush**: recoge monedas durante 90 segundos; gana quien consiga más.
 
 En el modo de bomba pueden aparecer cuatro variantes: estándar, congelada (ralentiza a quienes están cerca), explosiva (radio mayor) y misteriosa (su efecto se revela al explotar). Al final se muestra la clasificación, estadísticas de cada jugador y premios especiales. Al volver a la sala de espera, una tabla suma las partidas, victorias, veces eliminado y monedas de cada jugador en esa sala (se borra al cerrarla).
 
@@ -53,6 +53,7 @@ Las explosiones sueltan chispas del color de la bomba (azules la congelante, nar
 |---|---|
 | Moverse | **WASD** o **flechas** (se pueden cambiar en «Ajustes de accesibilidad») |
 | Esprint (con recarga) | **Espacio** |
+| Emotes rápidos (😀 😱 😡 👍, 2 s sobre tu figura) | **1**, **2**, **3** y **4** |
 | Menús y sala de espera | **Tab** y **Enter** |
 
 ## Cómo arrancarlo en tu ordenador
@@ -152,7 +153,7 @@ La partida en tiempo real va por **WebSockets** (Socket.IO). Los eventos están 
 - **Flujo de trabajo:** una rama por cambio; al subirla, GitHub Actions abre el pull request a `main` automáticamente. Se fusiona en `main` con el «sí» de quien trabaja con el agente, después de las comprobaciones de [`FUSION.md`](FUSION.md).
 - **Sin login ni base de datos:** apodo y código de sala; todo vive en memoria.
 - **Mapas:** los tres mapas comparten el fondo de bosque pixelado, con lluvia y montañas. Cada uno conserva obstáculos y elementos propios: árboles, cactus o columnas antiguas. Hay estanques de varias formas y tamaños que teletransportan a otra zona; el tablero reserva sus alrededores para que sigan accesibles.
-- **Modos:** Pasa la bomba y Coin Rush (recuento de monedas durante 90 segundos). En Coin Rush el marcador se ordena en directo por monedas y muestra el podio actualizado. Las instrucciones de la portada cambian con el modo elegido. La bomba puede ser estándar, congelada, explosiva o misteriosa.
+- **Modos:** Pasa la bomba, Bomba caliente (cada pase quita tiempo a la bomba) y Coin Rush (recuento de monedas durante 90 segundos). En Coin Rush el marcador se ordena en directo por monedas y muestra el podio actualizado. Las instrucciones de la portada cambian con el modo elegido. La bomba puede ser estándar, congelada, explosiva o misteriosa.
 - **Resultados:** supervivencia, aceleradores, teletransportes, trampas, eliminaciones, bombas pasadas y recibidas, distancia, monedas y victorias de cada jugador; añade premios informales.
 - **Idiomas:** castellano, catalán e inglés, con un selector en la portada. Por defecto se usa el idioma del navegador (si es uno de los tres) y la elección se guarda en el navegador.
 - **Personalización:** cada jugador elige círculo, cuadrado, triángulo, rombo, estrella, hexágono, cruz o pentágono, y cualquier color. La figura y el color se comparten con toda la sala.

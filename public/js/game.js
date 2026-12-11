@@ -73,6 +73,11 @@ const Game = (() => {
   let coinSprite = null;            // y la de la moneda
   const playerSprites = new Map();  // cuerpo de cada jugador (figura, color, dorsal y aro «tú»), precreado una vez
   const labelSprites = new Map();   // rótulo con el apodo de cada jugador, precreado una vez
+  // Emotes rápidos (teclas 1 a 4): burbuja sobre el jugador durante EMOTE_MS. Las caras son un menú fijo.
+  const EMOTES = ['😀', '😱', '😡', '👍'];
+  const EMOTE_MS = 2000;
+  const emoteSprites = [];          // burbuja de cada emote, precreada una vez
+  const emotes = new Map();         // id del jugador → { emote, until }
   let zone = null;                  // zona segura que se encoge: { b, n, t, step, steps } (límites en casillas) o null
   const input = { up: false, down: false, left: false, right: false };
 
@@ -82,6 +87,7 @@ const Game = (() => {
     map = data;
     myId = id;
     sendInput = onInput;
+    emotes.clear();
     bombs = [];
     blasts = [];
     part.n = 0;
@@ -162,6 +168,8 @@ const Game = (() => {
           blasts.push({ x: at.x, y: at.y, radius: 60, effectType: 'swap', start: performance.now() });
         }
       }
+    } else if (event.type === 'emote' && EMOTES[event.emote]) {
+      emotes.set(event.by, { emote: event.emote, until: performance.now() + EMOTE_MS });
     } else if (event.type === 'teleport') {
       const p = players.get(event.by);
       if (p) Object.assign(p, { x: event.to.x, y: event.to.y, drawX: event.to.x, drawY: event.to.y });
@@ -433,7 +441,10 @@ const Game = (() => {
 
       // Rótulo con el apodo encima (y fondo según la paleta) y efectos activos debajo, con el mismo dibujo que el gadget.
       const tag = labelSprite(p);
-      blit(tag, p.drawX, p.drawY - Math.max(shapeReach(p.shape) * map.radius, map.radius + 9) - tag.hh / view.dpr);
+      const tagY = p.drawY - Math.max(shapeReach(p.shape) * map.radius, map.radius + 9) - tag.hh / view.dpr;
+      blit(tag, p.drawX, tagY);
+      const emote = emotes.get(p.id);
+      if (emote && now < emote.until) blit(emoteSprite(emote.emote), p.drawX, tagY - tag.hh / view.dpr - 24);
       let fxCount = 0;
       for (let i = 0; i < p.fx.length; i++) if (EFFECTS[p.fx[i]]) fxCount++;
       for (let i = 0, n = 0; i < p.fx.length; i++) {
@@ -660,6 +671,30 @@ const Game = (() => {
     coinSprite = null;
     playerSprites.clear();
     labelSprites.clear();
+    emoteSprites.length = 0;
+  }
+
+  // Burbuja blanca con borde oscuro, la cara dentro y un piquito hacia abajo (precreada; no se escribe texto cada cuadro).
+  function emoteSprite(i) {
+    if (!emoteSprites[i]) {
+      emoteSprites[i] = makeSprite(26, (c, cx, cy) => {
+        c.fillStyle = '#ffffff';
+        c.strokeStyle = '#1b1f2a';
+        c.lineWidth = 2;
+        c.beginPath();
+        c.arc(cx, cy - 4, 20, 0, Math.PI * 2);
+        c.moveTo(cx - 6, cy + 14);
+        c.lineTo(cx, cy + 24);
+        c.lineTo(cx + 6, cy + 14);
+        c.fill();
+        c.stroke();
+        c.font = '26px "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif';
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+        c.fillText(EMOTES[i], cx, cy - 3);
+      });
+    }
+    return emoteSprites[i];
   }
 
   // Crea la imagen de un dibujo centrado y de radio máximo `half` (en unidades del mapa).

@@ -210,6 +210,35 @@ function testRules() {
   assert.ok(!game.effectsOf(g, g.players.get('A')).includes('f'), 'la niebla se acaba a los FOG_SECONDS');
   ok(`niebla: solo en Pasa la bomba, ${CONFIG.FOG_GADGETS} por cada 100 casillas libres, ${CONFIG.FOG_SECONDS} s sin que te vean (salvo con bomba)`);
 
+  // Bomba caliente: mismas reglas y gadgets que Pasa la bomba (con zona), pero cada pase le quita HOT_BOMB_PASS_PENALTY
+  // segundos a la bomba, sin dejarla por debajo de HOT_BOMB_MIN_LEFT (ni subirla si ya estaba por debajo).
+  assert.ok(game.GAME_MODES.includes('hotBomb'));
+  const hotTypes = new Set([...game.createGame([{ id: 'A', name: 'A', index: 0 }], 'forest', 'hotBomb').gadgets.values()].map((x) => x.type));
+  for (const type of ['lens', 'shield', 'clock', 'swap', 'fog']) assert.ok(hotTypes.has(type), `Bomba caliente tiene ${type}`);
+  assert.ok(!hotTypes.has('magnet') && !hotTypes.has('double'));
+  assert.ok(game.createGame([{ id: 'A', name: 'A', index: 0 }], 'forest', 'hotBomb').zone, 'Bomba caliente tiene zona segura');
+  const passWith = (mode, left) => {
+    const h = arena(['A', 'B']);
+    h.mode = mode;
+    Object.assign(h.players.get('A'), { x: 600, y: 600 });
+    Object.assign(h.players.get('B'), { x: 620, y: 600 });
+    h.bombs = [{ holderId: 'A', left, pause: 0, type: 'standard' }];
+    const pass = run(h, 0.05).events.find((e) => e.type === 'pass');
+    assert.ok(pass, 'se pasa la bomba');
+    return { pass, left: h.bombs[0].left };
+  };
+  let hot = passWith('hotBomb', 20);
+  near(hot.left, 20 - 0.05 - CONFIG.HOT_BOMB_PASS_PENALTY, 0.01, 'cada pase quita HOT_BOMB_PASS_PENALTY');
+  assert.strictEqual(hot.pass.delta, -CONFIG.HOT_BOMB_PASS_PENALTY, 'el pase dice cuánto ha perdido');
+  hot = passWith('hotBomb', CONFIG.HOT_BOMB_MIN_LEFT + 0.5);
+  near(hot.left, CONFIG.HOT_BOMB_MIN_LEFT, 0.01, 'nunca por debajo del mínimo');
+  hot = passWith('hotBomb', 1.5);
+  near(hot.left, 1.45, 0.01, 'si ya estaba por debajo del mínimo, ni sube ni baja');
+  hot = passWith('bomb', 20);
+  near(hot.left, 19.95, 0.01, 'en Pasa la bomba el pase no cambia el tiempo');
+  assert.strictEqual(hot.pass.delta, undefined);
+  ok(`Bomba caliente: como Pasa la bomba, pero cada pase quita ${CONFIG.HOT_BOMB_PASS_PENALTY} s (sin bajar de ${CONFIG.HOT_BOMB_MIN_LEFT} s)`);
+
   // Salto: en los dos modos; lanza al jugador hacia donde se movía, por encima de los muros, a una casilla libre fuera de los estanques.
   for (const mode of ['bomb', 'coinRush']) {
     c = counts(mode);
@@ -1772,6 +1801,39 @@ async function testTutorialNetwork() {
   await new Promise((r) => setTimeout(r, 300));
 }
 
+// Emotes rápidos: el servidor reparte a la sala solo números de 0 a 3 de jugadores en partida, uno cada 2 s como mucho.
+async function testEmotesNetwork() {
+  const [ana, eva] = await Promise.all([client(), client()]);
+  const code = (await ask(ana, 'create_room', { name: 'Ana' })).code;
+  assert.ok((await ask(ana, 'add_bot')).ok);
+  const emotesOf = (socket) => {
+    const list = [];
+    socket.on('game_event', (e) => { if (e.type === 'emote') list.push(e); });
+    return list;
+  };
+  const seenByAna = emotesOf(ana);
+  ana.emit('emote', { emote: 1 });                 // en la sala de espera no vale
+  const started = once(ana, 'game_start');
+  assert.ok((await ask(ana, 'start_game')).ok);
+  await started;
+  assert.ok((await ask(eva, 'spectate_room', { code })).ok);
+  const seenByEva = emotesOf(eva);
+  for (const bad of [-1, 4, 1.5, '1', null, undefined]) ana.emit('emote', { emote: bad });
+  ana.emit('emote', undefined);
+  eva.emit('emote', { emote: 0 });                 // los espectadores no
+  await new Promise((r) => setTimeout(r, 200));
+  assert.strictEqual(seenByAna.length, 0, 'valores inválidos, en la sala de espera o de un espectador: nada');
+  ana.emit('emote', { emote: 2 });
+  ana.emit('emote', { emote: 3 });                 // demasiado pronto: se ignora
+  await new Promise((r) => setTimeout(r, 300));
+  assert.deepStrictEqual(seenByEva, [{ type: 'emote', by: ana.id, emote: 2 }], 'la sala (espectadores incluidos) recibe el emote');
+  assert.strictEqual(seenByAna.length, 1, 'el segundo emote antes de 2 s se ignora');
+  ok('emotes: solo 0 a 3, de jugadores en partida, uno cada 2 s; los recibe toda la sala');
+  ana.close();
+  eva.close();
+  await new Promise((r) => setTimeout(r, 300));
+}
+
 async function main() {
   CONFIG.RECONNECT_GRACE_SECONDS = 0.2;   // las partes B a E dan por hecho que quien se desconecta sale casi al instante
   console.log('Prueba de Pasa la bomba\n\nA) Reglas del juego');
@@ -1798,6 +1860,8 @@ async function main() {
   await testTwoBombsNetwork();
   console.log('\nJ) Tutorial por red');
   await testTutorialNetwork();
+  console.log('\nK) Emotes por red');
+  await testEmotesNetwork();
   console.log('\nTodo correcto.');
   io.close();
   process.exit(0);
