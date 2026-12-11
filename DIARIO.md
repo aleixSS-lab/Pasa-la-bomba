@@ -72,6 +72,7 @@ Registro de cómo se ha construido el juego con agentes de IA. Tiene dos partes:
 | 42 | 10-12 | Pendientes sin dueño: `.exe` real y `package-lock.json` | Primer build real del `.exe` en Windows; no funcionaba (faltaba el cliente de Socket.IO dentro) y se arregló; partida de dos jugadores por la IP de la red con el `.exe`. Lockfile al día |
 | 43 | 10-12 | Modo proyector | Cámara del espectador que sigue sola al portador de la bomba (o al primero en Coin Rush), pantalla completa y enlace `?proyector=1` sin leyenda |
 | 44 | 11-12 | Gadgets niebla y salto | Niebla (Pasa la bomba): 4 s invisible para los demás salvo con bomba. Salto (los dos modos): 3 casillas por encima de los muros. Diseño propuesto por la IA y aprobado por el alumno |
+| 45.2 | 11-12 | Menos gadgets | La mitad de gadgets en todos los mapas (Normal: de 56 a 28 en Pasa la bomba); el Pequeño baja menos porque hay mínimo 1 de cada tipo |
 
 ## 1. Herramientas de IA
 
@@ -2393,3 +2394,24 @@ Cuatro subagentes trabajaron en paralelo; se juntaron en `game-extras2-integrado
 **Pendiente de investigar por el alumno:** `globalAlpha` en el canvas (dibujar medio transparente); por qué ocultar algo solo en el cliente se puede saltar.
 
 **Siguiente paso:** probar la niebla con dos personas y proponer funciones nuevas.
+
+## Sesión 45, ampliación 2 — 2026-12-11 — La mitad de gadgets
+
+**Autor:** Aleix.
+**Herramienta:** Claude Code en la aplicación de escritorio (Windows), modelo `claude-opus-5-5`.
+**Qué se pidió:** mientras se hacía el tutorial, el alumno escribió «hay muchos gadjets por el mapa, tiene que haber menos gadjets en el» (el mensaje llegó cortado). La IA preguntó dónde y cuántos: «En todos los mapas» y «La mitad».
+**Qué se hizo (rama `game-menos-gadgets`):**
+
+- En `config.js`, todos los valores `*_GADGETS` y `GADGETS_PER_TYPE` a la mitad. Mapa Normal en Pasa la bomba: de 56 a 28 gadgets (4 de cada básico y 2 de cada especial); Coin Rush, de 44 a 22; Grande, de 150 a 74.
+- El Pequeño baja de 15 a 11 (Pasa la bomba) y de 12 a 8 (Coin Rush): no llega a la mitad porque siempre hay al menos 1 de cada tipo y 2 lupas o imanes (`LENS_MAGNET_MIN`).
+- Pruebas actualizadas: cantidades del Normal (4 y 2) y la comparación de densidad, que ahora solo exige la misma densidad en el Grande.
+
+**Decisiones y por qué:** se mantuvo el mínimo de 1 por tipo y de 2 lupas o imanes (IA): si no, en el Pequeño desaparecerían tipos de gadget. Las monedas de Coin Rush no se tocaron (no son gadgets).
+
+**Qué falló y cómo se arregló:** la prueba de densidad comparaba el Pequeño con el Normal y falló (1,6 veces más denso) por esos mínimos; se cambió la prueba, no el juego, porque es lo esperado.
+
+**Prueba:** `npm test` correcto. En el navegador, una partida Normal contra un bot se ve claramente más despejada.
+
+**Pendiente de investigar por el alumno:** por qué un mínimo por tipo hace que la densidad deje de ser proporcional en los mapas pequeños.
+
+**Siguiente paso:** seguir con emotes, «Bomba caliente» y estadísticas de la sala.

@@ -38,28 +38,29 @@ module.exports = {
   BOOST_FACTOR: 1.5,      // acelerador: velocidad multiplicada por este valor
   BOOST_SECONDS: 3,       // acelerador: duración
   // Cantidad de gadgets: siempre por cada 100 casillas libres del mapa generado, así que crecen y bajan con su tamaño.
-  // Calibrados para que el mapa Normal (40×30) tenga lo de siempre: 8 de cada tipo básico y 4 de cada objeto propio de un modo.
-  GADGETS_PER_TYPE: 1.21, // gadgets de cada tipo (trampa, chicle y acelerador), por cada 100 casillas libres
-  LENS_GADGETS: 0.61,     // lupas (solo en Pasa la bomba), por cada 100 casillas libres
-  MAGNET_GADGETS: 0.61,   // imanes (solo en Coin Rush), por cada 100 casillas libres
+  // Calibrados para que el mapa Normal (40×30) tenga 4 de cada tipo básico y 2 de cada objeto propio de un modo (la mitad
+  // que hasta la sesión 45, porque el alumno vio el mapa demasiado lleno). Siempre hay al menos 1 de cada tipo.
+  GADGETS_PER_TYPE: 0.605, // gadgets de cada tipo (trampa, chicle y acelerador), por cada 100 casillas libres
+  LENS_GADGETS: 0.305,     // lupas (solo en Pasa la bomba), por cada 100 casillas libres
+  MAGNET_GADGETS: 0.305,   // imanes (solo en Coin Rush), por cada 100 casillas libres
   LENS_MAGNET_MIN: 2,     // mínimo de lupas y de imanes por mapa (el Pequeño se quedaba con uno solo para hasta 8 jugadores)
-  ICE_GADGETS: 1.21,      // hielos (en los dos modos), por cada 100 casillas libres
+  ICE_GADGETS: 0.605,     // hielos (en los dos modos), por cada 100 casillas libres
   ICE_SECONDS: 3,         // hielo: segundos patinando
   ICE_GRIP: 1.5,          // hielo: lo rápido que obedece el jugador a las teclas (por segundo); más bajo = patina más
-  SHIELD_GADGETS: 0.61,   // escudos (solo en Pasa la bomba), por cada 100 casillas libres
+  SHIELD_GADGETS: 0.305,   // escudos (solo en Pasa la bomba), por cada 100 casillas libres
   SHIELD_SECONDS: 3,      // escudo: segundos en los que nadie te puede pasar la bomba
-  CLOCK_GADGETS: 0.61,    // relojes (solo en Pasa la bomba), por cada 100 casillas libres
+  CLOCK_GADGETS: 0.305,    // relojes (solo en Pasa la bomba), por cada 100 casillas libres
   CLOCK_BONUS: 2.5,       // reloj: segundos que suma a la bomba si lo pisa quien la lleva
   CLOCK_PENALTY: 0.5,     // reloj: segundos que resta a la bomba si lo pisa otro jugador
   MAGNET_SECONDS: 5,      // imán: segundos recogiendo solas las monedas cercanas
   MAGNET_RADIUS: 1.75,    // imán: distancia, en casillas, a la que recoge las monedas
-  SWAP_GADGETS: 0.61,     // intercambios (solo en Pasa la bomba), por cada 100 casillas libres
+  SWAP_GADGETS: 0.305,     // intercambios (solo en Pasa la bomba), por cada 100 casillas libres
   SWAP_IMMUNITY: 1,       // intercambio: segundos en los que ninguno de los dos puede recibir la bomba tras cambiar de sitio
-  DOUBLE_GADGETS: 0.61,   // monedas dobles (solo en Coin Rush), por cada 100 casillas libres
+  DOUBLE_GADGETS: 0.305,   // monedas dobles (solo en Coin Rush), por cada 100 casillas libres
   DOUBLE_SECONDS: 5,      // moneda doble: segundos en los que cada moneda recogida vale 2
-  FOG_GADGETS: 0.61,      // nieblas (solo en Pasa la bomba), por cada 100 casillas libres
+  FOG_GADGETS: 0.305,      // nieblas (solo en Pasa la bomba), por cada 100 casillas libres
   FOG_SECONDS: 4,         // niebla: segundos en los que los demás jugadores no te ven (salvo si llevas una bomba)
-  JUMP_GADGETS: 0.61,     // saltos (en los dos modos), por cada 100 casillas libres
+  JUMP_GADGETS: 0.305,     // saltos (en los dos modos), por cada 100 casillas libres
   JUMP_TILES: 3,          // salto: casillas que te lanza hacia donde te mueves, por encima de los muros
   LENS_SECONDS: 4,        // lupa: segundos viendo a todos en el minimapa (aunque lleves la bomba) y con flechas hacia ellos
   // Corrector de la densidad según el tema: el desierto tiene muros más grandes y menos casillas libres que el bosque o las ruinas.

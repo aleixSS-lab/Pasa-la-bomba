@@ -619,15 +619,15 @@ async function testNetwork() {
   );
   assert.strictEqual((await ask(ana, 'set_theme', { theme: 'forest' })).error, 'game_in_progress');
   assert.strictEqual((await ask(luis, 'customize_player', { shape: 'circle', color: '#123456' })).error, 'game_in_progress');
-  // Mapa Normal por defecto (40×30): la cantidad de gadgets es la de siempre, con la variación de casillas libres de cada mapa.
+  // Mapa Normal por defecto (40×30): la cantidad de gadgets (la mitad desde la sesión 45), con la variación de casillas libres de cada mapa.
   assert.strictEqual(map.mapSize, 'normal');
   assert.strictEqual(`${map.cols}x${map.rows}`, '40x30');
   for (const type of ['trap', 'gum', 'boost', 'ice']) {
     const n = map.gadgets.filter((g) => g.type === type).length;
-    assert.ok(n >= 6 && n <= 10, `en Normal debería haber unos 8 gadgets «${type}» y hay ${n}`);
+    assert.ok(n >= 3 && n <= 5, `en Normal debería haber unos 4 gadgets «${type}» y hay ${n}`);
   }
   const lenses = map.gadgets.filter((g) => g.type === 'lens').length;
-  assert.ok(map.mode === 'bomb' && lenses >= 3 && lenses <= 5, `en Normal debería haber unas 4 lupas y hay ${lenses}`);
+  assert.ok(map.mode === 'bomb' && lenses >= 2 && lenses <= 3, `en Normal debería haber unas 2 lupas y hay ${lenses}`);
   assert.strictEqual(map.players.length, 3);
   assert.strictEqual(new Set(map.players.map((p) => `${p.x},${p.y}`)).size, 3);
   assert.ok(maps.every((m) => JSON.stringify(m.walls) === JSON.stringify(map.walls)));
@@ -1131,10 +1131,12 @@ function testMapSizes() {
   // Los gadgets crecen con el mapa y su densidad por casilla libre es parecida en los tres.
   const density = (size) => densities[size].gadgets / densities[size].free;
   assert.ok(densities.small.gadgets < densities.normal.gadgets && densities.normal.gadgets < densities.large.gadgets);
-  for (const size of ['small', 'large']) near(density(size) / density('normal'), 1, 0.2, `densidad de gadgets en ${size} respecto a Normal`);
-  ok('los gadgets se reparten en proporción a las casillas libres (pequeño < normal < grande, misma densidad)');
+  // En el Pequeño la densidad sale algo mayor: con la mitad de gadgets (sesión 45) cada tipo se queda en el mínimo de 1.
+  near(density('large') / density('normal'), 1, 0.2, 'densidad de gadgets en large respecto a Normal');
+  assert.ok(density('small') / density('normal') < 2, 'el Pequeño no tiene más del doble de densidad que el Normal');
+  ok('los gadgets se reparten en proporción a las casillas libres (pequeño < normal < grande; Grande con la misma densidad)');
 
-  // Mapa Normal como antes: de media, 8 gadgets de cada tipo básico, 4 de los propios del modo y 44 monedas, en cada tema.
+  // Mapa Normal: de media, 4 gadgets de cada tipo básico, 2 de los propios del modo (la mitad que hasta la sesión 45) y 44 monedas, en cada tema.
   for (const theme of game.MAP_THEMES) {
     const total = {};
     let coins = 0;
@@ -1147,11 +1149,11 @@ function testMapSizes() {
       total.magnet = (total.magnet || 0) + [...rush.gadgets.values()].filter((x) => x.type === 'magnet').length;
       total.double = (total.double || 0) + [...rush.gadgets.values()].filter((x) => x.type === 'double').length;
     }
-    for (const type of ['trap', 'gum', 'boost', 'ice']) near(total[type] / maps, 8, 0.4, `Normal/${theme}: ${type}`);
-    for (const type of ['lens', 'shield', 'clock', 'swap', 'fog', 'magnet', 'double']) near(total[type] / maps, 4, 0.4, `Normal/${theme}: ${type}`);
+    for (const type of ['trap', 'gum', 'boost', 'ice']) near(total[type] / maps, 4, 0.4, `Normal/${theme}: ${type}`);
+    for (const type of ['lens', 'shield', 'clock', 'swap', 'fog', 'magnet', 'double']) near(total[type] / maps, 2, 0.4, `Normal/${theme}: ${type}`);
     near(coins / maps, 44, 1.5, `Normal/${theme}: monedas`);
   }
-  ok('el mapa Normal conserva de media 8 gadgets de cada tipo, 4 propios del modo y 44 monedas en los tres temas');
+  ok('el mapa Normal tiene de media 4 gadgets de cada tipo, 2 propios del modo y 44 monedas en los tres temas');
 
   // Las monedas de Coin Rush también siguen a las casillas libres.
   const coinsOf = (size) => game.createGame([], 'forest', 'coinRush', size).coins.size;
