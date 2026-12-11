@@ -219,6 +219,10 @@ function testRules() {
   g.ponds = [];
   const jumper = g.players.get('A');
   Object.assign(jumper, { x: g.cols * game.TILE / 2, y: g.rows * game.TILE / 2 });
+  // Las casillas alcanzables vienen del mapa aleatorio original: si la de llegada era un muro allí, caía en la de
+  // al lado y fallaba a veces. En la arena (sin muros dentro) lo son todas las interiores.
+  g.reachable = [];
+  for (let row = 1; row < g.rows - 1; row++) for (let col = 1; col < g.cols - 1; col++) g.reachable.push([col, row]);
   jumper.input.right = true;
   run(g, 0.1);                                    // se mueve a la derecha: esa es su dirección
   jumper.input.right = false;
@@ -1734,6 +1738,35 @@ async function testZoneNetwork() {
   await new Promise((r) => setTimeout(r, 300));
 }
 
+// «Aprender a jugar»: una sola orden crea la sala privada con un bot en el mapa pequeño y empieza la partida; la
+// primera bomba es para la persona, normal y con TUTORIAL_BOMB_SECONDS; nadie más puede unirse ni mirarla.
+async function testTutorialNetwork() {
+  const [ana, luis] = await Promise.all([client(), client()]);
+  assert.strictEqual((await ask(ana, 'start_tutorial', { name: '' })).error, 'invalid_name');
+  const starts = once(ana, 'game_start');
+  const res = await ask(ana, 'start_tutorial', { name: 'Ana', theme: 'desert' });
+  assert.ok(res.ok && res.code && res.token);
+  const begin = await starts;
+  assert.strictEqual(begin.tutorial, true);
+  assert.strictEqual(begin.mode, 'bomb');
+  assert.strictEqual(begin.mapSize, 'small');
+  assert.strictEqual(begin.bombSeconds, CONFIG.TUTORIAL_BOMB_SECONDS);
+  assert.strictEqual(begin.zone, null, 'sin zona que se encoge');
+  assert.strictEqual(begin.players.length, 2);
+  let event;
+  do event = await once(ana, 'game_event'); while (event.type !== 'bomb');
+  assert.strictEqual(event.holder, ana.id, 'la bomba es para la persona');
+  assert.strictEqual(event.bombType, 'standard');
+  assert.strictEqual((await ask(luis, 'join_room', { name: 'Luis', code: res.code })).error, 'room_not_found');
+  assert.strictEqual((await ask(luis, 'spectate_room', { code: res.code })).error, 'room_not_found');
+  const open = await (await fetch(`${URL}/api/rooms`)).json();
+  assert.ok(!open.rooms.some((r) => r.code === res.code));
+  ok(`tutorial: sala privada con un bot en el mapa pequeño, bomba normal de ${CONFIG.TUTORIAL_BOMB_SECONDS} s para la persona, sin zona; nadie más entra ni mira`);
+  ana.close();
+  luis.close();
+  await new Promise((r) => setTimeout(r, 300));
+}
+
 async function main() {
   CONFIG.RECONNECT_GRACE_SECONDS = 0.2;   // las partes B a E dan por hecho que quien se desconecta sale casi al instante
   console.log('Prueba de Pasa la bomba\n\nA) Reglas del juego');
@@ -1758,6 +1791,8 @@ async function main() {
   await testZoneNetwork();
   console.log('\nI) Dos bombas por red');
   await testTwoBombsNetwork();
+  console.log('\nJ) Tutorial por red');
+  await testTutorialNetwork();
   console.log('\nTodo correcto.');
   io.close();
   process.exit(0);

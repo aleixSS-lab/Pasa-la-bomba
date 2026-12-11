@@ -518,6 +518,26 @@ html[data-palette="colorblind"] body:not(.playing) {
 }
 .sound-toggle[aria-pressed="true"] { border-color: var(--gold); box-shadow: 0 0 0 2px var(--gold); }
 
+/* Repetición de la explosión final (main.js, playReplay): cartel abajo y botón para saltarla; durante la
+   repetición se esconden la leyenda y el esprint, que no sirven, y así el cartel no tapa el marcador */
+.replay-box {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 14px;
+  background: rgba(13, 16, 26, 0.92);
+  border: 2px solid var(--gold);
+  border-radius: 10px;
+}
+.replay-note { margin: 0; }
+body.replaying #banner, body.replaying #zone-note, body.replaying #toast,
+body.replaying .hint, body.replaying .sprint, body.replaying .tutorial-box { visibility: hidden; }
+
 /* Modo proyector (espectadores): botón de pantalla completa bajo el de sonido; con ?proyector=1 se quitan
    la leyenda y el esprint para que en la pantalla grande se vea sobre todo el mapa. */
 .fullscreen-toggle {
@@ -531,3 +551,23 @@ html[data-palette="colorblind"] body:not(.playing) {
 }
 body.projector #screen-game .sprint,
 body.projector #screen-game .hint { display: none; }
+
+/* Tutorial («Aprender a jugar»): lista de pasos arriba a la derecha, bajo el botón de sonido. Lo hecho se tacha y
+   además lleva «✓» y el texto «(hecho)», así que no depende del color. */
+.tutorial-box {
+  position: absolute;
+  top: 64px;
+  right: 12px;
+  z-index: 20;
+  width: min(300px, calc(100vw - 24px));
+  padding: 10px 14px;
+  background: rgba(13, 16, 26, 0.92);
+  border: 2px solid var(--gold);
+  border-radius: 10px;
+}
+.tutorial-title { margin: 0 0 6px; font-size: 1rem; }
+.tutorial-steps { margin: 0 0 8px; padding-left: 1.4em; font-size: 0.92rem; }
+.tutorial-steps li { margin-bottom: 4px; }
+.tutorial-steps li.current { font-weight: 700; }
+.tutorial-steps li.done { text-decoration: line-through; }
+.tutorial-finished { margin: 0 0 8px; font-weight: 700; }

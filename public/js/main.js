@@ -86,6 +86,7 @@ if (['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)) {
 function show(name) {
   if (screen === name) return;
   screen = name;
+  if (name !== 'game' && replayDone) stopReplay();
   for (const s of ['home', 'lobby', 'game', 'results']) $(`screen-${s}`).hidden = s !== name;
   document.body.classList.toggle('playing', name === 'game');
   if (name !== 'game') document.body.classList.remove('projector');
@@ -383,6 +384,74 @@ $('btn-create').addEventListener('click', () => {
   enterRoom('create_room', { theme, mode, public: $('public-room').checked });
 });
 
+// «Aprender a jugar»: el servidor crea una sala privada con un bot en el mapa pequeño y empieza la partida al momento.
+// Si no hay apodo escrito se usa uno genérico, para que el tutorial no pida nada antes de empezar.
+$('btn-tutorial').addEventListener('click', () => {
+  const theme = document.querySelector('input[name="theme"]:checked').value;
+  showError(null);
+  const name = $('name').value.trim() || t('tutorial_default_name');
+  socket.emit('start_tutorial', { name, theme }, (res) => {
+    if (!res.ok) return showError(res.error);
+    spectating = false;
+    if (res.token) storeToken(res.token);
+  });
+});
+
+// ---------- Tutorial ----------
+// Los pasos se marcan solos con lo que ya llega del servidor (state y game_event): moverse un par de casillas,
+// esprintar, pisar un gadget y pasar la bomba. Se pueden hacer en cualquier orden; el «actual» es el primero sin hacer.
+const TUTORIAL_STEPS = ['move', 'sprint', 'gadget', 'pass'];
+const TUTORIAL_MOVE_PX = 80;   // dos casillas: basta para ver que se ha movido
+let tutorial = null;           // { done: Set, start: {x, y} | null } mientras se juega el tutorial
+
+function tutorialCurrent() {
+  return TUTORIAL_STEPS.find((step) => !tutorial.done.has(step)) || null;
+}
+
+function renderTutorial() {
+  $('tutorial').hidden = !tutorial;
+  if (!tutorial) return;
+  const current = tutorialCurrent();
+  const n = current ? TUTORIAL_STEPS.indexOf(current) + 1 : TUTORIAL_STEPS.length;
+  $('tutorial-title').textContent = t('tutorial_title', { n, total: TUTORIAL_STEPS.length });
+  $('tutorial-steps').replaceChildren(...TUTORIAL_STEPS.map((step) => {
+    const li = document.createElement('li');
+    const done = tutorial.done.has(step);
+    li.className = done ? 'done' : (step === current ? 'current' : '');
+    li.textContent = (done ? '✓ ' : '') + t(`tutorial_step_${step}`, Settings.keyVars()) + (done ? ` ${t('tutorial_done')}` : '');
+    if (step === current) li.setAttribute('aria-current', 'step');
+    return li;
+  }));
+  $('tutorial-finished').hidden = !!current;
+}
+
+function tutorialDone(step) {
+  if (!tutorial || tutorial.done.has(step)) return;
+  tutorial.done.add(step);
+  renderTutorial();
+  const current = tutorialCurrent();
+  announce(current ? t('announce_tutorial_step', { text: t(`tutorial_step_${current}`, Settings.keyVars()) }) : t('tutorial_finished'));
+}
+
+function tutorialOnState(state) {
+  if (!tutorial || tutorial.done.has('move')) return;
+  const me = state.players && state.players.find((p) => p.id === socket.id);
+  if (!me) return;
+  if (!tutorial.start) tutorial.start = { x: me.x, y: me.y };
+  else if (Math.hypot(me.x - tutorial.start.x, me.y - tutorial.start.y) > TUTORIAL_MOVE_PX) tutorialDone('move');
+}
+
+function tutorialOnEvent(event) {
+  if (!tutorial) return;
+  const me = socket.id;
+  if (event.type === 'sprint' && event.by === me) tutorialDone('sprint');
+  else if (event.type === 'gadget' && event.by === me) tutorialDone('gadget');
+  else if (event.type === 'pass' && event.from === me) tutorialDone('pass');
+}
+
+$('btn-tutorial-exit').addEventListener('click', () => leave());
+document.addEventListener('langchange', renderTutorial);
+
 // Partida rápida: el servidor entra en una sala abierta o crea una pública con el mapa y el modo elegidos.
 $('btn-quick').addEventListener('click', () => {
   const theme = document.querySelector('input[name="theme"]:checked').value;
@@ -616,6 +685,8 @@ socket.on('room_update', (data) => {
 });
 
 socket.on('game_start', (data) => {
+  stopReplay();   // si empieza otra ronda mientras se repetía la anterior, se corta (sin enseñar los resultados viejos)
+  replayLog = [];
   hudKey = '';
   bannerText = '';
   zoneText = '';
@@ -633,13 +704,17 @@ socket.on('game_start', (data) => {
   spectating = Boolean(data.spectating);
   document.body.classList.toggle('projector', spectating && projector);
   $('btn-fullscreen').hidden = !spectating || !document.fullscreenEnabled;
+  tutorial = data.tutorial && !spectating ? { done: new Set(), start: null } : null;
+  renderTutorial();
   show('game');
   Game.start(data, socket.id, (input) => socket.emit('input', input));
   Sound.reset();
   renderHud({ mode: data.mode, players: data.players, bombs: [] });
   const twoBombs = data.mode === 'bomb' && data.bombCount > 1;
-  announce(data.spectating ? t('announce_spectating') : data.resumed ? t('announce_resumed')
-    : (inSeries ? t('announce_round', { n: data.round }) : t(twoBombs ? 'announce_start_two' : 'announce_start')));
+  const startText = data.spectating ? t('announce_spectating') : data.resumed ? t('announce_resumed')
+    : (inSeries ? t('announce_round', { n: data.round }) : t(twoBombs ? 'announce_start_two' : 'announce_start'));
+  // En el tutorial se anuncia también el primer paso (en el mismo aviso: uno nuevo taparía el anterior).
+  announce(tutorial ? `${startText} ${t('announce_tutorial_step', { text: t('tutorial_step_move', Settings.keyVars()) })}` : startText);
 });
 
 // Cartel de la zona segura: cuenta atrás en el aviso previo y, después, cuántos pasos lleva. Solo toca el DOM si cambia.
@@ -659,8 +734,79 @@ function renderZone(zone) {
   note.classList.toggle('warn', !!(zone && zone.n));
 }
 
+// ---------- Repetición de la explosión final ----------
+// Se guardan los estados y sucesos de los últimos REPLAY_KEEP_MS. Al acabar una partida de Pasa la bomba, antes de los
+// resultados, se vuelven a dibujar a cámara lenta los REPLAY_BEFORE_MS previos a la última explosión, con la cámara en ella.
+const REPLAY_KEEP_MS = 6000;
+const REPLAY_BEFORE_MS = 4000;
+const REPLAY_SLOW = 2;            // cámara lenta: el doble de lento
+let replayLog = [];               // { at, kind: 'state' | 'event', data }
+let replayTimers = [];
+let replayDone = null;            // qué hacer al acabar (o saltar) la repetición
+
+function recordReplay(kind, data) {
+  if (replayDone) return;         // mientras se repite no se graba
+  const at = performance.now();
+  replayLog.push({ at, kind, data });
+  let drop = 0;
+  while (drop < replayLog.length && at - replayLog[drop].at > REPLAY_KEEP_MS) drop++;
+  if (drop) replayLog.splice(0, drop);
+}
+
+function stopReplay() {
+  replayTimers.forEach(clearTimeout);
+  replayTimers = [];
+  $('replay').hidden = true;
+  document.body.classList.remove('replaying');
+  document.removeEventListener('keydown', replayKey);
+  Game.setFocus(null);
+  const done = replayDone;
+  replayDone = null;
+  return done;
+}
+
+function skipReplay() {
+  const done = stopReplay();
+  if (done) done();
+}
+
+function replayKey(e) {
+  if (e.key === 'Escape' || e.key === 'Enter') { e.preventDefault(); skipReplay(); }
+}
+$('btn-skip-replay').addEventListener('click', skipReplay);
+
+// Devuelve true si hay repetición (y llamará a `done` al terminar); false si no hay nada que repetir.
+function playReplay(done) {
+  let boom = -1;
+  for (let i = replayLog.length - 1; i >= 0; i--) if (replayLog[i].kind === 'event' && replayLog[i].data.type === 'explosion') { boom = i; break; }
+  if (boom < 0) return false;
+  const blast = replayLog[boom];
+  const clip = replayLog.filter((item) => item.at >= blast.at - REPLAY_BEFORE_MS);
+  const first = clip.findIndex((item) => item.kind === 'state');
+  if (first < 0) return false;
+  replayLog = [];
+  replayDone = done;
+  Game.setFocus({ x: blast.data.x, y: blast.data.y });
+  $('replay').hidden = false;
+  document.body.classList.add('replaying');
+  document.addEventListener('keydown', replayKey);
+  announce(t('announce_replay'));
+  const start = clip[first].at;
+  clip.slice(first).forEach((item, i) => {
+    replayTimers.push(setTimeout(() => {
+      if (item.kind === 'state') { Game.onState(item.data); if (i === 0) Game.snapPlayers(); renderHud(item.data); }
+      else Game.onEvent(item.data);   // sin sonidos ni avisos: ya sonaron la primera vez
+    }, (item.at - start) * REPLAY_SLOW));
+  });
+  const end = clip[clip.length - 1].at;
+  replayTimers.push(setTimeout(skipReplay, (end - start) * REPLAY_SLOW + 1200));
+  return true;
+}
+
 socket.on('state', (state) => {
+  recordReplay('state', state);
   Game.onState(state);
+  tutorialOnState(state);
   Sound.onState(state, socket.id);
   renderZone(state.zone);
   renderHud(state);
@@ -669,7 +815,9 @@ socket.on('state', (state) => {
 });
 
 socket.on('game_event', (event) => {
+  recordReplay('event', event);
   Game.onEvent(event);
+  tutorialOnEvent(event);
   const me = socket.id;
   Sound.onEvent(event, me);
   if (event.type === 'bomb' || event.type === 'pass') {
@@ -700,6 +848,13 @@ socket.on('game_event', (event) => {
 });
 
 socket.on('game_over', (result) => {
+  // En Pasa la bomba, antes de los resultados, la repetición a cámara lenta de la última explosión.
+  if (result.mode === 'bomb' && screen === 'game' && playReplay(() => showResults(result))) return;
+  replayLog = [];
+  showResults(result);
+});
+
+function showResults(result) {
   Game.stop();
   const winners = result.winners || [];
   let title = result.mode === 'coinRush'
@@ -753,7 +908,7 @@ socket.on('game_over', (result) => {
   if (room) renderResultsControls();
   show('results');
   announce(title);
-});
+}
 
 socket.on('disconnect', () => {
   room = null;

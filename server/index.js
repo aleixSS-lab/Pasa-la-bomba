@@ -90,7 +90,7 @@ function newCode() {
 // Salas a las que se puede entrar desde la lista: esperando, públicas y con hueco. Las más llenas primero.
 function openRooms() {
   return [...rooms.values()]
-    .filter((r) => r.isPublic && r.status === 'lobby' && r.players.size < MAX_PLAYERS)
+    .filter((r) => r.isPublic && !r.tutorial && r.status === 'lobby' && r.players.size < MAX_PLAYERS)
     .sort((a, b) => b.players.size - a.players.size);
 }
 
@@ -212,7 +212,7 @@ function summary(room) {
     mode,
     theme: room.theme,
     mapSize: room.mapSize,
-    bombSeconds: CONFIG.BOMB_SECONDS,
+    bombSeconds: room.tutorial ? CONFIG.TUTORIAL_BOMB_SECONDS : CONFIG.BOMB_SECONDS,
     modeSeconds: CONFIG.COIN_RUSH_SECONDS,
     players: room.game ? ranked.map((p) => ({ name: p.name, bot: p.bot, place: p.place, eliminated: p.eliminated }))
       : list.map((p) => ({ name: p.name, bot: p.bot, place: null, eliminated: false })),
@@ -354,7 +354,8 @@ function gameStartData(room) {
     coins: [...room.game.coins.values()],
     landmark: room.game.landmark,
     ponds: room.game.ponds,
-    bombSeconds: CONFIG.BOMB_SECONDS,
+    bombSeconds: room.tutorial ? CONFIG.TUTORIAL_BOMB_SECONDS : CONFIG.BOMB_SECONDS,
+    tutorial: !!room.tutorial,          // «Aprender a jugar»: el cliente enseña los pasos
     bombCount: room.game.bombs.length,   // 1, o 2 con 6 o más jugadores
     sprintCooldown: CONFIG.SPRINT_SECONDS + CONFIG.SPRINT_COOLDOWN,
     walls: room.game.walls.map((row) => row.map((w) => (w ? '1' : '0')).join('')),
@@ -368,7 +369,7 @@ function gameStartData(room) {
 }
 
 function startGame(room) {
-  room.game = game.createGame([...room.players.values()], room.theme, room.mode, room.mapSize);
+  room.game = game.createGame([...room.players.values()], room.theme, room.mode, room.mapSize, { tutorial: room.tutorial });
   room.status = 'playing';
   room.winner = null;
   room.winners = [];
@@ -450,6 +451,23 @@ io.on('connection', (socket) => {
     reply(ack, { ok: true, code: room.code, token });
   });
 
+  // «Aprender a jugar»: sala privada solo para quien la crea, con un bot, en el mapa pequeño y en Pasa la bomba.
+  // La partida empieza al momento. Nadie más puede unirse ni mirarla (para los demás, la sala no existe).
+  socket.on('start_tutorial', (data, ack) => {
+    const name = cleanName(data && data.name);
+    if (!name) return reply(ack, { ok: false, error: 'invalid_name' });
+    removePlayer(socket);
+    const { room, token } = openNewRoom(name, themeOf(data), 'bomb', false);
+    room.tutorial = true;
+    room.mapSize = 'small';
+    const id = `bot-${room.nextBotId++}`;
+    room.players.set(id, newPlayer(room, id, 'Bot 1', { bot: true }));
+    resetSeries(room);
+    room.round = 1;
+    startGame(room);
+    reply(ack, { ok: true, code: room.code, token });
+  });
+
   // «Partida rápida»: entra en la sala abierta más llena en la que el apodo esté libre o, si no hay ninguna, crea una pública.
   socket.on('quick_match', (data, ack) => {
     const name = cleanName(data && data.name);
@@ -469,7 +487,7 @@ io.on('connection', (socket) => {
     if (!name) return reply(ack, { ok: false, error: 'invalid_name' });
     const code = typeof (data && data.code) === 'string' ? data.code.trim().toUpperCase() : '';
     const room = rooms.get(code);
-    if (!room) return reply(ack, { ok: false, error: 'room_not_found' });
+    if (!room || (room.tutorial && !room.players.has(socket.id))) return reply(ack, { ok: false, error: 'room_not_found' });
     if (room.players.has(socket.id)) return reply(ack, { ok: true, code, token: room.tokens.get(socket.id) });
     if (room.status !== 'lobby') return reply(ack, { ok: false, error: 'game_in_progress' });
     if (room.players.size >= MAX_PLAYERS) return reply(ack, { ok: false, error: 'room_full' });
@@ -517,7 +535,7 @@ io.on('connection', (socket) => {
   socket.on('spectate_room', (data, ack) => {
     const code = typeof (data && data.code) === 'string' ? data.code.trim().toUpperCase() : '';
     const room = rooms.get(code);
-    if (!room) return reply(ack, { ok: false, error: 'room_not_found' });
+    if (!room || room.tutorial) return reply(ack, { ok: false, error: 'room_not_found' });
     if (room.players.has(socket.id) || room.spectators.has(socket.id)) return reply(ack, { ok: true, code });
     if (room.status !== 'playing') return reply(ack, { ok: false, error: 'game_not_in_progress' });
     if (room.spectators.size >= MAX_SPECTATORS) return reply(ack, { ok: false, error: 'spectators_full' });

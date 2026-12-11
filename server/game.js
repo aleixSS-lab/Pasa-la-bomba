@@ -193,7 +193,7 @@ function newBomb() {
 // ¿Lleva alguna bomba este jugador? (Nadie lleva dos.)
 const holdsBomb = (game, id) => game.bombs.some((b) => b.holderId === id);
 
-function createGame(playerList, theme = 'forest', mode = 'bomb', size = 'normal') {
+function createGame(playerList, theme = 'forest', mode = 'bomb', size = 'normal', options = {}) {
   if (!MAP_THEMES.includes(theme)) theme = 'forest';
   if (!GAME_MODES.includes(mode)) mode = 'bomb';
   if (!MAP_SIZES.includes(size)) size = 'normal';
@@ -212,7 +212,8 @@ function createGame(playerList, theme = 'forest', mode = 'bomb', size = 'normal'
     players: new Map(),
     time: 0,
     outCount: 0,
-    zone: newZone(mode, cols, rows),   // zona segura que se encoge (solo en Pasa la bomba); null en Coin Rush
+    tutorial: !!options.tutorial,      // «Aprender a jugar»: bomba más lenta, siempre para una persona y sin zona
+    zone: options.tutorial ? null : newZone(mode, cols, rows),   // zona segura que se encoge (solo en Pasa la bomba); null en Coin Rush
     // Bombas en juego (una o dos). Cada una empieza sin portador y con una pausa: al terminar se reparte al azar.
     bombs: Array.from({ length: playerList.length >= CONFIG.TWO_BOMBS_MIN_PLAYERS ? 2 : 1 }, newBomb),
   };
@@ -715,11 +716,13 @@ function updateOneBomb(game, bomb, index, dt, events) {
     bomb.pause -= dt;
     if (bomb.pause > 0) return;
     if (alive.length <= 1 || (index > 0 && alive.length < CONFIG.TWO_BOMBS_MIN_PLAYERS)) return;
-    const free = alive.filter((p) => !holdsBomb(game, p.id));
+    let free = alive.filter((p) => !holdsBomb(game, p.id));
     if (!free.length) return;
+    // En el tutorial la bomba va siempre a una persona (para practicar pasarla), es normal y dura más.
+    if (game.tutorial && free.some((p) => !p.bot)) free = free.filter((p) => !p.bot);
     bomb.holderId = free[rand(free.length)].id;
-    bomb.left = CONFIG.BOMB_SECONDS;
-    bomb.type = randomBombType();
+    bomb.left = game.tutorial ? CONFIG.TUTORIAL_BOMB_SECONDS : CONFIG.BOMB_SECONDS;
+    bomb.type = game.tutorial ? 'standard' : randomBombType();
     game.players.get(bomb.holderId).stats.bombsReceived++;
     events.push({ type: 'bomb', holder: bomb.holderId, bombType: bomb.type });
     return;
