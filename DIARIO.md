@@ -2496,7 +2496,7 @@ Al poner la rama al día con `main` (que ya tenía la repetición final) chocaro
 - **Cara y palabra en el anuncio** («😱 asustado»): el emoji solo no lo leen igual todos los lectores de pantalla.
 - **Quien está en la niebla no enseña su burbuja** a los demás (no se dibuja al jugador), así el emote no delata dónde está; el aviso de texto sí sale, pero no dice la posición.
 
-**Qué falló y cómo se arregló:** la primera burbuja era tan pequeña que la cara casi no se reconocía en la captura; se agrandó (de 15 a 20 de radio y letra de 26 px).
+**Qué falló y cómo se arregló:** la primera burbuja era tan pequeña que la cara casi no se reconocía en la captura; se agrandó (de 15 a 20 de radio y letra de 26 px). Además `test/ajustes.js` falló porque comprobaba el texto exacto de la ayuda de controles, que ahora termina en «1 a 4: emotes»; se actualizó la prueba.
 
 **Prueba:** `npm test` correcto. En el navegador, con dos jugadores: al pulsar 2, 4, 3 y 1 del teclado numérico sale la burbuja sobre Ana y la otra pestaña anuncia «Ana: 😱 asustado» y «Ana: 👍 de acuerdo»; la partida termina con el resultado en las dos. Sin errores de consola.
 

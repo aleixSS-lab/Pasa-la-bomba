@@ -63,7 +63,7 @@ assert.strictEqual(Settings.keyLabel(base, 'up'), 'W');
 assert.deepStrictEqual(plain(Settings.keyVars(base)), { move: 'W A S D', sprint: 'Espacio' });
 Settings.assignKey(base, 'up', 'KeyI', 'I');
 assert.strictEqual(Settings.keyVars(base).move, 'I A S D');
-assert.strictEqual(sandbox.t('controls_hint', Settings.keyVars(base)), 'Muévete con I A S D o con las flechas · Espacio: esprint');
+assert.strictEqual(sandbox.t('controls_hint', Settings.keyVars(base)), 'Muévete con I A S D o con las flechas · Espacio: esprint · 1 a 4: emotes');
 ok('la pista del juego usa las teclas elegidas (y por defecto dice lo de siempre)');
 
 // Game: setKeys cambia qué tecla manda cada cosa (se prueba con el módulo real y un teclado simulado).
