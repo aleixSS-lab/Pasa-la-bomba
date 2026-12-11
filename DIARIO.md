@@ -71,6 +71,7 @@ Registro de cómo se ha construido el juego con agentes de IA. Tiene dos partes:
 | 41 | 10-12 | `npm test` fallaba en Windows y frenaba la fusión | `test/exe.js` borraba su carpeta temporal antes de que el servidor de prueba terminara (EPERM); ahora espera a que termine. Desbloquea fusionar `game-extras2-integrados` |
 | 42 | 10-12 | Pendientes sin dueño: `.exe` real y `package-lock.json` | Primer build real del `.exe` en Windows; no funcionaba (faltaba el cliente de Socket.IO dentro) y se arregló; partida de dos jugadores por la IP de la red con el `.exe`. Lockfile al día |
 | 43 | 10-12 | Modo proyector | Cámara del espectador que sigue sola al portador de la bomba (o al primero en Coin Rush), pantalla completa y enlace `?proyector=1` sin leyenda |
+| 44 | 11-12 | Gadgets niebla y salto | Niebla (Pasa la bomba): 4 s invisible para los demás salvo con bomba. Salto (los dos modos): 3 casillas por encima de los muros. Diseño propuesto por la IA y aprobado por el alumno |
 
 ## 1. Herramientas de IA
 
@@ -2363,3 +2364,32 @@ Cuatro subagentes trabajaron en paralelo; se juntaron en `game-extras2-integrado
 **Pendiente de investigar por el alumno:** la Fullscreen API y por qué exige un gesto del usuario; cómo se suaviza una cámara acercándola un poco cada cuadro (interpolación lineal).
 
 **Siguiente paso:** gadgets niebla y salto.
+
+## Sesión 44 — 2026-12-11 — Gadgets niebla y salto
+
+**Autor:** Aleix.
+**Herramienta:** Claude Code en la aplicación de escritorio (Windows), modelo `claude-opus-5-5`, con el navegador integrado.
+**Qué se pidió:** tras la sesión 43, la IA propuso un diseño para los dos gadgets que quedaban en `TODO.md` y el alumno respondió «Sí, hazlos».
+**Qué se hizo:**
+
+- **Niebla** (solo en Pasa la bomba): quien la pisa no se ve durante `FOG_SECONDS` (4 s) en el mapa, el minimapa ni las flechas de la lupa de los demás. Tú te ves medio transparente y con el icono de la nube; los espectadores y eliminados ven a todos.
+- **Salto** (en los dos modos): te lanza `JUMP_TILES` (3) casillas hacia la última dirección en que te moviste, por encima de muros y obstáculos, con un anillo verde al salir y al caer.
+- Iconos dibujados por código (nube gris con bruma; disco verde con muelle y flecha), animaciones en «Cómo se juega» (la nube se mueve y se aclara, el salto bota), leyendas y textos en los tres idiomas, avisos para el lector de pantalla y pruebas nuevas en `test/smoke.js`.
+
+**Decisiones y por qué:**
+
+- **Quien lleva una bomba no se esconde en la niebla** (IA): si no, alguien podría recibir la bomba de un jugador invisible sin saber de dónde venía. Con la bomba, el servidor no manda el efecto «f».
+- **Los bots con bomba no persiguen a quien está en la niebla**, para que la niebla les sirva también a las personas contra los bots. Los bots no buscan estos gadgets (igual que el intercambio).
+- **El salto cae en la casilla alcanzable más cercana al punto de destino**, nunca en un estanque (te teletransportaría) ni fuera de la zona segura. Si no te habías movido aún, salta hacia la derecha.
+- **El servidor sigue enviando las posiciones de quien está en la niebla**: se oculta en el navegador, como el minimapa del portador (sesión 28). Alguien con las herramientas del navegador podría verlo; en un juego de clase se acepta.
+
+**Qué falló y cómo se arregló:**
+
+- La prueba de los tamaños de mapa contaba los gadgets con una lista fija de tipos y falló (15 frente a 13): se añadieron la niebla y el salto.
+- La comprobación de que la niebla se acaba falló por redondeo al esperar justo `FOG_SECONDS`; se espera un poco más.
+
+**Prueba:** `npm test` correcto. En el navegador, partida con tres bots: los iconos se ven en la leyenda y en el mapa, y al pisar un salto el jugador cruza la fila de árboles y sale el aviso «Salto: has saltado por encima de los muros». Sin errores de consola. **No se ha visto en el navegador** a un jugador escondido en la niebla (los bots no la buscan y no se pudo forzar); la regla está comprobada en las pruebas del servidor y el dibujo, revisado en el código. Falta probarlo con dos personas.
+
+**Pendiente de investigar por el alumno:** `globalAlpha` en el canvas (dibujar medio transparente); por qué ocultar algo solo en el cliente se puede saltar.
+
+**Siguiente paso:** probar la niebla con dos personas y proponer funciones nuevas.

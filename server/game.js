@@ -157,11 +157,13 @@ function gadgetList(mode, free, theme) {
   const list = [];
   for (let i = 0; i < count(CONFIG.GADGETS_PER_TYPE); i++) list.push(...GADGET_TYPES);
   for (let i = 0; i < count(CONFIG.ICE_GADGETS); i++) list.push('ice');
+  for (let i = 0; i < count(CONFIG.JUMP_GADGETS); i++) list.push('jump');
   if (mode === 'bomb') {
     for (let i = 0; i < countSpecial(CONFIG.LENS_GADGETS); i++) list.push('lens');
     for (let i = 0; i < count(CONFIG.SHIELD_GADGETS); i++) list.push('shield');
     for (let i = 0; i < count(CONFIG.CLOCK_GADGETS); i++) list.push('clock');
     for (let i = 0; i < count(CONFIG.SWAP_GADGETS); i++) list.push('swap');
+    for (let i = 0; i < count(CONFIG.FOG_GADGETS); i++) list.push('fog');
   }
   if (mode === 'coinRush') {
     for (let i = 0; i < countSpecial(CONFIG.MAGNET_GADGETS); i++) list.push('magnet');
@@ -244,6 +246,8 @@ function createGame(playerList, theme = 'forest', mode = 'bomb', size = 'normal'
       iceUntil: 0, vx: 0, vy: 0,          // hielo: hasta cuándo patina y su velocidad actual (con inercia)
       doubleUntil: 0,                     // moneda doble: hasta cuándo cada moneda recogida vale 2
       shieldUntil: 0,                     // escudo: hasta cuándo no pueden pasarle la bomba
+      fogUntil: 0,                        // niebla: hasta cuándo los demás no le ven (si no lleva bomba)
+      faceX: 1, faceY: 0,                 // última dirección en la que se movió (para el salto)
       sprintUntil: 0, sprintReadyAt: 0,   // esprint: hasta cuándo dura y desde cuándo se puede repetir
       coins: 0,
       wins: Number.isInteger(info.wins) ? info.wins : 0,
@@ -407,6 +411,7 @@ function movePlayer(game, p, dt) {
   }
   const dx = (p.input.right ? 1 : 0) - (p.input.left ? 1 : 0);
   const dy = (p.input.down ? 1 : 0) - (p.input.up ? 1 : 0);
+  if (dx || dy) { const l = Math.hypot(dx, dy); p.faceX = dx / l; p.faceY = dy / l; }
   const onIce = game.time < p.iceUntil;
   if (!onIce) {
     p.vx = p.vy = 0;
@@ -520,6 +525,33 @@ function swapPlaces(game, p) {
   return { other, from };
 }
 
+// Salto: lanza al jugador JUMP_TILES casillas hacia donde se movía por última vez, por encima de muros y obstáculos.
+// Cae en la casilla alcanzable (dentro de la zona segura) más cercana a ese punto, nunca en un estanque. Devuelve de dónde salió.
+function jumpPlayer(game, p) {
+  const from = { x: p.x, y: p.y };
+  const tx = p.x + p.faceX * CONFIG.JUMP_TILES * TILE;
+  const ty = p.y + p.faceY * CONFIG.JUMP_TILES * TILE;
+  let best = null;
+  let bestDist = Infinity;
+  for (const cell of game.reachable) {
+    const pos = center(cell);
+    if (pondAt(game, pos.x, pos.y)) continue;
+    const d = Math.hypot(pos.x - tx, pos.y - ty);
+    if (d < bestDist) { best = pos; bestDist = d; }
+  }
+  if (!best) return from;
+  p.x = best.x;
+  p.y = best.y;
+  p.vx = p.vy = 0;
+  return from;
+}
+
+// Niebla: quien la pisa no se ve en el mapa ni en el minimapa de los demás mientras dura, salvo si lleva una bomba
+// (la mecha se ve en la niebla: así nadie recibe la bomba de alguien invisible).
+function hiddenInFog(game, p) {
+  return game.time < p.fogUntil && !holdsBomb(game, p.id);
+}
+
 function useGadgets(game, p, events) {
   for (const g of game.gadgets.values()) {
     if (Math.hypot(g.x - p.x, g.y - p.y) >= RADIUS + GADGET_RADIUS) continue;
@@ -532,6 +564,8 @@ function useGadgets(game, p, events) {
     if (g.type === 'ice') p.iceUntil = game.time + CONFIG.ICE_SECONDS;
     if (g.type === 'shield') p.shieldUntil = game.time + CONFIG.SHIELD_SECONDS;
     if (g.type === 'double') p.doubleUntil = game.time + CONFIG.DOUBLE_SECONDS;
+    if (g.type === 'fog') p.fogUntil = game.time + CONFIG.FOG_SECONDS;
+    const jumpedFrom = g.type === 'jump' ? jumpPlayer(game, p) : null;
     const swapped = g.type === 'swap' ? swapPlaces(game, p) : null;
     // Reloj: suma tiempo a la bomba de quien la lleva (solo a la suya) y se lo resta a todas las bombas en juego si lo pisa
     // alguien que no lleva ninguna. Sin bomba en juego no hace nada.
@@ -552,6 +586,7 @@ function useGadgets(game, p, events) {
     if (g.type === 'boost') p.stats.boosts++;
     if (g.type === 'trap') p.stats.traps++;
     const event = { type: 'gadget', kind: g.type, by: p.id, removed: g.id, added: respawnGadget(game, g.type), delta };
+    if (g.type === 'jump') Object.assign(event, { from: jumpedFrom, to: { x: p.x, y: p.y } });
     if (g.type === 'swap') Object.assign(event, { with: swapped ? swapped.other.id : null, a: { x: p.x, y: p.y }, b: swapped ? swapped.from : null });
     events.push(event);
   }
@@ -862,7 +897,8 @@ function botPlan(game, p, ai) {
     // Quien ya lleva la otra bomba no puede recibir esta, así que no es objetivo.
     go((n) => {
       const idxOf = (o) => cellOfPlayer(game, o);
-      const reach = others.filter((o) => !holders.includes(o)).filter((o) => reachable(n, idxOf(o)));
+      // Quien está en la niebla no se ve: el bot tampoco lo persigue.
+      const reach = others.filter((o) => !holders.includes(o) && !hiddenInFog(game, o)).filter((o) => reachable(n, idxOf(o)));
       const ready = reach.filter((o) => game.time + n.dist[idxOf(o)] * (TILE / SPEED) >= o.immuneUntil);
       const target = closest(ready.length ? ready : reach, (o) => n.dist[idxOf(o)]);
       if (!target) return null;
@@ -944,7 +980,8 @@ function findWinner(game) {
 function effectsOf(game, p) {
   return (game.time < p.frozenUntil ? 't' : '') + (game.time < p.slowUntil ? 'g' : '') + (game.time < p.boostUntil ? 'b' : '')
     + (game.time < p.sprintUntil ? 's' : '') + (game.time < p.lensUntil ? 'l' : '') + (game.time < p.magnetUntil ? 'm' : '')
-    + (game.time < p.iceUntil ? 'i' : '') + (game.time < p.shieldUntil ? 'h' : '') + (game.time < p.doubleUntil ? 'd' : '');
+    + (game.time < p.iceUntil ? 'i' : '') + (game.time < p.shieldUntil ? 'h' : '') + (game.time < p.doubleUntil ? 'd' : '')
+    + (hiddenInFog(game, p) ? 'f' : '');
 }
 
 // Segundos que faltan para poder volver a esprintar (0 = listo).

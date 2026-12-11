@@ -194,6 +194,46 @@ function testRules() {
   assert.ok(!run(g, CONFIG.SWAP_IMMUNITY - 0.3).events.some((e) => e.type === 'pass'), 'tras el intercambio nadie recibe la bomba durante SWAP_IMMUNITY');
   ok(`intercambio: solo en Pasa la bomba, ${CONFIG.SWAP_GADGETS} por cada 100 casillas libres, cambia con un jugador sin bomba y da ${CONFIG.SWAP_IMMUNITY} s sin recibirla`);
 
+  // Niebla: solo en Pasa la bomba; quien la pisa tiene el efecto «f» (los demás no le ven) durante FOG_SECONDS, salvo si lleva una bomba.
+  c = counts('bomb');
+  assert.strictEqual(c.found.fog, c.expected(CONFIG.FOG_GADGETS));
+  assert.strictEqual(types('coinRush').filter((x) => x === 'fog').length, 0);
+  g = arena(['A', 'B']);
+  g.gadgets.set(999, { id: 999, type: 'fog', x: 100, y: 100 });
+  assert.ok(run(g, 0.05).events.some((e) => e.type === 'gadget' && e.kind === 'fog' && e.added.type === 'fog'));
+  g.gadgets.clear();
+  assert.ok(game.effectsOf(g, g.players.get('A')).includes('f'), 'con la niebla recién cogida, efecto «f»');
+  g.bombs = [{ holderId: 'A', left: 99, pause: 0, type: 'standard' }];
+  assert.ok(!game.effectsOf(g, g.players.get('A')).includes('f'), 'con una bomba, la niebla no te esconde');
+  g.bombs = [{ holderId: null, left: 0, pause: 999 }];
+  run(g, CONFIG.FOG_SECONDS + 0.2);
+  assert.ok(!game.effectsOf(g, g.players.get('A')).includes('f'), 'la niebla se acaba a los FOG_SECONDS');
+  ok(`niebla: solo en Pasa la bomba, ${CONFIG.FOG_GADGETS} por cada 100 casillas libres, ${CONFIG.FOG_SECONDS} s sin que te vean (salvo con bomba)`);
+
+  // Salto: en los dos modos; lanza al jugador hacia donde se movía, por encima de los muros, a una casilla libre fuera de los estanques.
+  for (const mode of ['bomb', 'coinRush']) {
+    c = counts(mode);
+    assert.strictEqual(c.found.jump, c.expected(CONFIG.JUMP_GADGETS), `saltos en ${mode}`);
+  }
+  g = arena(['A', 'B']);
+  g.ponds = [];
+  const jumper = g.players.get('A');
+  Object.assign(jumper, { x: g.cols * game.TILE / 2, y: g.rows * game.TILE / 2 });
+  jumper.input.right = true;
+  run(g, 0.1);                                    // se mueve a la derecha: esa es su dirección
+  jumper.input.right = false;
+  const jumpStart = { x: jumper.x, y: jumper.y };
+  g.gadgets.set(999, { id: 999, type: 'jump', x: jumper.x, y: jumper.y });
+  const jumpEvent = run(g, 0.05).events.find((e) => e.type === 'gadget' && e.kind === 'jump');
+  g.gadgets.clear();
+  assert.ok(jumpEvent && jumpEvent.added.type === 'jump');
+  assert.ok(jumper.x - jumpStart.x > (CONFIG.JUMP_TILES - 1) * game.TILE, 'salta hacia la derecha unas JUMP_TILES casillas');
+  assert.ok(Math.abs(jumper.y - jumpStart.y) < game.TILE, 'sin desviarse hacia arriba o abajo');
+  assert.deepStrictEqual(jumpEvent.to, { x: jumper.x, y: jumper.y });
+  assert.ok(Math.hypot(jumpEvent.from.x - jumpStart.x, jumpEvent.from.y - jumpStart.y) < 5);
+  assert.ok(!g.walls[Math.floor(jumper.y / game.TILE)][Math.floor(jumper.x / game.TILE)], 'cae en una casilla libre');
+  ok(`salto: en los dos modos, ${CONFIG.JUMP_GADGETS} por cada 100 casillas libres, lanza ${CONFIG.JUMP_TILES} casillas hacia donde te mueves`);
+
   // Reloj: solo en Pasa la bomba; +CLOCK_BONUS si lo pisa el portador, -CLOCK_PENALTY si lo pisa otro, nada sin bomba.
   c = counts('bomb');
   assert.strictEqual(c.found.clock, c.expected(CONFIG.CLOCK_GADGETS));
@@ -1078,7 +1118,7 @@ function testMapSizes() {
 
         // Cantidad de gadgets: la que da la fórmula con las casillas libres de este mapa.
         const per100 = [CONFIG.GADGETS_PER_TYPE, CONFIG.GADGETS_PER_TYPE, CONFIG.GADGETS_PER_TYPE, CONFIG.ICE_GADGETS,
-          CONFIG.SHIELD_GADGETS, CONFIG.CLOCK_GADGETS, CONFIG.SWAP_GADGETS];
+          CONFIG.SHIELD_GADGETS, CONFIG.CLOCK_GADGETS, CONFIG.SWAP_GADGETS, CONFIG.FOG_GADGETS, CONFIG.JUMP_GADGETS];
         const lenses = Math.max(CONFIG.LENS_MAGNET_MIN, game.itemCount(CONFIG.LENS_GADGETS, g.reachable.length, theme));
         assert.strictEqual(g.gadgets.size, lenses + per100.reduce((sum, v) => sum + game.itemCount(v, g.reachable.length, theme), 0));
         densities[size].gadgets += g.gadgets.size;
@@ -1108,7 +1148,7 @@ function testMapSizes() {
       total.double = (total.double || 0) + [...rush.gadgets.values()].filter((x) => x.type === 'double').length;
     }
     for (const type of ['trap', 'gum', 'boost', 'ice']) near(total[type] / maps, 8, 0.4, `Normal/${theme}: ${type}`);
-    for (const type of ['lens', 'shield', 'clock', 'swap', 'magnet', 'double']) near(total[type] / maps, 4, 0.4, `Normal/${theme}: ${type}`);
+    for (const type of ['lens', 'shield', 'clock', 'swap', 'fog', 'magnet', 'double']) near(total[type] / maps, 4, 0.4, `Normal/${theme}: ${type}`);
     near(coins / maps, 44, 1.5, `Normal/${theme}: monedas`);
   }
   ok('el mapa Normal conserva de media 8 gadgets de cada tipo, 4 propios del modo y 44 monedas en los tres temas');

@@ -9,7 +9,7 @@ const Game = (() => {
   const SYMBOLS = ['●', '■', '▲', '◆', '★', '⬢', '✚', '⬟'];
   // Efectos activos que envía el servidor para cada jugador: t = trampa, g = chicle, b = acelerador, l = lupa, m = imán,
   // i = hielo, h = escudo, d = moneda doble (el esprint, s, no tiene icono).
-  const EFFECTS = { t: 'trap', g: 'gum', b: 'boost', l: 'lens', m: 'magnet', i: 'ice', h: 'shield', d: 'double' };
+  const EFFECTS = { t: 'trap', g: 'gum', b: 'boost', l: 'lens', m: 'magnet', i: 'ice', h: 'shield', d: 'double', f: 'fog' };
   const THEMES = {
     forest: { floor: '#75cf7a', detail: '#a4e584', shade: '#55ad6c', obstacle: '#207353' },
     desert: { floor: '#75cf7a', detail: '#a4e584', shade: '#55ad6c', obstacle: '#8c573a' },
@@ -51,9 +51,10 @@ const Game = (() => {
     explosive: ['#ff713c', '#ffd43b', '#a63c22'],
     normal: ['#ffd43b', '#fff3bf', '#ff9f1c'],
     swap: ['#b197fc', '#ece5ff', '#7048e8'],
+    jump: ['#69db7c', '#ebfbee', '#2b8a3e'],
   };
-  const BLAST_FLAT = [].concat(BLAST_COLORS.normal, BLAST_COLORS.frozen, BLAST_COLORS.explosive, BLAST_COLORS.swap);   // color de chispa = tipo * 3 + tono
-  const BLAST_KIND = { normal: 0, frozen: 1, explosive: 2, swap: 3 };
+  const BLAST_FLAT = [].concat(BLAST_COLORS.normal, BLAST_COLORS.frozen, BLAST_COLORS.explosive, BLAST_COLORS.swap, BLAST_COLORS.jump);   // color de chispa = tipo * 3 + tono
+  const BLAST_KIND = { normal: 0, frozen: 1, explosive: 2, swap: 3, jump: 4 };
   const SHAKE_MS = 260;             // temblor corto y suave de la pantalla al explotar
   const SHAKE_PX = 5;
   const shake = { start: -1e9, amp: 0, x: 0, y: 0 };
@@ -139,6 +140,11 @@ const Game = (() => {
     if (event.type === 'gadget') {
       gadgets.delete(event.removed);
       gadgets.set(event.added.id, event.added);
+      if (event.kind === 'jump' && event.to) {       // salto: cae de golpe en el sitio nuevo, con un anillo verde al salir y al caer
+        const q = players.get(event.by);
+        if (q) Object.assign(q, { x: event.to.x, y: event.to.y, drawX: event.to.x, drawY: event.to.y });
+        for (const at of [event.from, event.to]) blasts.push({ x: at.x, y: at.y, radius: 50, effectType: 'jump', start: performance.now() });
+      }
       if (event.kind === 'swap' && event.with) {      // intercambio: los dos saltan al sitio del otro sin deslizarse, con un anillo violeta en cada punto
         for (const [id, at] of [[event.by, event.a], [event.with, event.b]]) {
           const q = players.get(id);
@@ -355,6 +361,10 @@ const Game = (() => {
     // Primero los demás y al final tú: tu figura y tu rótulo quedan siempre encima si se amontonan.
     for (let pass = 0; pass < 2; pass++) for (const p of players.values()) {
       if (!p.alive || (p.id === myId) !== (pass === 1)) continue;
+      // Niebla: a los demás no los ves; tú te ves medio transparente (y quien ya no juega, a todos así).
+      const fogged = p.fx.includes('f');
+      if (fogged && p.id !== myId && !isSpectator()) continue;
+      ctx.globalAlpha = fogged ? 0.45 : 1;
       const bomb = bombOf(p.id);
       const hasBomb = bomb !== null;
       if (p.fx.includes('s')) {   // esprint: anillo discontinuo blanco (distinto del anillo rojo de la bomba)
@@ -421,6 +431,7 @@ const Game = (() => {
         if (type) drawIcon(ctx, type, p.drawX + (n++ - (fxCount - 1) / 2) * 20, p.drawY + map.radius + 13, 8);
       }
     }
+    ctx.globalAlpha = 1;
 
     // Explosiones: un anillo que crece durante medio segundo.
     let live = 0;
@@ -1500,6 +1511,62 @@ const Game = (() => {
     c.lineJoin = 'miter';
   }
 
+  // Niebla: nube gris con tres bultos y dos líneas de bruma debajo.
+  function drawFog(c, x, y, s) {
+    c.beginPath();
+    c.arc(x - s * 0.42, y + s * 0.05, s * 0.38, 0, Math.PI * 2);
+    c.arc(x + s * 0.05, y - s * 0.2, s * 0.48, 0, Math.PI * 2);
+    c.arc(x + s * 0.48, y + s * 0.08, s * 0.34, 0, Math.PI * 2);
+    c.fillStyle = '#ced4da';
+    c.strokeStyle = DARK;
+    c.lineWidth = s * 0.18;
+    c.stroke();
+    c.fill();
+    c.strokeStyle = '#495057';
+    c.lineWidth = s * 0.13;
+    c.lineCap = 'round';
+    for (const [dy, half] of [[0.55, 0.7], [0.82, 0.45]]) {
+      c.beginPath();
+      c.moveTo(x - s * half, y + s * dy);
+      c.lineTo(x + s * half, y + s * dy);
+      c.stroke();
+    }
+    c.lineCap = 'butt';
+  }
+
+  // Salto: disco verde con un muelle en zigzag y una flecha hacia arriba.
+  function drawJump(c, x, y, s) {
+    circle(c, x, y, s * 0.95);
+    c.fillStyle = '#2b8a3e';
+    c.fill();
+    c.strokeStyle = DARK;
+    c.lineWidth = s * 0.2;
+    c.stroke();
+    c.strokeStyle = '#ebfbee';
+    c.fillStyle = '#ebfbee';
+    c.lineWidth = s * 0.13;
+    c.lineCap = 'round';
+    c.lineJoin = 'round';
+    c.beginPath();                                // muelle
+    c.moveTo(x - s * 0.4, y + s * 0.6);
+    c.lineTo(x + s * 0.4, y + s * 0.45);
+    c.lineTo(x - s * 0.4, y + s * 0.3);
+    c.lineTo(x + s * 0.4, y + s * 0.15);
+    c.stroke();
+    c.beginPath();                                // flecha hacia arriba
+    c.moveTo(x, y + s * 0.05);
+    c.lineTo(x, y - s * 0.45);
+    c.stroke();
+    c.beginPath();
+    c.moveTo(x, y - s * 0.72);
+    c.lineTo(x - s * 0.3, y - s * 0.35);
+    c.lineTo(x + s * 0.3, y - s * 0.35);
+    c.closePath();
+    c.fill();
+    c.lineCap = 'butt';
+    c.lineJoin = 'miter';
+  }
+
   // Moneda doble: moneda dorada con un 2 grande en el centro.
   function drawDouble(c, x, y, s) {
     circle(c, x, y, s * 0.95);
@@ -1613,7 +1680,7 @@ const Game = (() => {
     }
   }
 
-  const ICONS = { trap: drawTrap, gum: drawGum, boost: drawBoost, lens: drawLens, magnet: drawMagnet, ice: drawIce, shield: drawShield, clock: drawClock, swap: drawSwap, double: drawDouble, bomb: drawBombIcon };
+  const ICONS = { trap: drawTrap, gum: drawGum, boost: drawBoost, lens: drawLens, magnet: drawMagnet, ice: drawIce, shield: drawShield, clock: drawClock, swap: drawSwap, double: drawDouble, fog: drawFog, jump: drawJump, bomb: drawBombIcon };
 
   function drawIcon(c, type, x, y, s, variant, fuse) {
     c.save();
@@ -1744,6 +1811,7 @@ const Game = (() => {
     ctx.strokeRect(ox - 0.5, oy - 0.5, mw + 1, mh + 1);
     for (const p of players.values()) {
       if (!p.alive) continue;
+      if (p.id !== myId && p.fx.includes('f') && !isSpectator()) continue;   // en la niebla tampoco sale en el minimapa
       const size = p.id === myId ? 8 : 5;
       const px = ox + p.drawX * s;
       const py = oy + p.drawY * s;
@@ -1881,6 +1949,7 @@ const Game = (() => {
     const pad = 34;
     for (const p of players.values()) {
       if (!p.alive || p.id === myId) continue;
+      if (p.fx.includes('f')) continue;      // en la niebla, ni con la lupa
       if (bombOf(p.id) !== null) continue;   // a los portadores ya los señala su propia flecha (con bomba y nombre)
       const sx = p.drawX - camX;
       const sy = p.drawY - camY;

@@ -363,6 +363,8 @@ body.playing main { padding: 0; display: block; height: 100%; }
   .how .legend img[data-icon="ice"] { animation-name: how-ice; animation-duration: 3s; }
   .how .legend img[data-icon="shield"] { animation-name: how-shield; animation-duration: 1.6s; }
   .how .legend img[data-icon="clock"] { animation-name: how-clock; animation-duration: 8s; animation-timing-function: linear; }
+  .how .legend img[data-icon="fog"] { animation-name: how-fog; animation-duration: 3s; }
+  .how .legend img[data-icon="jump"] { animation-name: how-jump; animation-duration: 1.4s; }
 }
 @keyframes how-trap { 0%, 55%, 100% { transform: scale(1, 1); } 65% { transform: scale(1.12, 0.62); } 80% { transform: scale(1, 0.95); } }
 @keyframes how-gum { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(1.25, 0.85); } }
@@ -372,6 +374,8 @@ body.playing main { padding: 0; display: block; height: 100%; }
 @keyframes how-ice { 0%, 70%, 100% { filter: brightness(1); } 85% { filter: brightness(1.5) drop-shadow(0 0 4px currentColor); } }
 @keyframes how-shield { 0%, 100% { transform: scale(1); } 15% { transform: scale(1.14); } 30% { transform: scale(1); } 45% { transform: scale(1.1); } }
 @keyframes how-clock { to { transform: rotate(360deg); } }
+@keyframes how-fog { 0%, 100% { transform: translateX(0); filter: opacity(1); } 50% { transform: translateX(3px); filter: opacity(0.55); } }
+@keyframes how-jump { 0%, 60%, 100% { transform: translateY(0); } 30% { transform: translateY(-5px); } }
 
 /* Si un jugador pasa por debajo de un panel, el panel se aclara para no taparlo */
 #screen-game .banner, #screen-game .hud, #screen-game .toast, #screen-game .sprint, #screen-game .hint { transition: opacity 0.2s; }
