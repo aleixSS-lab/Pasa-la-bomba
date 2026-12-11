@@ -203,6 +203,23 @@
 
       <h2 id="lobby-count"></h2>
       <ul id="lobby-players" class="players"></ul>
+      <!-- Estadísticas de la sala: lo acumulado en las partidas jugadas aquí (main.js, renderRoomStats) -->
+      <section id="room-stats" class="room-stats" aria-labelledby="room-stats-title" hidden>
+        <h2 id="room-stats-title" data-i18n="room_stats_title"></h2>
+        <table>
+          <caption class="note" data-i18n="room_stats_note"></caption>
+          <thead>
+            <tr>
+              <th scope="col" data-i18n="room_stats_player"></th>
+              <th scope="col" data-i18n="room_stats_games"></th>
+              <th scope="col" data-i18n="room_stats_wins"></th>
+              <th scope="col" data-i18n="room_stats_outs"></th>
+              <th scope="col" data-i18n="room_stats_coins"></th>
+            </tr>
+          </thead>
+          <tbody id="room-stats-body"></tbody>
+        </table>
+      </section>
       <div id="bot-controls" class="row bot-row" hidden>
         <button type="button" id="btn-add-bot" data-i18n="add_bot"></button>
         <button type="button" id="btn-remove-bot" data-i18n="remove_bot"></button>

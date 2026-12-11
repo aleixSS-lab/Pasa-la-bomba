@@ -192,6 +192,27 @@ const playerById = (id) => (room ? room.players.find((p) => p.id === id) : null)
 const hostName = () => playerById(room.hostId).name;
 const isHost = () => room && room.hostId === socket.id;
 
+// Estadísticas de la sala: victorias, veces eliminado y monedas acumuladas en las partidas jugadas aquí (el servidor
+// las suma al acabar cada partida y las guarda solo en memoria). Ordenadas por victorias y, a igualdad, por monedas.
+// Solo se enseñan cuando ya se ha jugado alguna partida.
+function renderRoomStats() {
+  const list = room.players.filter((p) => p.games > 0)
+    .sort((a, b) => (b.wins - a.wins) || (b.coinsTotal - a.coinsTotal) || a.name.localeCompare(b.name));
+  $('room-stats').hidden = !list.length;
+  $('room-stats-body').replaceChildren(...list.map((p) => {
+    const tr = document.createElement('tr');
+    const name = document.createElement('th');
+    name.scope = 'row';
+    name.textContent = p.id === socket.id ? `${p.name} (${t('you')})` : p.name;
+    tr.append(name, ...[p.games, p.wins, p.outs, p.coinsTotal].map((n) => {
+      const td = document.createElement('td');
+      td.textContent = n || 0;
+      return td;
+    }));
+    return tr;
+  }));
+}
+
 function renderLobby() {
   setVisualTheme(room.theme);
   $('lobby-code').textContent = room.code;
@@ -229,6 +250,7 @@ function renderLobby() {
     const tags = [p.id === room.hostId && t('host'), p.id === socket.id && t('you')].filter(Boolean);
     return playerItem(p, tags.join(' · '), true);
   }));
+  renderRoomStats();
   $('lobby-public').checked = !!room.isPublic;
   $('lobby-public').disabled = !isHost();
   $('public-note').hidden = isHost();

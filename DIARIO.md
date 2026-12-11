@@ -75,6 +75,7 @@ Registro de cómo se ha construido el juego con agentes de IA. Tiene dos partes:
 | 45 | 11-12 | Cinco funciones nuevas propuestas por la IA (en curso) | Repetición a cámara lenta de la explosión final antes de los resultados; se puede saltar con botón, Escape o Enter |
 | 45.1 | 11-12 | Tutorial jugable | «Aprender a jugar»: partida contra un bot en el mapa pequeño con cuatro pasos que se marcan solos; bomba de 60 s para la persona |
 | 45.2 | 11-12 | Menos gadgets | La mitad de gadgets en todos los mapas (Normal: de 56 a 28 en Pasa la bomba); el Pequeño baja menos porque hay mínimo 1 de cada tipo |
+| 45.5 | 11-12 | Estadísticas de la sala | Tabla en la sala de espera: partidas, victorias, veces eliminado y monedas por jugador, en memoria |
 
 ## 1. Herramientas de IA
 
@@ -2477,3 +2478,27 @@ Al poner la rama al día con `main` (que ya tenía la repetición final) chocaro
 **Pendiente de investigar por el alumno:** por qué un mínimo por tipo hace que la densidad deje de ser proporcional en los mapas pequeños.
 
 **Siguiente paso:** seguir con emotes, «Bomba caliente» y estadísticas de la sala.
+
+## Sesión 45, ampliación 5 — 2026-12-11 — Estadísticas de la sala
+
+**Autor:** Aleix.
+**Herramienta:** Claude Code en la aplicación de escritorio (Windows), modelo `claude-opus-5-5`, con el navegador integrado.
+**Qué se pidió:** la última función de «1-5»: una tabla en la sala de espera con las victorias, eliminaciones y monedas acumuladas de cada jugador, solo en memoria.
+**Qué se hizo (rama `view-estadisticas-sala`):**
+
+- Servidor: cada jugador de la sala lleva `games`, `outs` y `coinsTotal` (además de `wins`, que ya existía); se suman al acabar cada partida y llegan en `room_update`. Nada en disco.
+- Sala de espera: tabla «Estadísticas de la sala» con Partidas, Victorias, Veces eliminado y Monedas, ordenada por victorias y monedas; tu fila dice «(tú)». Solo aparece tras la primera partida. Es una tabla HTML de verdad, con cabeceras de columna y de fila, para el lector de pantalla.
+- Textos en los tres idiomas y comprobación nueva en la prueba por red del tamaño de mapa (sin alargar las pruebas: usa una partida que ya se jugaba).
+
+**Decisiones y por qué:**
+
+- **«Eliminaciones» como «veces eliminado»** (IA): la estadística de partida «Jugadores eliminados» solo cuenta a los que mata la onda de una bomba explosiva, que casi nunca pasa; en una tabla de la sala se entiende mejor cuántas veces te ha explotado a ti. Se añadió «Partidas» para dar contexto.
+- **Rama `view-` con cambio en el servidor:** la norma de preguntar antes de tocar `server/` es para el ordenador de Adriana; aquí trabaja Aleix.
+
+**Qué falló y cómo se arregló:** nada a la primera.
+
+**Prueba:** `npm test` correcto. En el navegador, con dos jugadores: tras una partida, al volver a la sala las dos pestañas ven la tabla (Ana 1 victoria, Luis 1 vez eliminado) con «(tú)» en su fila. Sin errores de consola.
+
+**Pendiente de investigar por el alumno:** `<th scope="row">` y `<caption>`: cómo lee una tabla un lector de pantalla.
+
+**Siguiente paso:** subir y fusionar las ramas de emotes, Bomba caliente y estadísticas, con el «sí» del alumno.

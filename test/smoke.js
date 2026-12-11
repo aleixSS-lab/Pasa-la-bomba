@@ -1237,6 +1237,11 @@ async function testMapSizeNetwork() {
   let room = await back;
   while (room.status !== 'lobby') room = await once(ana, 'room_update');
   assert.strictEqual(room.mapSize, 'small', 'el tamaño sobrevive al volver a la sala');
+  // Estadísticas de la sala: cada uno suma la partida jugada; entre los dos, una victoria y una eliminación.
+  assert.ok(room.players.every((p) => p.games === 1 && p.coinsTotal === 0), 'una partida jugada, sin monedas en Pasa la bomba');
+  assert.strictEqual(room.players.reduce((n, p) => n + p.wins, 0), 1);
+  assert.strictEqual(room.players.reduce((n, p) => n + p.outs, 0), 1);
+  ok('estadísticas de la sala: al acabar la partida, room_update suma partidas, victorias, eliminaciones y monedas de cada jugador');
   api = await (await fetch(`${URL}/api/games/${code}`)).json();
   assert.strictEqual(api.mapSize, 'small');
   assert.ok((await ask(ana, 'set_map_size', { size: 'large' })).ok);

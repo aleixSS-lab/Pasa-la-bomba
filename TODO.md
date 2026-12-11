@@ -26,6 +26,7 @@ Lista de lo que queda por hacer en **Pasa la bomba**. Se amplía desde una conve
 - [x] Explosión con partículas y un pequeño temblor de pantalla, desactivados con `prefers-reduced-motion` y con «Reducir efectos» en los ajustes de accesibilidad. *(Sesión 12; hecho en la sesión 27, ampliación 16.)*
 - [x] Mecha que se acorta y parpadea en los últimos 5 segundos. *(Sesión 12; hecho en la sesión 27, ampliación 7.)*
 - [x] Iconos animados en «Cómo se juega»: una animación CSS sutil por gadget, desactivada con `prefers-reduced-motion`. *(Sesión 12; hecho en la sesión 27, ampliación 20.)*
+- [x] Estadísticas de la sala en la sala de espera: partidas, victorias, veces eliminado y monedas de cada jugador, solo en memoria. *(Propuesta de la IA; hecho en la sesión 45, ampliación 5.)*
 
 ## Accesibilidad (`view-`, sin asignar)
 

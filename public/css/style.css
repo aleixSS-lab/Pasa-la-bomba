@@ -571,3 +571,11 @@ body.projector #screen-game .hint { display: none; }
 .tutorial-steps li.current { font-weight: 700; }
 .tutorial-steps li.done { text-decoration: line-through; }
 .tutorial-finished { margin: 0 0 8px; font-weight: 700; }
+
+/* Estadísticas de la sala (sala de espera): tabla con cabeceras de fila y columna para el lector de pantalla */
+.room-stats { margin: 12px 0; }
+.room-stats h2 { margin-bottom: 4px; }
+.room-stats table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
+.room-stats caption { caption-side: top; text-align: left; margin-bottom: 6px; }
+.room-stats th, .room-stats td { padding: 4px 8px; border-bottom: 1px solid rgba(255, 255, 255, 0.18); text-align: right; }
+.room-stats th[scope="row"], .room-stats thead th:first-child { text-align: left; }

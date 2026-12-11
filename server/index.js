@@ -235,6 +235,10 @@ function newPlayer(room, id, name, extra = {}) {
     name,
     index,
     wins: 0,
+    // Estadísticas de la sala (sesión 45): se suman al acabar cada partida, solo en memoria, mientras siga en la sala.
+    games: 0,        // partidas jugadas
+    outs: 0,         // veces eliminado (le explotó una bomba)
+    coinsTotal: 0,   // monedas recogidas en Coin Rush
     shape: game.SHAPES[index % game.SHAPES.length],
     color: game.SKIN_COLORS[index % game.SKIN_COLORS.length],
     ...extra,
@@ -410,6 +414,13 @@ function tick(room) {
       const player = [...room.players.values()].find((p) => p.name === name);
       if (player) player.wins++;
     });
+    for (const p of g.players.values()) {   // estadísticas de la sala: se acumulan partida a partida
+      const member = room.players.get(p.id);
+      if (!member) continue;
+      member.games++;
+      if (!p.alive) member.outs++;
+      member.coinsTotal += p.stats.coins;
+    }
     room.winner = room.winners.length > 1 ? room.winners.join(', ') : (room.winners[0] || '');
     room.winnerId = winnerId;
     scoreSeriesRound(room, (winnerIds || [winnerId]).filter((id) => g.players.has(id)));
