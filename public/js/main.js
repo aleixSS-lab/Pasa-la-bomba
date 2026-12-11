@@ -814,6 +814,16 @@ socket.on('state', (state) => {
   renderSprint(state);
 });
 
+// Emotes rápidos: teclas 1 a 4 (también las del teclado numérico) durante la partida, solo jugadores (no espectadores)
+// y no durante la repetición final. El servidor limita la frecuencia y lo reparte como game_event «emote».
+const EMOTE_KEYS = { Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3, Numpad1: 0, Numpad2: 1, Numpad3: 2, Numpad4: 3 };
+document.addEventListener('keydown', (e) => {
+  const emote = EMOTE_KEYS[e.code];
+  if (emote === undefined || e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
+  if (screen !== 'game' || spectating || document.body.classList.contains('replaying')) return;
+  socket.emit('emote', { emote });
+});
+
 socket.on('game_event', (event) => {
   recordReplay('event', event);
   Game.onEvent(event);
@@ -840,6 +850,8 @@ socket.on('game_event', (event) => {
   } else if (event.type === 'zone_shrink') {
     if (event.pushed.includes(me)) notify(t('announce_zone_pushed'));
     else announce(t('announce_zone_shrunk', { step: event.step, steps: event.steps }));
+  } else if (event.type === 'emote') {
+    announce(t('announce_emote', { name: event.by === me ? t('you') : playerById(event.by).name, emote: t(`emote_${event.emote}`) }));
   } else if (event.type === 'teleport' && event.by === me) {
     notify(t('announce_teleport'));
   } else if (event.type === 'coin' && event.by === me) {

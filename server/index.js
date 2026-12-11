@@ -21,6 +21,8 @@ const CODE_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
 const MAX_OPEN_ROOMS = 20;      // salas que devuelve como máximo GET /api/rooms
 const PING_BROADCAST_MS = 2000; // cada cuánto se reparte a cada sala el ping de sus jugadores
 const PING_MIN_GAP_MS = 500;    // un cliente no puede dar su ping más a menudo que esto
+const EMOTE_COUNT = 4;          // emotes rápidos: 0 a 3 (las caras las dibuja el cliente)
+const EMOTE_GAP_MS = 2000;      // como mucho un emote cada 2 s por jugador (lo que dura la burbuja)
 const MAX_SPECTATORS = 8;   // espectadores por sala (no cuentan como jugadores)
 const TOKEN_RE = /^[0-9a-f]{32}$/;   // forma del token de sesión (16 bytes aleatorios en hexadecimal)
 const SERIES_OPTIONS = [1, 3, 5];   // partida única, al mejor de 3 o al mejor de 5
@@ -710,6 +712,19 @@ io.on('connection', (socket) => {
     // El esprint es una petición: se guarda hasta que el bucle la atiende, aunque llegue otro mensaje antes.
     const sprint = !!data.sprint || player.input.sprint;
     player.input = { up: !!data.up, down: !!data.down, left: !!data.left, right: !!data.right, sprint };
+  });
+
+  // Emotes rápidos (teclas 1 a 4): un menú fijo de cuatro caras, nunca texto libre (no es un chat). Solo jugadores
+  // de una partida en curso (también eliminados; los espectadores no) y como mucho uno cada EMOTE_GAP_MS.
+  socket.on('emote', (data) => {
+    const room = myRoom();
+    const player = room && room.status === 'playing' && room.players.get(socket.id);
+    const emote = data && data.emote;
+    if (!player || !Number.isInteger(emote) || emote < 0 || emote >= EMOTE_COUNT) return;
+    const now = Date.now();
+    if (now - (player.emoteAt || 0) < EMOTE_GAP_MS) return;
+    player.emoteAt = now;
+    io.to(room.code).emit('game_event', { type: 'emote', by: socket.id, emote });
   });
 
   socket.on('leave_room', () => removePlayer(socket));

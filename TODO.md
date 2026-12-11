@@ -48,6 +48,7 @@ Lista de lo que queda por hacer en **Pasa la bomba**. Se amplía desde una conve
 - [x] Reconexión: al refrescar la página, volver a la misma sala. *(Sesión 12; hecho en la sesión 27, ampliación 15.)*
 - [x] Modo espectador o proyector, para enseñar la partida en la exposición: versión mínima, entrar a una sala en curso solo para mirar (`?espectador=1` o botón). *(Sesión 12; hecho en la sesión 27, ampliación 15.)*
 - [x] Modo proyector (pantalla completa, cámara que sigue la acción, sin teclas): enlace `?sala=XXXX&proyector=1`. *(Hecho en la sesión 43.)*
+- [x] Emotes rápidos con las teclas 1 a 4 (menú fijo, no es un chat). *(Propuesta de la IA; hecho en la sesión 45, ampliación 3.)*
 - [x] Repetición a cámara lenta de la explosión final antes de los resultados, que se puede saltar. *(Propuesta de la IA; hecho en la sesión 45.)*
 
 ## Fallos (`fix-`)
