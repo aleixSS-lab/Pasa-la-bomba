@@ -86,6 +86,7 @@ if (['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)) {
 function show(name) {
   if (screen === name) return;
   screen = name;
+  if (name !== 'game' && replayDone) stopReplay();
   for (const s of ['home', 'lobby', 'game', 'results']) $(`screen-${s}`).hidden = s !== name;
   document.body.classList.toggle('playing', name === 'game');
   if (name !== 'game') document.body.classList.remove('projector');
@@ -684,6 +685,8 @@ socket.on('room_update', (data) => {
 });
 
 socket.on('game_start', (data) => {
+  stopReplay();   // si empieza otra ronda mientras se repetía la anterior, se corta (sin enseñar los resultados viejos)
+  replayLog = [];
   hudKey = '';
   bannerText = '';
   zoneText = '';
@@ -731,7 +734,77 @@ function renderZone(zone) {
   note.classList.toggle('warn', !!(zone && zone.n));
 }
 
+// ---------- Repetición de la explosión final ----------
+// Se guardan los estados y sucesos de los últimos REPLAY_KEEP_MS. Al acabar una partida de Pasa la bomba, antes de los
+// resultados, se vuelven a dibujar a cámara lenta los REPLAY_BEFORE_MS previos a la última explosión, con la cámara en ella.
+const REPLAY_KEEP_MS = 6000;
+const REPLAY_BEFORE_MS = 4000;
+const REPLAY_SLOW = 2;            // cámara lenta: el doble de lento
+let replayLog = [];               // { at, kind: 'state' | 'event', data }
+let replayTimers = [];
+let replayDone = null;            // qué hacer al acabar (o saltar) la repetición
+
+function recordReplay(kind, data) {
+  if (replayDone) return;         // mientras se repite no se graba
+  const at = performance.now();
+  replayLog.push({ at, kind, data });
+  let drop = 0;
+  while (drop < replayLog.length && at - replayLog[drop].at > REPLAY_KEEP_MS) drop++;
+  if (drop) replayLog.splice(0, drop);
+}
+
+function stopReplay() {
+  replayTimers.forEach(clearTimeout);
+  replayTimers = [];
+  $('replay').hidden = true;
+  document.body.classList.remove('replaying');
+  document.removeEventListener('keydown', replayKey);
+  Game.setFocus(null);
+  const done = replayDone;
+  replayDone = null;
+  return done;
+}
+
+function skipReplay() {
+  const done = stopReplay();
+  if (done) done();
+}
+
+function replayKey(e) {
+  if (e.key === 'Escape' || e.key === 'Enter') { e.preventDefault(); skipReplay(); }
+}
+$('btn-skip-replay').addEventListener('click', skipReplay);
+
+// Devuelve true si hay repetición (y llamará a `done` al terminar); false si no hay nada que repetir.
+function playReplay(done) {
+  let boom = -1;
+  for (let i = replayLog.length - 1; i >= 0; i--) if (replayLog[i].kind === 'event' && replayLog[i].data.type === 'explosion') { boom = i; break; }
+  if (boom < 0) return false;
+  const blast = replayLog[boom];
+  const clip = replayLog.filter((item) => item.at >= blast.at - REPLAY_BEFORE_MS);
+  const first = clip.findIndex((item) => item.kind === 'state');
+  if (first < 0) return false;
+  replayLog = [];
+  replayDone = done;
+  Game.setFocus({ x: blast.data.x, y: blast.data.y });
+  $('replay').hidden = false;
+  document.body.classList.add('replaying');
+  document.addEventListener('keydown', replayKey);
+  announce(t('announce_replay'));
+  const start = clip[first].at;
+  clip.slice(first).forEach((item, i) => {
+    replayTimers.push(setTimeout(() => {
+      if (item.kind === 'state') { Game.onState(item.data); if (i === 0) Game.snapPlayers(); renderHud(item.data); }
+      else Game.onEvent(item.data);   // sin sonidos ni avisos: ya sonaron la primera vez
+    }, (item.at - start) * REPLAY_SLOW));
+  });
+  const end = clip[clip.length - 1].at;
+  replayTimers.push(setTimeout(skipReplay, (end - start) * REPLAY_SLOW + 1200));
+  return true;
+}
+
 socket.on('state', (state) => {
+  recordReplay('state', state);
   Game.onState(state);
   tutorialOnState(state);
   Sound.onState(state, socket.id);
@@ -742,6 +815,7 @@ socket.on('state', (state) => {
 });
 
 socket.on('game_event', (event) => {
+  recordReplay('event', event);
   Game.onEvent(event);
   tutorialOnEvent(event);
   const me = socket.id;
@@ -774,6 +848,13 @@ socket.on('game_event', (event) => {
 });
 
 socket.on('game_over', (result) => {
+  // En Pasa la bomba, antes de los resultados, la repetición a cámara lenta de la última explosión.
+  if (result.mode === 'bomb' && screen === 'game' && playReplay(() => showResults(result))) return;
+  replayLog = [];
+  showResults(result);
+});
+
+function showResults(result) {
   Game.stop();
   const winners = result.winners || [];
   let title = result.mode === 'coinRush'
@@ -827,7 +908,7 @@ socket.on('game_over', (result) => {
   if (room) renderResultsControls();
   show('results');
   announce(title);
-});
+}
 
 socket.on('disconnect', () => {
   room = null;

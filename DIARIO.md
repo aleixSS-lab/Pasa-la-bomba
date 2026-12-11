@@ -72,6 +72,7 @@ Registro de cómo se ha construido el juego con agentes de IA. Tiene dos partes:
 | 42 | 10-12 | Pendientes sin dueño: `.exe` real y `package-lock.json` | Primer build real del `.exe` en Windows; no funcionaba (faltaba el cliente de Socket.IO dentro) y se arregló; partida de dos jugadores por la IP de la red con el `.exe`. Lockfile al día |
 | 43 | 10-12 | Modo proyector | Cámara del espectador que sigue sola al portador de la bomba (o al primero en Coin Rush), pantalla completa y enlace `?proyector=1` sin leyenda |
 | 44 | 11-12 | Gadgets niebla y salto | Niebla (Pasa la bomba): 4 s invisible para los demás salvo con bomba. Salto (los dos modos): 3 casillas por encima de los muros. Diseño propuesto por la IA y aprobado por el alumno |
+| 45 | 11-12 | Cinco funciones nuevas propuestas por la IA (en curso) | Repetición a cámara lenta de la explosión final antes de los resultados; se puede saltar con botón, Escape o Enter |
 | 45.1 | 11-12 | Tutorial jugable | «Aprender a jugar»: partida contra un bot en el mapa pequeño con cuatro pasos que se marcan solos; bomba de 60 s para la persona |
 
 ## 1. Herramientas de IA
@@ -2395,6 +2396,34 @@ Cuatro subagentes trabajaron en paralelo; se juntaron en `game-extras2-integrado
 
 **Siguiente paso:** probar la niebla con dos personas y proponer funciones nuevas.
 
+## Sesión 45 — 2026-12-11 — Cinco funciones nuevas: repetición final
+
+**Autor:** Aleix.
+**Herramienta:** Claude Code en la aplicación de escritorio (Windows), modelo `claude-opus-5-5`, con el navegador integrado.
+**Qué se pidió:** al acabar la sesión 44 la IA propuso cinco funciones nuevas (repetición de la explosión final, tutorial jugable, emotes rápidos, modo «Bomba caliente» y estadísticas de la sala) y el alumno respondió «1-5»: hacerlas todas, cada una en su rama. Esta entrada se amplía con cada una.
+**Qué se hizo (rama `view-repeticion-final`):**
+
+- Al acabar una partida de Pasa la bomba, antes de los resultados se repiten a **cámara lenta (×2)** los últimos 4 s antes de la última explosión y el estallido, con la cámara sobre quien la llevaba. Cartel abajo «Repetición de la última explosión, a cámara lenta» y botón «Saltar repetición» (también Escape o Enter). Se anuncia al lector de pantalla.
+- Solo en el cliente (`main.js` guarda en memoria los `state` y `game_event` de los últimos 6 s y los vuelve a pasar por `Game.onState` / `Game.onEvent` con temporizadores). El servidor no cambia. `game.js` gana `setFocus` (cámara sobre un punto) y `snapPlayers` (que el primer cuadro no se deslice desde la posición final).
+- Durante la repetición se esconden el cartel de la bomba, los avisos, la leyenda y el esprint.
+
+**Decisiones y por qué:**
+
+- **Repetir en el cliente con lo que ya llega** (IA): no hace falta guardar nada en el servidor ni eventos nuevos. Se descartó grabar el canvas (vídeo), que pesa y no deja saltar la repetición fácil.
+- **Solo en Pasa la bomba:** en Coin Rush no hay una explosión final que repetir.
+- **El cartel va abajo:** arriba tapaba el marcador (visto en la captura del navegador).
+
+**Qué falló y cómo se arregló:**
+
+- La primera versión ponía el cartel arriba, encima del marcador; se bajó y se ocultó la leyenda durante la repetición.
+- `npm test` falló una vez en la prueba del salto de la sesión 44 («sin desviarse hacia arriba o abajo»): la prueba usaba las casillas alcanzables del mapa aleatorio original y, si la de llegada era un muro allí, el jugador caía en la de al lado. Fallo de la prueba, no del juego; ahora la arena usa todas las casillas interiores.
+
+**Prueba:** `npm test` correcto. En el navegador, dos partidas contra un bot: la repetición sale a los ~37 s, dura unos 9 s y después aparecen los resultados; con Escape se salta y salen los resultados al momento. Sin errores de consola.
+
+**Pendiente de investigar por el alumno:** cómo se puede «grabar» una partida guardando solo los mensajes que llegan del servidor (y por qué ocupa mucho menos que un vídeo).
+
+**Siguiente paso:** tutorial jugable, emotes, modo «Bomba caliente» y estadísticas de la sala.
+
 ## Sesión 45, ampliación 1 — 2026-12-11 — Tutorial jugable
 
 **Autor:** Aleix.
@@ -2416,6 +2445,8 @@ Cuatro subagentes trabajaron en paralelo; se juntaron en `game-extras2-integrado
 **Qué falló y cómo se arregló:** el anuncio del primer paso tapaba el de «Empieza la partida» (la región `aria-live` solo guarda el último texto); ahora van juntos en el mismo aviso.
 
 **Prueba:** `npm test` correcto (prueba nueva del tutorial). En el navegador: el botón abre la partida con la caja de pasos; al moverse, esprintar y pisar un gadget se tachan los tres primeros pasos y se anuncia el siguiente; la bomba sale para la persona con 60 s; en catalán se ve traducido; «Salir del tutorial» vuelve a la portada. **No se ha probado en el navegador el paso de pasar la bomba** (perseguir al bot con teclas simuladas no es fiable); la prueba del servidor comprueba que la bomba es tuya y el paso usa el mismo evento `pass` que ya anuncia «Has pasado la bomba».
+
+Al poner la rama al día con `main` (que ya tenía la repetición final) chocaron el diario, el `README.md` y los textos de `i18n.js`: se quedaron las dos partes. Además, la caja del tutorial se esconde durante la repetición de la explosión, como la leyenda.
 
 **Pendiente de investigar por el alumno:** `aria-current="step"` para marcar el paso actual de una lista.
 

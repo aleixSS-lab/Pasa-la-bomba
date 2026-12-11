@@ -208,6 +208,10 @@ const I18N = {
     tutorial_finished: '¡Ya sabes jugar! Sigue hasta que explote la bomba o sal del tutorial.',
     tutorial_exit: 'Salir del tutorial',
     announce_tutorial_step: 'Tutorial, siguiente paso: {text}',
+    replay_title: 'Repetición',
+    replay_slow: 'de la última explosión, a cámara lenta',
+    replay_skip: 'Saltar repetición',
+    announce_replay: 'Repetición a cámara lenta de la última explosión. Pulsa Escape o el botón «Saltar repetición» para ver los resultados.',
 
     bomb_wait: 'Nueva bomba en {n}…',
     bomb_you: '¡Tienes la bomba! {n} s',
@@ -538,6 +542,10 @@ const I18N = {
     tutorial_finished: 'Ja saps jugar! Continua fins que esclati la bomba o surt del tutorial.',
     tutorial_exit: 'Surt del tutorial',
     announce_tutorial_step: 'Tutorial, pas següent: {text}',
+    replay_title: 'Repetició',
+    replay_slow: 'de l\'última explosió, a càmera lenta',
+    replay_skip: 'Salta la repetició',
+    announce_replay: 'Repetició a càmera lenta de l\'última explosió. Prem Escape o el botó «Salta la repetició» per veure els resultats.',
 
     bomb_wait: 'Nova bomba en {n}…',
     bomb_you: 'Tens la bomba! {n} s',
@@ -868,6 +876,10 @@ const I18N = {
     tutorial_finished: 'You know how to play! Keep going until the bomb blows up or leave the tutorial.',
     tutorial_exit: 'Leave the tutorial',
     announce_tutorial_step: 'Tutorial, next step: {text}',
+    replay_title: 'Replay',
+    replay_slow: 'of the last explosion, in slow motion',
+    replay_skip: 'Skip replay',
+    announce_replay: 'Slow-motion replay of the last explosion. Press Escape or the «Skip replay» button to see the results.',
 
     bomb_wait: 'New bomb in {n}…',
     bomb_you: 'You have the bomb! {n} s',

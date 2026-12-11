@@ -66,6 +66,7 @@ const Game = (() => {
   const spectator = { x: 0, y: 0 }; // cámara libre cuando estás eliminado
   const AUTO_CAM_IDLE_MS = 4000;    // sin tocar las teclas, la cámara del espectador vuelve sola a seguir la acción
   let manualCamAt = -1e9;           // última vez que el espectador movió la cámara a mano
+  let focusOverride = null;         // repetición final: la cámara mira a este punto ({ x, y }) en vez de a ti
   const onScreen = [];              // dónde cae cada jugador vivo en la pantalla (se reutiliza en cada cuadro)
   const view = { tx: 0, ty: 0, dpr: 1 };   // desplazamiento de la cámara y píxeles por unidad del cuadro que se dibuja
   const gadgetSprites = {};         // imagen precreada de cada tipo de gadget (con su sombra)
@@ -112,7 +113,16 @@ const Game = (() => {
     }
   }
 
+  // Repetición final: fija la cámara en un punto (o null para volver a lo normal).
+  function setFocus(point) { focusOverride = point; }
+
+  // Coloca a todos los jugadores donde dice el último estado, sin deslizarse (al saltar atrás en el tiempo).
+  function snapPlayers() {
+    for (const p of players.values()) { p.drawX = p.x; p.drawY = p.y; }
+  }
+
   function stop() {
+    focusOverride = null;
     running = false;
     cancelAnimationFrame(rafId);   // con la pestaña oculta el cuadro pendiente no llega a ver running=false y el siguiente start() crearía un segundo bucle
     releaseBackground();
@@ -310,7 +320,7 @@ const Game = (() => {
     const mapW = map.cols * map.tile;
     const mapH = map.rows * map.tile;
     const me = players.get(myId);
-    const focus = isSpectator() ? spectator : { x: me.drawX, y: me.drawY };
+    const focus = focusOverride || (isSpectator() ? spectator : { x: me.drawX, y: me.drawY });
     // La cámara sigue al jugador (o al espectador) sin salirse del mapa.
     const camX = mapW <= w ? (mapW - w) / 2 : clamp(focus.x - w / 2, 0, mapW - w);
     const camY = mapH <= h ? (mapH - h) / 2 : clamp(focus.y - h / 2, 0, mapH - h);
@@ -2037,5 +2047,5 @@ const Game = (() => {
     if (reduceFx) { part.n = 0; shake.x = 0; shake.y = 0; }
   }
 
-  return { start, stop, onState, setKeys, setPalette, setReduceEffects, DEFAULT_KEYS, onEvent, isSpectator, iconURL, COLORS, SHAPES, SYMBOLS, playerMarks };
+  return { start, stop, setFocus, snapPlayers, onState, setKeys, setPalette, setReduceEffects, DEFAULT_KEYS, onEvent, isSpectator, iconURL, COLORS, SHAPES, SYMBOLS, playerMarks };
 })();
