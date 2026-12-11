@@ -197,6 +197,10 @@ const I18N = {
     spectator_watch_hint: 'Estás viendo la partida como espectador. La cámara sigue la acción; muévela con {move} o con las flechas',
     fullscreen_on: 'Pantalla completa',
     fullscreen_off: 'Salir de pantalla completa',
+    replay_title: 'Repetición',
+    replay_slow: 'de la última explosión, a cámara lenta',
+    replay_skip: 'Saltar repetición',
+    announce_replay: 'Repetición a cámara lenta de la última explosión. Pulsa Escape o el botón «Saltar repetición» para ver los resultados.',
 
     bomb_wait: 'Nueva bomba en {n}…',
     bomb_you: '¡Tienes la bomba! {n} s',
@@ -516,6 +520,10 @@ const I18N = {
     spectator_watch_hint: 'Estàs veient la partida com a espectador. La càmera segueix l\'acció; mou-la amb {move} o amb les fletxes',
     fullscreen_on: 'Pantalla completa',
     fullscreen_off: 'Surt de la pantalla completa',
+    replay_title: 'Repetició',
+    replay_slow: 'de l\'última explosió, a càmera lenta',
+    replay_skip: 'Salta la repetició',
+    announce_replay: 'Repetició a càmera lenta de l\'última explosió. Prem Escape o el botó «Salta la repetició» per veure els resultats.',
 
     bomb_wait: 'Nova bomba en {n}…',
     bomb_you: 'Tens la bomba! {n} s',
@@ -835,6 +843,10 @@ const I18N = {
     spectator_watch_hint: 'You are watching the game as a spectator. The camera follows the action; move it with {move} or the arrow keys',
     fullscreen_on: 'Full screen',
     fullscreen_off: 'Exit full screen',
+    replay_title: 'Replay',
+    replay_slow: 'of the last explosion, in slow motion',
+    replay_skip: 'Skip replay',
+    announce_replay: 'Slow-motion replay of the last explosion. Press Escape or the «Skip replay» button to see the results.',
 
     bomb_wait: 'New bomb in {n}…',
     bomb_you: 'You have the bomb! {n} s',

@@ -518,6 +518,26 @@ html[data-palette="colorblind"] body:not(.playing) {
 }
 .sound-toggle[aria-pressed="true"] { border-color: var(--gold); box-shadow: 0 0 0 2px var(--gold); }
 
+/* Repetición de la explosión final (main.js, playReplay): cartel abajo y botón para saltarla; durante la
+   repetición se esconden la leyenda y el esprint, que no sirven, y así el cartel no tapa el marcador */
+.replay-box {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 14px;
+  background: rgba(13, 16, 26, 0.92);
+  border: 2px solid var(--gold);
+  border-radius: 10px;
+}
+.replay-note { margin: 0; }
+body.replaying #banner, body.replaying #zone-note, body.replaying #toast,
+body.replaying .hint, body.replaying .sprint { visibility: hidden; }
+
 /* Modo proyector (espectadores): botón de pantalla completa bajo el de sonido; con ?proyector=1 se quitan
    la leyenda y el esprint para que en la pantalla grande se vea sobre todo el mapa. */
 .fullscreen-toggle {

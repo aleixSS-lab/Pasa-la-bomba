@@ -219,6 +219,10 @@ function testRules() {
   g.ponds = [];
   const jumper = g.players.get('A');
   Object.assign(jumper, { x: g.cols * game.TILE / 2, y: g.rows * game.TILE / 2 });
+  // Las casillas alcanzables vienen del mapa aleatorio original: si la de llegada era un muro allí, caía en la de
+  // al lado y fallaba a veces. En la arena (sin muros dentro) lo son todas las interiores.
+  g.reachable = [];
+  for (let row = 1; row < g.rows - 1; row++) for (let col = 1; col < g.cols - 1; col++) g.reachable.push([col, row]);
   jumper.input.right = true;
   run(g, 0.1);                                    // se mueve a la derecha: esa es su dirección
   jumper.input.right = false;
