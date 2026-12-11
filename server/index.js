@@ -311,7 +311,7 @@ function startGrace(room, id) {
   if (!player || player.bot || room.graceTimers.has(id)) return;
   player.away = true;
   const inGame = room.game && room.game.players.get(id);
-  if (inGame) inGame.input = { up: false, down: false, left: false, right: false, sprint: false };
+  if (inGame) inGame.input = { up: false, down: false, left: false, right: false, sprint: false, jump: false };
   room.graceTimers.set(id, setTimeout(() => {
     room.graceTimers.delete(id);
     if (rooms.get(room.code) === room && room.players.has(id)) dropPlayer(room, id);
@@ -722,7 +722,8 @@ io.on('connection', (socket) => {
     if (!player || !data || typeof data !== 'object') return;
     // El esprint es una petición: se guarda hasta que el bucle la atiende, aunque llegue otro mensaje antes.
     const sprint = !!data.sprint || player.input.sprint;
-    player.input = { up: !!data.up, down: !!data.down, left: !!data.left, right: !!data.right, sprint };
+    const jump = !!data.jump || player.input.jump;   // el salto guardado, igual que el esprint
+    player.input = { up: !!data.up, down: !!data.down, left: !!data.left, right: !!data.right, sprint, jump };
   });
 
   // Emotes rápidos (teclas 1 a 4): un menú fijo de cuatro caras, nunca texto libre (no es un chat). Solo jugadores

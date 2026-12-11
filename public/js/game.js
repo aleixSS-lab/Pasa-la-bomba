@@ -9,7 +9,7 @@ const Game = (() => {
   const SYMBOLS = ['●', '■', '▲', '◆', '★', '⬢', '✚', '⬟'];
   // Efectos activos que envía el servidor para cada jugador: t = trampa, g = chicle, b = acelerador, l = lupa, m = imán,
   // i = hielo, h = escudo, d = moneda doble (el esprint, s, no tiene icono).
-  const EFFECTS = { t: 'trap', g: 'gum', b: 'boost', l: 'lens', m: 'magnet', i: 'ice', h: 'shield', d: 'double', f: 'fog' };
+  const EFFECTS = { t: 'trap', g: 'gum', b: 'boost', l: 'lens', m: 'magnet', i: 'ice', h: 'shield', d: 'double', f: 'fog', j: 'jump' };   // j: lleva un salto guardado
   const THEMES = {
     forest: { floor: '#75cf7a', detail: '#a4e584', shade: '#55ad6c', obstacle: '#207353' },
     desert: { floor: '#75cf7a', detail: '#a4e584', shade: '#55ad6c', obstacle: '#8c573a' },
@@ -23,13 +23,14 @@ const Game = (() => {
   const YOU = '#ffd43b';            // color de la marca «tú» (aro y flecha): amarillo, el mismo de la lupa
   const FUSE_URGENT_SECONDS = 5;   // aviso visual de la mecha (no es un valor de equilibrio: la bomba dura lo que diga el servidor)
   // Teclas por defecto; el jugador puede cambiarlas en los ajustes (Settings → setKeys). Las flechas siempre mueven.
-  const DEFAULT_KEYS = { up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD', sprint: 'Space' };
+  const DEFAULT_KEYS = { up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD', sprint: 'Space', jump: 'KeyE' };
   const buildKeyMap = (k) => ({
     ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right',
     [k.up]: 'up', [k.down]: 'down', [k.left]: 'left', [k.right]: 'right',
   });
   let KEYS = buildKeyMap(DEFAULT_KEYS);
   let sprintCode = DEFAULT_KEYS.sprint;
+  let jumpCode = DEFAULT_KEYS.jump;
   let rafId = 0;                    // bucle de dibujo pendiente (para no tener nunca dos a la vez)
 
   let canvas, ctx, map, gadgets, players, myId, sendInput, minimapWalls;
@@ -156,11 +157,6 @@ const Game = (() => {
     if (event.type === 'gadget') {
       gadgets.delete(event.removed);
       gadgets.set(event.added.id, event.added);
-      if (event.kind === 'jump' && event.to) {       // salto: cae de golpe en el sitio nuevo, con un anillo verde al salir y al caer
-        const q = players.get(event.by);
-        if (q) Object.assign(q, { x: event.to.x, y: event.to.y, drawX: event.to.x, drawY: event.to.y });
-        for (const at of [event.from, event.to]) blasts.push({ x: at.x, y: at.y, radius: 50, effectType: 'jump', start: performance.now() });
-      }
       if (event.kind === 'swap' && event.with) {      // intercambio: los dos saltan al sitio del otro sin deslizarse, con un anillo violeta en cada punto
         for (const [id, at] of [[event.by, event.a], [event.with, event.b]]) {
           const q = players.get(id);
@@ -170,6 +166,10 @@ const Game = (() => {
       }
     } else if (event.type === 'emote' && EMOTES[event.emote]) {
       emotes.set(event.by, { emote: event.emote, until: performance.now() + EMOTE_MS });
+    } else if (event.type === 'jump' && event.to) {   // salto guardado: cae de golpe en el sitio nuevo, con un anillo verde al salir y al caer
+      const q = players.get(event.by);
+      if (q) Object.assign(q, { x: event.to.x, y: event.to.y, drawX: event.to.x, drawY: event.to.y });
+      for (const at of [event.from, event.to]) blasts.push({ x: at.x, y: at.y, radius: 50, effectType: 'jump', start: performance.now() });
     } else if (event.type === 'teleport') {
       const p = players.get(event.by);
       if (p) Object.assign(p, { x: event.to.x, y: event.to.y, drawX: event.to.x, drawY: event.to.y });
@@ -266,6 +266,13 @@ const Game = (() => {
       if (e.ctrlKey || e.altKey || e.metaKey) return;
       e.preventDefault();
       if (e.type === 'keydown' && !e.repeat && !isSpectator()) sendInput({ ...input, sprint: true });
+      return;
+    }
+    // Salto guardado (E por defecto): una petición por pulsación, como el esprint.
+    if (e.code === jumpCode) {
+      if (e.ctrlKey || e.altKey || e.metaKey) return;
+      e.preventDefault();
+      if (e.type === 'keydown' && !e.repeat && !isSpectator()) sendInput({ ...input, jump: true });
       return;
     }
     const dir = KEYS[e.code];
@@ -2066,6 +2073,7 @@ const Game = (() => {
     const k = { ...DEFAULT_KEYS, ...keys };
     KEYS = buildKeyMap(k);
     sprintCode = k.sprint;
+    jumpCode = k.jump;
     if (running) releaseKeys();   // por si había una tecla pulsada con el asignador anterior
   }
 

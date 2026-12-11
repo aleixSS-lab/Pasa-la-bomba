@@ -39,7 +39,7 @@ Gadgets repartidos por el mapa (al pisarlos se gastan y reaparecen en otro sitio
 | Intercambio (solo Pasa la bomba) | Cambias de sitio con un jugador al azar que no lleve bomba; durante 1 s ninguno de los dos puede recibirla |
 | Moneda doble (solo Coin Rush) | Durante unos segundos, cada moneda que recojas vale 2 |
 | Niebla (solo Pasa la bomba) | Unos segundos en los que los demás no te ven, ni en el mapa ni en el minimapa (si llevas una bomba, se te ve igual) |
-| Salto | Te lanza unas casillas hacia donde te mueves, por encima de muros y obstáculos |
+| Salto | Se guarda al pisarlo; con la tecla **E** te lanza unas casillas hacia donde te mueves, por encima de muros y obstáculos |
 
 Si quien lleva una bomba queda fuera de tu pantalla, una flecha roja con una bomba y la etiqueta «Bomba: nombre» lo señala en el borde (una por cada portador). La mecha del dibujo de la bomba se acorta según pasa el tiempo y en los últimos 5 segundos se pone roja y parpadea (con la preferencia del sistema «reducir movimiento» no parpadea: queda fija, roja y con la chispa grande).
 
@@ -53,6 +53,7 @@ Las explosiones sueltan chispas del color de la bomba (azules la congelante, nar
 |---|---|
 | Moverse | **WASD** o **flechas** (se pueden cambiar en «Ajustes de accesibilidad») |
 | Esprint (con recarga) | **Espacio** |
+| Lanzar el salto guardado | **E** (se puede cambiar en «Ajustes de accesibilidad») |
 | Emotes rápidos (😀 😱 😡 👍, 2 s sobre tu figura) | **1**, **2**, **3** y **4** |
 | Menús y sala de espera | **Tab** y **Enter** |
 

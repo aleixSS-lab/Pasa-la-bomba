@@ -26,8 +26,8 @@ const def = Settings.normalize(null);
 assert.strictEqual(def.palette, 'normal');
 assert.strictEqual(def.bigHud, false);
 assert.strictEqual(def.reduceFx, false);
-assert.deepStrictEqual(plain(def.keys), { up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD', sprint: 'Space' });
-ok('sin nada guardado salen los valores de siempre: colores normales, marcador normal, WASD y Espacio');
+assert.deepStrictEqual(plain(def.keys), { up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD', sprint: 'Space', jump: 'KeyE' });
+ok('sin nada guardado salen los valores de siempre: colores normales, marcador normal, WASD, Espacio y E (salto)');
 
 assert.strictEqual(Settings.normalize({ palette: 'rosa' }).palette, 'normal');
 assert.strictEqual(Settings.normalize({ palette: 'contrast', bigHud: true }).palette, 'contrast');
@@ -36,8 +36,12 @@ assert.strictEqual(Settings.normalize({ reduceFx: true }).reduceFx, true);
 assert.strictEqual(Settings.normalize({ reduceFx: 'sí' }).reduceFx, false);
 ok('paleta desconocida o marcador con un valor raro: se ignoran');
 
-const custom = { up: 'KeyI', down: 'KeyK', left: 'KeyJ', right: 'KeyL', sprint: 'KeyF' };
+const custom = { up: 'KeyI', down: 'KeyK', left: 'KeyJ', right: 'KeyL', sprint: 'KeyF', jump: 'KeyG' };
 assert.deepStrictEqual(plain(Settings.normalize({ keys: custom }).keys), custom);
+// Ajustes guardados antes del salto (sin «jump»): se conservan y el salto toma la primera tecla libre (E, o Q si la E ya está).
+const old = { up: 'KeyI', down: 'KeyK', left: 'KeyJ', right: 'KeyL', sprint: 'KeyF' };
+assert.deepStrictEqual(plain(Settings.normalize({ keys: old }).keys), { ...old, jump: 'KeyE' });
+assert.deepStrictEqual(plain(Settings.normalize({ keys: { ...old, sprint: 'KeyE' } }).keys), { ...old, sprint: 'KeyE', jump: 'KeyQ' });
 assert.deepStrictEqual(plain(Settings.normalize({ keys: { ...custom, sprint: 'KeyI' } }).keys), plain(def.keys));
 assert.deepStrictEqual(plain(Settings.normalize({ keys: { ...custom, up: 'ArrowUp' } }).keys), plain(def.keys));
 assert.deepStrictEqual(plain(Settings.normalize({ keys: { ...custom, up: '<script>' } }).keys), plain(def.keys));
@@ -51,7 +55,7 @@ assert.strictEqual(Settings.keyLabel(s, 'sprint'), 'F');
 const dup = Settings.assignKey(s, 'up', 'KeyA');
 assert.deepStrictEqual(plain(dup), { ok: false, reason: 'used', other: 'left' });
 assert.strictEqual(s.keys.up, 'KeyW');
-for (const code of ['ArrowLeft', 'Tab', 'Escape', 'ShiftLeft', 'ControlRight', 'Dead!']) {
+for (const code of ['ArrowLeft', 'Tab', 'Escape', 'ShiftLeft', 'ControlRight', 'Dead!', 'Digit1', 'Numpad4']) {   // 1 a 4: emotes
   assert.strictEqual(Settings.assignKey(s, 'up', code).ok, false, code);
 }
 assert.strictEqual(Settings.assignKey(s, 'salto', 'KeyZ').ok, false);
@@ -60,7 +64,7 @@ ok('cambiar una tecla: se guarda con su nombre; repetida, reservada o de una acc
 const base = Settings.normalize(null);
 assert.strictEqual(Settings.keyLabel(base, 'sprint'), 'Espacio');
 assert.strictEqual(Settings.keyLabel(base, 'up'), 'W');
-assert.deepStrictEqual(plain(Settings.keyVars(base)), { move: 'W A S D', sprint: 'Espacio' });
+assert.deepStrictEqual(plain(Settings.keyVars(base)), { move: 'W A S D', sprint: 'Espacio', jump: 'E' });
 Settings.assignKey(base, 'up', 'KeyI', 'I');
 assert.strictEqual(Settings.keyVars(base).move, 'I A S D');
 assert.strictEqual(sandbox.t('controls_hint', Settings.keyVars(base)), 'Muévete con I A S D o con las flechas · Espacio: esprint · 1 a 4: emotes');
@@ -74,7 +78,7 @@ const gsandbox = {
 };
 vm.createContext(gsandbox);
 const Game = vm.runInContext(`${fs.readFileSync(path.join(__dirname, '../public/js/game.js'), 'utf8').replace('const Game', 'var Game')}; Game`, gsandbox);
-assert.deepStrictEqual(plain(Game.DEFAULT_KEYS), { up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD', sprint: 'Space' });
+assert.deepStrictEqual(plain(Game.DEFAULT_KEYS), { up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD', sprint: 'Space', jump: 'KeyE' });
 assert.deepStrictEqual(plain(Settings.DEFAULT_KEYS), plain(Game.DEFAULT_KEYS));
 ok('las teclas por defecto de los ajustes y de Game coinciden');
 

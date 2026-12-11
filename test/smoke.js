@@ -256,16 +256,45 @@ function testRules() {
   run(g, 0.1);                                    // se mueve a la derecha: esa es su dirección
   jumper.input.right = false;
   const jumpStart = { x: jumper.x, y: jumper.y };
+  // Al pisarlo se guarda (efecto «j») sin moverse; con uno guardado, el siguiente no se recoge; los bots no lo recogen.
   g.gadgets.set(999, { id: 999, type: 'jump', x: jumper.x, y: jumper.y });
-  const jumpEvent = run(g, 0.05).events.find((e) => e.type === 'gadget' && e.kind === 'jump');
+  const pickEvent = run(g, 0.05).events.find((e) => e.type === 'gadget' && e.kind === 'jump');
+  assert.ok(pickEvent && pickEvent.added.type === 'jump' && !g.gadgets.has(999), 'al pisarlo se recoge y reaparece en otro sitio');
+  assert.ok(Math.hypot(jumper.x - jumpStart.x, jumper.y - jumpStart.y) < 1, 'al recogerlo no salta');
+  assert.strictEqual(jumper.jumps, 1);
+  assert.ok(game.effectsOf(g, jumper).includes('j'), 'con un salto guardado, efecto «j»');
   g.gadgets.clear();
-  assert.ok(jumpEvent && jumpEvent.added.type === 'jump');
+  g.gadgets.set(998, { id: 998, type: 'jump', x: jumper.x, y: jumper.y });
+  run(g, 0.05);
+  assert.ok(g.gadgets.has(998) && jumper.jumps === CONFIG.JUMP_MAX_STORED, 'con el máximo guardado, el salto se queda en el suelo');
+  g.gadgets.clear();
+  const botJ = arena(['A', 'B']);
+  botJ.players.get('B').bot = true;
+  Object.assign(botJ.players.get('B'), { x: 400, y: 400 });
+  botJ.gadgets.set(997, { id: 997, type: 'jump', x: 400, y: 400 });
+  game.step(botJ, 0.05);
+  assert.ok(botJ.gadgets.has(997) && botJ.players.get('B').jumps === 0, 'los bots no recogen saltos');
+  // Se lanza con input.jump: salta hacia donde se movía y lo gasta.
+  jumper.input.jump = true;
+  const jumpEvent = run(g, 0.05).events.find((e) => e.type === 'jump');
+  assert.ok(jumpEvent && jumpEvent.by === 'A');
   assert.ok(jumper.x - jumpStart.x > (CONFIG.JUMP_TILES - 1) * game.TILE, 'salta hacia la derecha unas JUMP_TILES casillas');
   assert.ok(Math.abs(jumper.y - jumpStart.y) < game.TILE, 'sin desviarse hacia arriba o abajo');
   assert.deepStrictEqual(jumpEvent.to, { x: jumper.x, y: jumper.y });
   assert.ok(Math.hypot(jumpEvent.from.x - jumpStart.x, jumpEvent.from.y - jumpStart.y) < 5);
   assert.ok(!g.walls[Math.floor(jumper.y / game.TILE)][Math.floor(jumper.x / game.TILE)], 'cae en una casilla libre');
-  ok(`salto: en los dos modos, ${CONFIG.JUMP_GADGETS} por cada 100 casillas libres, lanza ${CONFIG.JUMP_TILES} casillas hacia donde te mueves`);
+  assert.strictEqual(jumper.jumps, 0);
+  assert.ok(!game.effectsOf(g, jumper).includes('j'));
+  const landed = { x: jumper.x, y: jumper.y };
+  jumper.input.jump = true;                       // sin salto guardado: la pulsación se gasta sin hacer nada
+  assert.ok(!run(g, 0.05).events.some((e) => e.type === 'jump') && !jumper.input.jump);
+  assert.deepStrictEqual({ x: jumper.x, y: jumper.y }, landed);
+  // En una trampa no se puede saltar (y la pulsación se gasta).
+  jumper.jumps = 1;
+  jumper.frozenUntil = g.time + 1;
+  jumper.input.jump = true;
+  assert.ok(!run(g, 0.05).events.some((e) => e.type === 'jump') && jumper.jumps === 1, 'en una trampa no se salta');
+  ok(`salto: en los dos modos, ${CONFIG.JUMP_GADGETS} por cada 100 casillas libres; se guarda (como mucho ${CONFIG.JUMP_MAX_STORED}) y con la tecla lanza ${CONFIG.JUMP_TILES} casillas hacia donde te mueves`);
 
   // Reloj: solo en Pasa la bomba; +CLOCK_BONUS si lo pisa el portador, -CLOCK_PENALTY si lo pisa otro, nada sin bomba.
   c = counts('bomb');

@@ -7,11 +7,14 @@
 const Settings = (() => {
   const STORAGE_KEY = 'bomba-ajustes';
   const PALETTES = ['normal', 'contrast', 'colorblind'];
-  const ACTIONS = ['up', 'left', 'down', 'right', 'sprint'];   // en este orden se enseñan en la pista («W A S D»)
-  const DEFAULT_KEYS = { up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD', sprint: 'Space' };
-  const DEFAULT_LABELS = { up: 'W', down: 'S', left: 'A', right: 'D', sprint: null };   // null: se traduce («Espacio»)
+  const ACTIONS = ['up', 'left', 'down', 'right', 'sprint', 'jump'];   // en este orden se enseñan en la pista («W A S D»)
+  const DEFAULT_KEYS = { up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD', sprint: 'Space', jump: 'KeyE' };
+  const DEFAULT_LABELS = { up: 'W', down: 'S', left: 'A', right: 'D', sprint: null, jump: 'E' };   // null: se traduce («Espacio»)
+  // Teclas para el salto guardado si alguien ya tenía la E en otra acción (ajustes guardados antes de la sesión 45).
+  const JUMP_FALLBACKS = ['KeyE', 'KeyQ', 'KeyF', 'KeyR', 'KeyX', 'KeyC'];
   // Las flechas siempre mueven (CLAUDE.md 6.4) y no se pueden asignar a otra cosa; con Tab y Escape se navega y se cancela.
-  const RESERVED = /^(Arrow(Up|Down|Left|Right)|Tab|Escape|ContextMenu|CapsLock|(Shift|Control|Alt|Meta|OS)(Left|Right))$/;
+  // Las teclas 1 a 4 son de los emotes rápidos (main.js) y tampoco se pueden asignar.
+  const RESERVED = /^(Arrow(Up|Down|Left|Right)|Tab|Escape|ContextMenu|CapsLock|(Shift|Control|Alt|Meta|OS)(Left|Right)|(Digit|Numpad)[1-4])$/;
   const CODE = /^[A-Za-z0-9]{1,20}$/;
 
   let state = defaults();
@@ -34,7 +37,9 @@ const Settings = (() => {
     const seen = new Set();
     const picked = {};
     for (const action of ACTIONS) {
-      const code = keys[action];
+      let code = keys[action];
+      // Ajustes guardados antes de existir el salto: se le da la primera tecla libre de la lista, sin tocar las demás.
+      if (action === 'jump' && code === undefined) code = JUMP_FALLBACKS.find((c) => !seen.has(c));
       if (!isUsable(code) || seen.has(code)) return out;   // un solo dato roto o repetido: se devuelven las teclas de siempre
       seen.add(code);
       picked[action] = code;
@@ -74,6 +79,7 @@ const Settings = (() => {
     return {
       move: ['up', 'left', 'down', 'right'].map((a) => keyLabel(settings, a)).join(' '),
       sprint: keyLabel(settings, 'sprint'),
+      jump: keyLabel(settings, 'jump'),
     };
   }
 

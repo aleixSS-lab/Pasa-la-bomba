@@ -249,6 +249,7 @@ function createGame(playerList, theme = 'forest', mode = 'bomb', size = 'normal'
       shieldUntil: 0,                     // escudo: hasta cuándo no pueden pasarle la bomba
       fogUntil: 0,                        // niebla: hasta cuándo los demás no le ven (si no lleva bomba)
       faceX: 1, faceY: 0,                 // última dirección en la que se movió (para el salto)
+      jumps: 0,                           // saltos guardados (se lanzan con input.jump)
       sprintUntil: 0, sprintReadyAt: 0,   // esprint: hasta cuándo dura y desde cuándo se puede repetir
       coins: 0,
       wins: Number.isInteger(info.wins) ? info.wins : 0,
@@ -256,7 +257,7 @@ function createGame(playerList, theme = 'forest', mode = 'bomb', size = 'normal'
         survivalTime: 0, boosts: 0, teleports: 0, traps: 0, bombsPassed: 0,
         bombsReceived: 0, distance: 0, coins: 0, eliminations: 0,
       },
-      input: { up: false, down: false, left: false, right: false, sprint: false },
+      input: { up: false, down: false, left: false, right: false, sprint: false, jump: false },
     });
   }
 
@@ -403,6 +404,17 @@ function trySprint(game, p, events) {
   p.sprintUntil = game.time + CONFIG.SPRINT_SECONDS;
   p.sprintReadyAt = p.sprintUntil + CONFIG.SPRINT_COOLDOWN;
   events.push({ type: 'sprint', by: p.id });
+}
+
+// Salto guardado (sesión 45): al pisar el gadget se guarda y se lanza con una pulsación (input.jump), como el
+// esprint. La pulsación se gasta aunque no se pueda saltar. No se salta dentro de una trampa ni parado al recibir la bomba.
+function tryJump(game, p, events) {
+  if (!p.input.jump) return;
+  p.input.jump = false;
+  if (p.jumps <= 0 || game.time < p.frozenUntil) return;
+  p.jumps--;
+  const from = jumpPlayer(game, p);
+  events.push({ type: 'jump', by: p.id, from, to: { x: p.x, y: p.y } });
 }
 
 function movePlayer(game, p, dt) {
@@ -556,6 +568,8 @@ function hiddenInFog(game, p) {
 function useGadgets(game, p, events) {
   for (const g of game.gadgets.values()) {
     if (Math.hypot(g.x - p.x, g.y - p.y) >= RADIUS + GADGET_RADIUS) continue;
+    // El salto se guarda: con el máximo guardado no se recoge, y los bots (que no saben usarlo) lo dejan donde está.
+    if (g.type === 'jump' && (p.bot || p.jumps >= CONFIG.JUMP_MAX_STORED)) continue;
     game.gadgets.delete(g.id);
     if (g.type === 'trap') p.frozenUntil = game.time + CONFIG.TRAP_SECONDS;
     if (g.type === 'gum') p.slowUntil = game.time + CONFIG.GUM_SECONDS;
@@ -566,7 +580,7 @@ function useGadgets(game, p, events) {
     if (g.type === 'shield') p.shieldUntil = game.time + CONFIG.SHIELD_SECONDS;
     if (g.type === 'double') p.doubleUntil = game.time + CONFIG.DOUBLE_SECONDS;
     if (g.type === 'fog') p.fogUntil = game.time + CONFIG.FOG_SECONDS;
-    const jumpedFrom = g.type === 'jump' ? jumpPlayer(game, p) : null;
+    if (g.type === 'jump') p.jumps++;
     const swapped = g.type === 'swap' ? swapPlaces(game, p) : null;
     // Reloj: suma tiempo a la bomba de quien la lleva (solo a la suya) y se lo resta a todas las bombas en juego si lo pisa
     // alguien que no lleva ninguna. Sin bomba en juego no hace nada.
@@ -587,7 +601,6 @@ function useGadgets(game, p, events) {
     if (g.type === 'boost') p.stats.boosts++;
     if (g.type === 'trap') p.stats.traps++;
     const event = { type: 'gadget', kind: g.type, by: p.id, removed: g.id, added: respawnGadget(game, g.type), delta };
-    if (g.type === 'jump') Object.assign(event, { from: jumpedFrom, to: { x: p.x, y: p.y } });
     if (g.type === 'swap') Object.assign(event, { with: swapped ? swapped.other.id : null, a: { x: p.x, y: p.y }, b: swapped ? swapped.from : null });
     events.push(event);
   }
@@ -962,6 +975,7 @@ function step(game, dt) {
     p.stats.survivalTime += dt;
     if (p.bot) runBot(game, p);
     trySprint(game, p, events);
+    tryJump(game, p, events);
     movePlayer(game, p, dt);
     usePonds(game, p, events);
     useGadgets(game, p, events);
@@ -985,12 +999,12 @@ function findWinner(game) {
 }
 
 // Efectos activos de un jugador, para que el cliente los dibuje: t = trampa, g = chicle, b = acelerador, s = esprint,
-// l = lupa, m = imán, i = hielo, h = escudo, d = moneda doble.
+// l = lupa, m = imán, i = hielo, h = escudo, d = moneda doble, f = niebla, j = lleva un salto guardado.
 function effectsOf(game, p) {
   return (game.time < p.frozenUntil ? 't' : '') + (game.time < p.slowUntil ? 'g' : '') + (game.time < p.boostUntil ? 'b' : '')
     + (game.time < p.sprintUntil ? 's' : '') + (game.time < p.lensUntil ? 'l' : '') + (game.time < p.magnetUntil ? 'm' : '')
     + (game.time < p.iceUntil ? 'i' : '') + (game.time < p.shieldUntil ? 'h' : '') + (game.time < p.doubleUntil ? 'd' : '')
-    + (hiddenInFog(game, p) ? 'f' : '');
+    + (hiddenInFog(game, p) ? 'f' : '') + (p.jumps > 0 ? 'j' : '');
 }
 
 // Segundos que faltan para poder volver a esprintar (0 = listo).

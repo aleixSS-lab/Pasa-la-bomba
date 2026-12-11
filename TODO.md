@@ -36,6 +36,7 @@ Lista de lo que queda por hacer en **Pasa la bomba**. Se amplía desde una conve
 
 ## Jugabilidad (`game-`, Aleix)
 
+- [x] Salto que se guarda y se lanza con una tecla (E) para cruzar muros cuando quieras. *(Pedido por Aleix; hecho en la sesión 45, ampliación 7.)*
 - [x] Ajustar cuántas lupas e imanes hay y cuánto duran (`LENS_*` y `MAGNET_*` en `config.js`). *(Sesión 28; hecho en la sesión 27, ampliación 21 con `scripts/simular-gadgets.js`: mínimo de 2 lupas e imanes por mapa y lupa de 4 s. Con bots solo se mide el suelo: ajustar más jugando con personas sigue valiendo.)*
 - [x] Mapa que se encoge en las últimas rondas. *(Sesión 12; hecho en la sesión 27, ampliación 14: zona segura con aviso, solo en Pasa la bomba; quien queda fuera se recoloca dentro.)*
 - [x] Dos bombas a la vez con 6 a 8 jugadores. *(Sesión 12; hecho en la sesión 27, ampliación 14.)*

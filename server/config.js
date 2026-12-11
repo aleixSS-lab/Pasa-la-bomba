@@ -70,6 +70,7 @@ module.exports = {
   FOG_SECONDS: 4,         // niebla: segundos en los que los demás jugadores no te ven (salvo si llevas una bomba)
   JUMP_GADGETS: 0.305,     // saltos (en los dos modos), por cada 100 casillas libres
   JUMP_TILES: 3,          // salto: casillas que te lanza hacia donde te mueves, por encima de los muros
+  JUMP_MAX_STORED: 1,     // salto: cuántos se pueden llevar guardados (con uno guardado, los demás no se recogen)
   LENS_SECONDS: 4,        // lupa: segundos viendo a todos en el minimapa (aunque lleves la bomba) y con flechas hacia ellos
   // Corrector de la densidad según el tema: el desierto tiene muros más grandes y menos casillas libres que el bosque o las ruinas.
   // Con él, el mapa Normal de cada tema conserva la misma cantidad de gadgets y monedas que antes de existir los tamaños.

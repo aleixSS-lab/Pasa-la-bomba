@@ -79,6 +79,7 @@ Registro de cómo se ha construido el juego con agentes de IA. Tiene dos partes:
 | 45.4 | 11-12 | Modo «Bomba caliente» | Tercer modo: reglas de Pasa la bomba, pero cada pase quita 1 s a la bomba (sin bajar de 2 s) |
 | 45.5 | 11-12 | Estadísticas de la sala | Tabla en la sala de espera: partidas, victorias, veces eliminado y monedas por jugador, en memoria |
 | 45.6 | 11-12 | Fusión de emotes, Bomba caliente y estadísticas; descripción de Pasa la bomba | Las tres ramas en `main`; la lista de Pasa la bomba ya no enseña el imán (solo es de Coin Rush) y Bomba caliente tiene su línea |
+| 45.7 | 11-12 | Salto guardado | El salto se guarda al pisarlo y se lanza con E (cambiable); indicador y avisos; los bots no lo recogen |
 
 ## 1. Herramientas de IA
 
@@ -2576,3 +2577,28 @@ Al poner la rama al día con `main` (que ya tenía la repetición final) chocaro
 **Pendiente de investigar por el alumno:** por qué una prueba automática no encuentra un fallo que nadie le ha dicho que busque.
 
 **Siguiente paso:** decidir cómo cambia el salto.
+
+## Sesión 45, ampliación 7 — 2026-12-11 — Salto guardado
+
+**Autor:** Aleix.
+**Herramienta:** Claude Code en la aplicación de escritorio (Windows), modelo `claude-opus-5-5`, con el navegador integrado.
+**Qué se pidió:** del mismo mensaje que la ampliación 6, sobre el salto: que esté al lado de muros o que se guarde al cogerlo y se lance con una tecla. La IA preguntó y el alumno eligió «Guardarlo y lanzarlo».
+**Qué se hizo (rama `game-salto-guardado`):**
+
+- Servidor: al pisar el salto se guarda (`jumps`, como mucho `JUMP_MAX_STORED` = 1 en `config.js`); con uno guardado no se recoge otro, y los bots no los recogen (no sabrían usarlo). Se lanza con `jump: true` en `input`, como el esprint: una pulsación, que se gasta aunque no haya salto o estés en una trampa. Evento nuevo `game_event` `jump` con `from` y `to`; efecto «j» en `state` mientras lo llevas.
+- Cliente: tecla **E** por defecto, cambiable en «Ajustes de accesibilidad» (acción nueva). Quien ya tenía ajustes guardados conserva sus teclas y el salto toma la primera libre (E, Q, F…). Las teclas 1 a 4 ya no se pueden asignar, porque son los emotes. Línea «Salto guardado · E» bajo la barra del esprint, icono bajo el jugador, avisos «Salto guardado: pulsa E…» y «Has saltado por encima de los muros», y descripciones con la tecla.
+- Pruebas: `test/smoke.js` (recoger sin moverse, máximo, bots, lanzar, sin salto, en trampa) y `test/ajustes.js` (tecla por defecto, ajustes antiguos, 1 a 4 reservadas).
+
+**Decisiones y por qué:**
+
+- **Guardar en vez de colocarlo junto a muros** (alumno): así el jugador decide cuándo cruzar, y sirve para escapar del portador o alcanzar a alguien.
+- **E por defecto** (IA): está al lado de WASD y no la usa nada más.
+- **No se salta dentro de una trampa** (IA): si no, el salto anularía la trampa de oso.
+
+**Qué falló y cómo se arregló:** nada a la primera. Para probarlo en el navegador hubo que llevar al jugador hasta el salto con un pequeño script que busca el camino por la cuadrícula (los saltos son pocos desde la ampliación 2).
+
+**Prueba:** `npm test` correcto. En el navegador, con dos jugadores en el mapa pequeño: al pisar el salto sale «Salto guardado · E» y el aviso; al pulsar E Ana salta unas casillas, desaparece el indicador y se anuncia «Has saltado por encima de los muros»; la partida termina con el resultado en las dos pestañas. La tecla aparece en los ajustes. Sin errores de consola.
+
+**Pendiente de investigar por el alumno:** por qué el servidor guarda la petición de salto hasta el siguiente paso del bucle en vez de saltar al recibir el mensaje.
+
+**Siguiente paso:** probarlo con personas reales y ajustar `JUMP_TILES` si se queda corto.

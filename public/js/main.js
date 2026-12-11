@@ -358,9 +358,12 @@ function renderSprint(state) {
   if (box.hidden) return;
   const active = me.fx.includes('s');
   const wait = me.sw;
-  const key = `${active}|${wait}`;
+  const hasJump = me.fx.includes('j');   // salto guardado: se avisa bajo la barra del esprint, con su tecla
+  const key = `${active}|${wait}|${hasJump}`;
   if (key === sprintKey) return;
   sprintKey = key;
+  $('jump-state').hidden = !hasJump;
+  if (hasJump) $('jump-state').textContent = t('jump_ready', Settings.keyVars());
   let text;
   if (active) text = t('sprint_active');
   else if (wait > 0) text = t('sprint_wait', { n: Math.ceil(wait) });
@@ -872,7 +875,7 @@ socket.on('game_event', (event) => {
     if (event.bombType === 'mystery') announce(t('announce_mystery_bomb'));
   } else if (event.type === 'gadget' && event.by === me) {
     if (event.kind === 'swap') notify(event.with ? t('announce_swap', { name: playerById(event.with).name }) : t('announce_swap_none'));
-    else notify(t(event.kind === 'clock' ? (event.delta > 0 ? 'announce_clock_up' : (event.delta < 0 ? 'announce_clock_down' : 'announce_clock_none')) : `announce_${event.kind}`));
+    else notify(t(event.kind === 'clock' ? (event.delta > 0 ? 'announce_clock_up' : (event.delta < 0 ? 'announce_clock_down' : 'announce_clock_none')) : `announce_${event.kind}`, Settings.keyVars()));
   } else if (event.type === 'gadget' && event.kind === 'swap' && event.with === me) {
     notify(t('announce_swapped', { name: playerById(event.by).name }));
   } else if (event.type === 'zone_warn') {
@@ -882,6 +885,8 @@ socket.on('game_event', (event) => {
     else announce(t('announce_zone_shrunk', { step: event.step, steps: event.steps }));
   } else if (event.type === 'emote') {
     announce(t('announce_emote', { name: event.by === me ? t('you') : playerById(event.by).name, emote: t(`emote_${event.emote}`) }));
+  } else if (event.type === 'jump' && event.by === me) {
+    notify(t('announce_jumped'));
   } else if (event.type === 'teleport' && event.by === me) {
     notify(t('announce_teleport'));
   } else if (event.type === 'coin' && event.by === me) {

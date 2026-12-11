@@ -579,3 +579,6 @@ body.projector #screen-game .hint { display: none; }
 .room-stats caption { caption-side: top; text-align: left; margin-bottom: 6px; }
 .room-stats th, .room-stats td { padding: 4px 8px; border-bottom: 1px solid rgba(255, 255, 255, 0.18); text-align: right; }
 .room-stats th[scope="row"], .room-stats thead th:first-child { text-align: left; }
+
+/* Salto guardado (sesión 45): línea bajo la barra del esprint con la tecla para lanzarlo. Texto, no solo color. */
+.jump-state { font-size: 0.9rem; font-weight: 700; color: var(--gold); }
