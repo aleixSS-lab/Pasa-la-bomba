@@ -53,6 +53,7 @@ Las explosiones sueltan chispas del color de la bomba (azules la congelante, nar
 |---|---|
 | Moverse | **WASD** o **flechas** (se pueden cambiar en «Ajustes de accesibilidad») |
 | Esprint (con recarga) | **Espacio** |
+| Emotes rápidos (😀 😱 😡 👍, 2 s sobre tu figura) | **1**, **2**, **3** y **4** |
 | Menús y sala de espera | **Tab** y **Enter** |
 
 ## Cómo arrancarlo en tu ordenador

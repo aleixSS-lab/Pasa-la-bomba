@@ -75,6 +75,7 @@ Registro de cómo se ha construido el juego con agentes de IA. Tiene dos partes:
 | 45 | 11-12 | Cinco funciones nuevas propuestas por la IA (en curso) | Repetición a cámara lenta de la explosión final antes de los resultados; se puede saltar con botón, Escape o Enter |
 | 45.1 | 11-12 | Tutorial jugable | «Aprender a jugar»: partida contra un bot en el mapa pequeño con cuatro pasos que se marcan solos; bomba de 60 s para la persona |
 | 45.2 | 11-12 | Menos gadgets | La mitad de gadgets en todos los mapas (Normal: de 56 a 28 en Pasa la bomba); el Pequeño baja menos porque hay mínimo 1 de cada tipo |
+| 45.3 | 11-12 | Emotes rápidos | Teclas 1 a 4: burbuja 😀 😱 😡 👍 sobre tu figura 2 s, anunciada al lector de pantalla; menú fijo, no chat |
 | 45.4 | 11-12 | Modo «Bomba caliente» | Tercer modo: reglas de Pasa la bomba, pero cada pase quita 1 s a la bomba (sin bajar de 2 s) |
 
 ## 1. Herramientas de IA
@@ -2478,6 +2479,31 @@ Al poner la rama al día con `main` (que ya tenía la repetición final) chocaro
 **Pendiente de investigar por el alumno:** por qué un mínimo por tipo hace que la densidad deje de ser proporcional en los mapas pequeños.
 
 **Siguiente paso:** seguir con emotes, «Bomba caliente» y estadísticas de la sala.
+
+## Sesión 45, ampliación 3 — 2026-12-11 — Emotes rápidos
+
+**Autor:** Aleix.
+**Herramienta:** Claude Code en la aplicación de escritorio (Windows), modelo `claude-opus-5-5`, con el navegador integrado.
+**Qué se pidió:** la tercera función de «1-5», tal como la propuso la IA: con las teclas 1 a 4 sale 2 s una burbuja sobre tu figura (😀 😱 😡 👍), de un menú fijo, anunciada al lector de pantalla; no un chat libre. Tras fusionar las tres primeras ramas, el alumno dijo «Sí, sigue».
+**Qué se hizo (rama `net-emotes-rapidos`):**
+
+- Evento nuevo `emote` (`{ emote: 0..3 }`). El servidor solo acepta enteros de 0 a 3, de jugadores de una partida en curso (también eliminados; los espectadores no) y uno cada 2 s; lo reparte a la sala como `game_event` `emote`.
+- Cliente: teclas 1 a 4 (también las del teclado numérico), no durante la repetición final. La burbuja blanca con la cara se dibuja una vez en una imagen precreada y se copia sobre el rótulo del jugador. Aviso «Ana: 😱 asustado» por `aria-live`. La ayuda de controles dice «1 a 4: emotes».
+- Textos en los tres idiomas, tabla de controles del `README.md` y una prueba por red nueva (`K) Emotes por red`).
+
+**Decisiones y por qué:**
+
+- **Menú fijo y no chat** (IA, aceptado por el alumno): el enunciado no pide chat y `CLAUDE.md` lo excluye; con cuatro números el servidor no tiene que filtrar texto y no hay nada ofensivo que moderar.
+- **Cara y palabra en el anuncio** («😱 asustado»): el emoji solo no lo leen igual todos los lectores de pantalla.
+- **Quien está en la niebla no enseña su burbuja** a los demás (no se dibuja al jugador), así el emote no delata dónde está; el aviso de texto sí sale, pero no dice la posición.
+
+**Qué falló y cómo se arregló:** la primera burbuja era tan pequeña que la cara casi no se reconocía en la captura; se agrandó (de 15 a 20 de radio y letra de 26 px). Además `test/ajustes.js` falló porque comprobaba el texto exacto de la ayuda de controles, que ahora termina en «1 a 4: emotes»; se actualizó la prueba. Una ejecución de `npm test` se cortó por el límite de 2 minutos de `test/smoke.js`; repetida, tardó 1 minuto y pasó (el portátil iba lento en ese momento). Con las pruebas nuevas de esta sesión, `smoke.js` ya tarda unos 57 s de los 120 permitidos.
+
+**Prueba:** `npm test` correcto. En el navegador, con dos jugadores: al pulsar 2, 4, 3 y 1 del teclado numérico sale la burbuja sobre Ana y la otra pestaña anuncia «Ana: 😱 asustado» y «Ana: 👍 de acuerdo»; la partida termina con el resultado en las dos. Sin errores de consola.
+
+**Pendiente de investigar por el alumno:** por qué limitar en el servidor cuántos mensajes acepta por segundo (y no solo en el cliente).
+
+**Siguiente paso:** modo «Bomba caliente» y estadísticas de la sala.
 
 ## Sesión 45, ampliación 4 — 2026-12-11 — Modo «Bomba caliente»
 

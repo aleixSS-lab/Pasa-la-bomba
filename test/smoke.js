@@ -1796,6 +1796,39 @@ async function testTutorialNetwork() {
   await new Promise((r) => setTimeout(r, 300));
 }
 
+// Emotes rápidos: el servidor reparte a la sala solo números de 0 a 3 de jugadores en partida, uno cada 2 s como mucho.
+async function testEmotesNetwork() {
+  const [ana, eva] = await Promise.all([client(), client()]);
+  const code = (await ask(ana, 'create_room', { name: 'Ana' })).code;
+  assert.ok((await ask(ana, 'add_bot')).ok);
+  const emotesOf = (socket) => {
+    const list = [];
+    socket.on('game_event', (e) => { if (e.type === 'emote') list.push(e); });
+    return list;
+  };
+  const seenByAna = emotesOf(ana);
+  ana.emit('emote', { emote: 1 });                 // en la sala de espera no vale
+  const started = once(ana, 'game_start');
+  assert.ok((await ask(ana, 'start_game')).ok);
+  await started;
+  assert.ok((await ask(eva, 'spectate_room', { code })).ok);
+  const seenByEva = emotesOf(eva);
+  for (const bad of [-1, 4, 1.5, '1', null, undefined]) ana.emit('emote', { emote: bad });
+  ana.emit('emote', undefined);
+  eva.emit('emote', { emote: 0 });                 // los espectadores no
+  await new Promise((r) => setTimeout(r, 200));
+  assert.strictEqual(seenByAna.length, 0, 'valores inválidos, en la sala de espera o de un espectador: nada');
+  ana.emit('emote', { emote: 2 });
+  ana.emit('emote', { emote: 3 });                 // demasiado pronto: se ignora
+  await new Promise((r) => setTimeout(r, 300));
+  assert.deepStrictEqual(seenByEva, [{ type: 'emote', by: ana.id, emote: 2 }], 'la sala (espectadores incluidos) recibe el emote');
+  assert.strictEqual(seenByAna.length, 1, 'el segundo emote antes de 2 s se ignora');
+  ok('emotes: solo 0 a 3, de jugadores en partida, uno cada 2 s; los recibe toda la sala');
+  ana.close();
+  eva.close();
+  await new Promise((r) => setTimeout(r, 300));
+}
+
 async function main() {
   CONFIG.RECONNECT_GRACE_SECONDS = 0.2;   // las partes B a E dan por hecho que quien se desconecta sale casi al instante
   console.log('Prueba de Pasa la bomba\n\nA) Reglas del juego');
@@ -1822,6 +1855,8 @@ async function main() {
   await testTwoBombsNetwork();
   console.log('\nJ) Tutorial por red');
   await testTutorialNetwork();
+  console.log('\nK) Emotes por red');
+  await testEmotesNetwork();
   console.log('\nTodo correcto.');
   io.close();
   process.exit(0);
