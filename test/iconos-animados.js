@@ -20,3 +20,14 @@ ok('los 8 gadgets tienen animación, dentro de prefers-reduced-motion: no-prefer
 const imgs = html.match(/<img data-icon="[a-z]+"[^>]*>/g) || [];
 assert.ok(imgs.length >= 13 && imgs.every((i) => i.includes('alt=""')));
 ok('todos los iconos de las leyendas son decorativos (alt="")');
+// Cada lista de «Cómo se juega» enseña solo los gadgets de su modo (sesión 45: la de Pasa la bomba tenía el imán).
+const iconsOf = (id) => {
+  const from = html.indexOf(`<ul id="${id}"`);
+  return (html.slice(from, html.indexOf('\n      </ul>', from)).match(/data-icon="([a-z]+)"/g) || []).map((m) => m.slice(11, -1));
+};
+const bombIcons = iconsOf('how-bomb');
+const coinIcons = iconsOf('how-coin');
+for (const g of ['magnet', 'double']) assert.ok(!bombIcons.includes(g), `«${g}» es solo de Coin Rush y sale en Pasa la bomba`);
+for (const g of ['lens', 'shield', 'clock', 'swap', 'fog']) assert.ok(!coinIcons.includes(g), `«${g}» es solo de Pasa la bomba y sale en Coin Rush`);
+assert.ok(bombIcons.includes('lens') && coinIcons.includes('magnet'));
+ok('«Cómo se juega» de cada modo enseña solo sus gadgets');

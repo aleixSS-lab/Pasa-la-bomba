@@ -50,8 +50,10 @@ const homeTheme = () => document.querySelector('input[name="theme"]:checked')?.v
 setVisualTheme(homeTheme());
 
 function updateModeInstructions() {
-  const coinRush = document.querySelector('input[name="mode"]:checked')?.value === 'coinRush';
-  $('how-bomb').hidden = coinRush;
+  const mode = document.querySelector('input[name="mode"]:checked')?.value;
+  const coinRush = mode === 'coinRush';
+  $('how-bomb').hidden = coinRush;            // Pasa la bomba y Bomba caliente comparten instrucciones
+  $('how-hot').hidden = mode !== 'hotBomb';   // más la línea de lo que cambia en Bomba caliente
   $('how-coin').hidden = !coinRush;
 }
 document.querySelectorAll('input[name="mode"]').forEach((input) => input.addEventListener('change', updateModeInstructions));

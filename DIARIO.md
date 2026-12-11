@@ -78,6 +78,7 @@ Registro de cómo se ha construido el juego con agentes de IA. Tiene dos partes:
 | 45.3 | 11-12 | Emotes rápidos | Teclas 1 a 4: burbuja 😀 😱 😡 👍 sobre tu figura 2 s, anunciada al lector de pantalla; menú fijo, no chat |
 | 45.4 | 11-12 | Modo «Bomba caliente» | Tercer modo: reglas de Pasa la bomba, pero cada pase quita 1 s a la bomba (sin bajar de 2 s) |
 | 45.5 | 11-12 | Estadísticas de la sala | Tabla en la sala de espera: partidas, victorias, veces eliminado y monedas por jugador, en memoria |
+| 45.6 | 11-12 | Fusión de emotes, Bomba caliente y estadísticas; descripción de Pasa la bomba | Las tres ramas en `main`; la lista de Pasa la bomba ya no enseña el imán (solo es de Coin Rush) y Bomba caliente tiene su línea |
 
 ## 1. Herramientas de IA
 
@@ -2556,3 +2557,22 @@ Al poner la rama al día con `main` (que ya tenía la repetición final) chocaro
 **Pendiente de investigar por el alumno:** `<th scope="row">` y `<caption>`: cómo lee una tabla un lector de pantalla.
 
 **Siguiente paso:** subir y fusionar las ramas de emotes, Bomba caliente y estadísticas, con el «sí» del alumno.
+
+## Sesión 45, ampliación 6 — 2026-12-11 — Subida de las ramas 3 a 5 y descripción de Pasa la bomba
+
+**Autor:** Aleix.
+**Herramienta:** Claude Code en la aplicación de escritorio (Windows), modelo `claude-opus-5-5`, con el navegador integrado.
+**Qué se pidió:** «subelo, fusiona y cosas a mirar: la descripcion de pasa la bomba, tiene gadjets que se utilizan solo en coin rush, la ubicacion donde aparece el gadjet de salto (si sirve mas bien para saltar muros pues que o este al lado de muros o que si lo pillas se te guarde y con una tecla lo lanza para saltar los muros)».
+**Qué se hizo:**
+
+- Subida y fusión en `main`, una detrás de otra, de `net-emotes-rapidos`, `game-bomba-caliente` y `view-estadisticas-sala`. Cada una, puesta al día con `main` (conflictos de suma en el diario, `CLAUDE.md` e `i18n.js`, resueltos quedándose con las dos partes), con `npm test` y una partida de dos jugadores en el navegador. Render ya sirve las tres.
+- Rama `fix-descripcion-pasa-bomba`: la lista «Cómo se juega» de Pasa la bomba enseñaba el **imán**, que solo sale en Coin Rush (se colaba desde la sesión 27, cuando se añadieron lupa e imán a la vez). Se quitó. Además, con «Bomba caliente» elegido sale una línea que explica qué cambia. `test/iconos-animados.js` comprueba ahora que cada lista enseña solo los gadgets de su modo.
+- El salto se dejó para decidir con el alumno (ver la entrada siguiente).
+
+**Qué falló y cómo se arregló:** el fallo de la descripción lo vio el alumno, no las pruebas: ninguna comprobaba qué gadgets salían en cada lista. Ahora sí.
+
+**Prueba:** `npm test` correcto. En el navegador: con Pasa la bomba ya no sale el imán; con Bomba caliente aparece la línea nueva; con Coin Rush, su lista.
+
+**Pendiente de investigar por el alumno:** por qué una prueba automática no encuentra un fallo que nadie le ha dicho que busque.
+
+**Siguiente paso:** decidir cómo cambia el salto.
