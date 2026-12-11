@@ -383,6 +383,74 @@ $('btn-create').addEventListener('click', () => {
   enterRoom('create_room', { theme, mode, public: $('public-room').checked });
 });
 
+// «Aprender a jugar»: el servidor crea una sala privada con un bot en el mapa pequeño y empieza la partida al momento.
+// Si no hay apodo escrito se usa uno genérico, para que el tutorial no pida nada antes de empezar.
+$('btn-tutorial').addEventListener('click', () => {
+  const theme = document.querySelector('input[name="theme"]:checked').value;
+  showError(null);
+  const name = $('name').value.trim() || t('tutorial_default_name');
+  socket.emit('start_tutorial', { name, theme }, (res) => {
+    if (!res.ok) return showError(res.error);
+    spectating = false;
+    if (res.token) storeToken(res.token);
+  });
+});
+
+// ---------- Tutorial ----------
+// Los pasos se marcan solos con lo que ya llega del servidor (state y game_event): moverse un par de casillas,
+// esprintar, pisar un gadget y pasar la bomba. Se pueden hacer en cualquier orden; el «actual» es el primero sin hacer.
+const TUTORIAL_STEPS = ['move', 'sprint', 'gadget', 'pass'];
+const TUTORIAL_MOVE_PX = 80;   // dos casillas: basta para ver que se ha movido
+let tutorial = null;           // { done: Set, start: {x, y} | null } mientras se juega el tutorial
+
+function tutorialCurrent() {
+  return TUTORIAL_STEPS.find((step) => !tutorial.done.has(step)) || null;
+}
+
+function renderTutorial() {
+  $('tutorial').hidden = !tutorial;
+  if (!tutorial) return;
+  const current = tutorialCurrent();
+  const n = current ? TUTORIAL_STEPS.indexOf(current) + 1 : TUTORIAL_STEPS.length;
+  $('tutorial-title').textContent = t('tutorial_title', { n, total: TUTORIAL_STEPS.length });
+  $('tutorial-steps').replaceChildren(...TUTORIAL_STEPS.map((step) => {
+    const li = document.createElement('li');
+    const done = tutorial.done.has(step);
+    li.className = done ? 'done' : (step === current ? 'current' : '');
+    li.textContent = (done ? '✓ ' : '') + t(`tutorial_step_${step}`, Settings.keyVars()) + (done ? ` ${t('tutorial_done')}` : '');
+    if (step === current) li.setAttribute('aria-current', 'step');
+    return li;
+  }));
+  $('tutorial-finished').hidden = !!current;
+}
+
+function tutorialDone(step) {
+  if (!tutorial || tutorial.done.has(step)) return;
+  tutorial.done.add(step);
+  renderTutorial();
+  const current = tutorialCurrent();
+  announce(current ? t('announce_tutorial_step', { text: t(`tutorial_step_${current}`, Settings.keyVars()) }) : t('tutorial_finished'));
+}
+
+function tutorialOnState(state) {
+  if (!tutorial || tutorial.done.has('move')) return;
+  const me = state.players && state.players.find((p) => p.id === socket.id);
+  if (!me) return;
+  if (!tutorial.start) tutorial.start = { x: me.x, y: me.y };
+  else if (Math.hypot(me.x - tutorial.start.x, me.y - tutorial.start.y) > TUTORIAL_MOVE_PX) tutorialDone('move');
+}
+
+function tutorialOnEvent(event) {
+  if (!tutorial) return;
+  const me = socket.id;
+  if (event.type === 'sprint' && event.by === me) tutorialDone('sprint');
+  else if (event.type === 'gadget' && event.by === me) tutorialDone('gadget');
+  else if (event.type === 'pass' && event.from === me) tutorialDone('pass');
+}
+
+$('btn-tutorial-exit').addEventListener('click', () => leave());
+document.addEventListener('langchange', renderTutorial);
+
 // Partida rápida: el servidor entra en una sala abierta o crea una pública con el mapa y el modo elegidos.
 $('btn-quick').addEventListener('click', () => {
   const theme = document.querySelector('input[name="theme"]:checked').value;
@@ -633,13 +701,17 @@ socket.on('game_start', (data) => {
   spectating = Boolean(data.spectating);
   document.body.classList.toggle('projector', spectating && projector);
   $('btn-fullscreen').hidden = !spectating || !document.fullscreenEnabled;
+  tutorial = data.tutorial && !spectating ? { done: new Set(), start: null } : null;
+  renderTutorial();
   show('game');
   Game.start(data, socket.id, (input) => socket.emit('input', input));
   Sound.reset();
   renderHud({ mode: data.mode, players: data.players, bombs: [] });
   const twoBombs = data.mode === 'bomb' && data.bombCount > 1;
-  announce(data.spectating ? t('announce_spectating') : data.resumed ? t('announce_resumed')
-    : (inSeries ? t('announce_round', { n: data.round }) : t(twoBombs ? 'announce_start_two' : 'announce_start')));
+  const startText = data.spectating ? t('announce_spectating') : data.resumed ? t('announce_resumed')
+    : (inSeries ? t('announce_round', { n: data.round }) : t(twoBombs ? 'announce_start_two' : 'announce_start'));
+  // En el tutorial se anuncia también el primer paso (en el mismo aviso: uno nuevo taparía el anterior).
+  announce(tutorial ? `${startText} ${t('announce_tutorial_step', { text: t('tutorial_step_move', Settings.keyVars()) })}` : startText);
 });
 
 // Cartel de la zona segura: cuenta atrás en el aviso previo y, después, cuántos pasos lleva. Solo toca el DOM si cambia.
@@ -661,6 +733,7 @@ function renderZone(zone) {
 
 socket.on('state', (state) => {
   Game.onState(state);
+  tutorialOnState(state);
   Sound.onState(state, socket.id);
   renderZone(state.zone);
   renderHud(state);
@@ -670,6 +743,7 @@ socket.on('state', (state) => {
 
 socket.on('game_event', (event) => {
   Game.onEvent(event);
+  tutorialOnEvent(event);
   const me = socket.id;
   Sound.onEvent(event, me);
   if (event.type === 'bomb' || event.type === 'pass') {

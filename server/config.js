@@ -14,6 +14,9 @@ module.exports = {
   DEFAULT_MAP_SIZE: 'normal',
 
   BOMB_SECONDS: 30,       // segundos que tarda la bomba en explotar
+  // Tutorial («Aprender a jugar»): partida contra un bot en el mapa pequeño, con una bomba más lenta para que dé
+  // tiempo a probar cada paso (moverse, esprintar, pisar un gadget y pasar la bomba). Sin zona que se encoge.
+  TUTORIAL_BOMB_SECONDS: 60,
   // Dos bombas a la vez (Pasa la bomba): cada una tiene su temporizador y su portador, y nadie lleva las dos.
   // Se juegan dos desde el principio si la sala tiene al menos estos jugadores, y la segunda solo se vuelve a repartir
   // mientras queden vivos al menos tantos (con menos, tras explotar, sigue una sola bomba).

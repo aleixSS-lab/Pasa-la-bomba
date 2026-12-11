@@ -72,6 +72,7 @@ Registro de cómo se ha construido el juego con agentes de IA. Tiene dos partes:
 | 42 | 10-12 | Pendientes sin dueño: `.exe` real y `package-lock.json` | Primer build real del `.exe` en Windows; no funcionaba (faltaba el cliente de Socket.IO dentro) y se arregló; partida de dos jugadores por la IP de la red con el `.exe`. Lockfile al día |
 | 43 | 10-12 | Modo proyector | Cámara del espectador que sigue sola al portador de la bomba (o al primero en Coin Rush), pantalla completa y enlace `?proyector=1` sin leyenda |
 | 44 | 11-12 | Gadgets niebla y salto | Niebla (Pasa la bomba): 4 s invisible para los demás salvo con bomba. Salto (los dos modos): 3 casillas por encima de los muros. Diseño propuesto por la IA y aprobado por el alumno |
+| 45.1 | 11-12 | Tutorial jugable | «Aprender a jugar»: partida contra un bot en el mapa pequeño con cuatro pasos que se marcan solos; bomba de 60 s para la persona |
 
 ## 1. Herramientas de IA
 
@@ -2393,3 +2394,29 @@ Cuatro subagentes trabajaron en paralelo; se juntaron en `game-extras2-integrado
 **Pendiente de investigar por el alumno:** `globalAlpha` en el canvas (dibujar medio transparente); por qué ocultar algo solo en el cliente se puede saltar.
 
 **Siguiente paso:** probar la niebla con dos personas y proponer funciones nuevas.
+
+## Sesión 45, ampliación 1 — 2026-12-11 — Tutorial jugable
+
+**Autor:** Aleix.
+**Herramienta:** Claude Code en la aplicación de escritorio (Windows), modelo `claude-opus-5-5`, con el navegador integrado.
+**Qué se pidió:** la segunda de las cinco funciones de «1-5»: un botón «Aprender a jugar» que abre una partida contra un bot en un mapa pequeño, con carteles paso a paso (moverse, esprintar, pasar la bomba, pisar un gadget).
+**Qué se hizo (rama `game-tutorial-jugable`):**
+
+- Botón «Aprender a jugar» en la portada. Si no hay apodo escrito, usa «Aprendiz».
+- Evento nuevo `start_tutorial`: el servidor crea una sala privada con un bot, mapa pequeño y Pasa la bomba, y empieza al momento. La bomba va siempre a la persona, es normal (no congelante ni misteriosa) y dura `TUTORIAL_BOMB_SECONDS` (60 s, en `config.js`); no hay zona que se encoge. Nadie más puede unirse ni mirar esa sala.
+- Caja de pasos arriba a la derecha: se marcan solos al hacerlos (con lo que ya envía el servidor), en cualquier orden; lo hecho se tacha con «✓» y «(hecho)», y cada paso nuevo se anuncia al lector de pantalla. Botón «Salir del tutorial».
+- Textos en los tres idiomas y una prueba por red nueva (`J) Tutorial por red`).
+
+**Decisiones y por qué:**
+
+- **Un evento nuevo en vez de encadenar `create_room` + `add_bot` + `start_game` desde el cliente** (IA): con tres mensajes se veía un momento la sala de espera y había que esperar a cada respuesta. El alumno aprobó el evento nuevo al decir «1-5».
+- **Pasos en cualquier orden** (IA): pisar un gadget depende de dónde caigan y la bomba se puede pasar antes de esprintar; obligar al orden haría el tutorial frustrante.
+- **Bomba de 60 s y siempre para la persona:** con 30 s y al azar, a veces la primera bomba la llevaba el bot y no daba tiempo a probar nada.
+
+**Qué falló y cómo se arregló:** el anuncio del primer paso tapaba el de «Empieza la partida» (la región `aria-live` solo guarda el último texto); ahora van juntos en el mismo aviso.
+
+**Prueba:** `npm test` correcto (prueba nueva del tutorial). En el navegador: el botón abre la partida con la caja de pasos; al moverse, esprintar y pisar un gadget se tachan los tres primeros pasos y se anuncia el siguiente; la bomba sale para la persona con 60 s; en catalán se ve traducido; «Salir del tutorial» vuelve a la portada. **No se ha probado en el navegador el paso de pasar la bomba** (perseguir al bot con teclas simuladas no es fiable); la prueba del servidor comprueba que la bomba es tuya y el paso usa el mismo evento `pass` que ya anuncia «Has pasado la bomba».
+
+**Pendiente de investigar por el alumno:** `aria-current="step"` para marcar el paso actual de una lista.
+
+**Siguiente paso:** emotes rápidos, modo «Bomba caliente» y estadísticas de la sala.
