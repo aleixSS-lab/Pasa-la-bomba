@@ -15,7 +15,7 @@ Registro de cómo se ha construido el juego con agentes de IA. Tiene dos partes:
 - **Publicado:** https://pasa-la-bomba-0db0.onrender.com (Render, gratis). Se actualiza solo con cada fusión en `main`.
 - **Funciona:** salas con código, selector de mapa y modo, cinco estanques teletransportadores de varias formas y tamaños por mapa, ocho figuras geométricas con color personalizable, podio en directo para Coin Rush, cuatro tipos de bomba, gadgets, esprint y resultados detallados. Los mapas tienen fondos, suelo y elementos decorativos temáticos. Todo el trabajo de `game-modos-bombas-estadisticas` está integrado en `main` (`ae024f8`); Render ya sirve esa versión.
 - **Ya en `main`:** series al mejor de 3 y de 5, bots, interfaz que se aclara, minimapa oculto al portador, lupa e imán, gadgets nuevos (hielo, escudo y reloj), tamaño de mapa elegible y flecha hacia el portador de la bomba.
-- **Integrado el 20-12-2026:** los mapas de playa y jungla, el fondo por capas, las miniaturas de mapa, el fondo de portada y las instrucciones plegables de Adriana (`view-mapas-realistas`). Pendiente de decidir: las 10 rutas de plataformas de Coin Rush (`game-coinrush-rutas`), que sustituyen el Coin Rush de mapa.
+- **Integrado el 20-12-2026:** los mapas de playa y jungla, el fondo por capas, las miniaturas de mapa, el fondo de portada y las instrucciones plegables de Adriana (`view-mapas-realistas`). También, como modo aparte «Rutas de monedas», las 10 rutas de plataformas de `game-coinrush-rutas` (sesión 49); Coin Rush sigue siendo el de mapa.
 - **Para los agentes (sesión 27):** `npm run agente -- estado | probar | start | rama | subir | fusionar | diario`, atajos con palabras («ejecutar subir» = `/subir`) y, en Claude Code, comandos `/` y permisos preaprobados en `.claude/`; el «sí» del usuario sigue siendo obligatorio. Desde la ampliación 2 de la sesión 27, antes de subir una rama se comprueba que no choca con `main` (`FUSION.md`, sección 0). Desde la ampliación 3, todas las ramas salen de `main` actualizado.
 - **Pendientes:** lista completa en `TODO.md` (sesión 36).
 - **Arreglados:** el selector de mapas que a veces no aparecía al volver a la sala (sesión 21) y el endpoint `GET /api/lan`, que faltaba desde la sesión 3 (ver `TODO.md`).
@@ -84,6 +84,8 @@ Registro de cómo se ha construido el juego con agentes de IA. Tiene dos partes:
 | 46 | 20-12 | Subida y fusión del salto guardado | `game-salto-guardado` subida directamente desde Claude Code (la autosubida no respondía) y fusionada en `main` tras la prueba con dos jugadores |
 | 47 | 17-12 | Playa pixelada, jungla, fondo por capas e instrucciones plegables (Adriana) | Dos mapas nuevos, miniaturas SVG de mapa, fondo de portada y sala, resultados más anchos. Numerada 37 en su rama |
 | 48 | 20-12 | Integración de todas las ramas pendientes en `main` | `game-podios-miniskins` y `view-mapas-realistas` en `main` con los conflictos resueltos conservando las dos partes; `game-coinrush-rutas` queda fuera hasta decidir si sustituye al Coin Rush de mapa |
+| 49 | 20-12 | «Rutas de monedas», modo aparte | Las rutas de plataformas de `game-coinrush-rutas` como cuarto modo, sin tocar Coin Rush; arreglados textos sin traducir y una prueba que fallaba desde la sesión 48 |
+| 50 | 20-12 | Logo que lleva al inicio | La bomba arriba a la izquierda en los menús; desde la sala o los resultados es «Salir». El arreglo de `npm test` lo hizo Adriana a la vez (sesión 49) |
 
 ## 1. Herramientas de IA
 
@@ -2696,19 +2698,50 @@ Al poner la rama al día con `main` (que ya tenía la repetición final) chocaro
 **Comprobaciones:** `npm test` termina con «Todo correcto»; en el navegador, partida en la playa contra un bot.
 **Siguiente paso:** decidir qué hacer con `game-coinrush-rutas`; avisar a Aleix de que haga `git pull`.
 
-## Sesión 49, ampliación 1 — 2026-12-20 — Logo que lleva al inicio
+---
+
+## Sesión 49 — 2026-12-20 — «Rutas de monedas», modo aparte
+
+**Autor:** Adriana.
+**Herramienta:** Claude Code (aplicación de escritorio), modelo `claude-opus-5-5`. Misma conversación que la sesión 48.
+
+**Qué se pidió:** a la pregunta de si las rutas de plataformas de `game-coinrush-rutas` sustituían a Coin Rush o iban aparte, la alumna eligió «Como modo aparte».
+
+**Qué se hizo:**
+
+- Rama `game-coinrush-rutas-modo`, desde `main`, con `game-coinrush-rutas` fusionada encima. Choque en `server/index.js` (la tecla de salto): en el mapa sigue siendo el salto guardado (una petición pendiente) y en las rutas una tecla mantenida; E también salta en las rutas.
+- Modo nuevo `coinRoutes`, «Rutas de monedas» («Rutes de monedes», «Coin Routes»): las rutas solo se crean en ese modo. Coin Rush vuelve a ser el de mapa, con su descripción e instrucciones de antes; las de las rutas pasan a `how_route_1` a `how_route_3` (lista `#how-route`). El selector de rutas solo sale en el modo nuevo.
+- `isCoinMode(mode)` en servidor y cliente para lo que comparten los dos modos de monedas (marcador, resultados, sin bomba ni zona). El cartel y el título de resultados dicen el nombre del modo que se juega.
+- Prueba nueva en `test/smoke.js` (`testCoinRoutes`) y la de salas abiertas espera `coinLevel`.
+- **Arreglo de la sesión 48:** `npm test` no pasaba entero en `main`. En la sesión 48 solo se comprobó el «Todo correcto» de la primera prueba (`smoke.js`), y `idiomas.js` fallaba después porque la rama de mapas añadió textos solo en castellano y quitó otros solo en castellano. Se tradujeron al catalán y al inglés los que faltaban (`map_beach`, `map_jungle`, `results_more`, `stat_short_*`) y se quitaron los que ya no se usan (`stat_*`, `ranking`). `test/iconos-animados.js` buscaba el final de cada lista con la sangría antigua (la cambió el desplegable de instrucciones) y no aguantaba saltos de línea CRLF: ahora usa la sangría de cada lista y quita los `\r`.
+
+**Decisiones y por qué:** modo aparte por decisión de la alumna, para no perder el Coin Rush de mapa (imán, moneda doble, tamaños, bots).
+**Qué falló y cómo se arregló:** lo de `npm test` de la sesión 48 (arriba). Ahora se mira el código de salida de `npm test` entero, no una línea.
+**Prueba:** `npm test` termina sin errores (código de salida 0). En el navegador: «Rutas de monedas» oculta el selector de mapa y enseña el de rutas; partida contra un bot en la ruta 1 con plataformas, monedas, el bot avanzando y el cartel «RUTAS DE MONEDAS · 68 s».
+**Pendiente de investigar por el alumno:** qué es una función auxiliar como `isCoinMode` y por qué evita repetir la misma comprobación en muchos sitios.
+**Siguiente paso:** comprobar Render y avisar a Aleix de que haga `git pull`.
+
+## Sesión 50 — 2026-12-20 — Logo que lleva al inicio
 
 **Autor:** Aleix.
 **Herramienta:** Claude Code en la aplicación de escritorio (Windows), modelo `claude-opus-5-5`, con el navegador integrado.
-**Qué se pidió:** del mismo mensaje que la sesión 49: «haz el logo del menú que lleva al inicio» (tarea de `TODO.md` del 2-12).
+**Qué se pidió:** «haz el logo del menú que lleva al inicio y acaba con todo lo pendiente, da igual a que nombre este» (la tarea del logo es de `TODO.md`, del 2-12). Después, «mira si adriana subio algo» y «mira que fusiono y a partir de ahi mira lo que queda y acabalo, al acabar todo subelo».
 **Qué se hizo (rama `view-logo-inicio`):**
 
 - Botón `#btn-home` fijo arriba a la izquierda, con la bomba de `favicon.svg`, en inicio, sala de espera y resultados. No sale durante la partida.
 - Desde la sala o los resultados hace lo mismo que «Salir». Desde la portada solo lleva el foco al título.
 - Accesibilidad: es un `<button>` con nombre «Ir al inicio» para el lector de pantalla (clave `go_home` en los tres idiomas), la imagen es decorativa y el foco se ve con un contorno amarillo.
+- Se puso al día con `main` (sesión 49 de Adriana). Solo chocaba el diario, porque las dos entradas iban al final: se dejaron las dos.
 
 **Decisiones y por qué:** un solo botón fuera de las pantallas, como el del sonido, en vez de uno en cada pantalla (IA): menos HTML repetido y el mismo sitio en todas.
-**Qué falló y cómo se arregló:** nada a la primera. Esta rama sale de `main`, que aún no tiene el arreglo de la sesión 49, así que `test/idiomas.js` y `test/iconos-animados.js` fallan aquí igual que en `main` hasta fusionar `fix-traducciones-mapas`. La clave nueva `go_home` está en los tres idiomas.
-**Prueba:** en el navegador, el logo se ve en la portada y en la sala; desde la sala lleva al inicio con el foco en el título; en el tutorial (partida) no sale. Sin errores de consola nuevos.
+**Qué falló y cómo se arregló:**
+
+- Al empezar, `npm test` fallaba en `main` (lo de la sesión 48). La IA lo arregló en la rama `fix-traducciones-mapas`, pero a la vez Adriana hizo el mismo arreglo en la sesión 49 y lo fusionó en `main`. Esa rama sobra y no se fusiona; se queda en GitHub como las demás.
+- Los dos agentes numeraron su sesión como la 49. Esta pasa a ser la 50 al ponerla al día.
+- La IA preguntó qué estilo visual nuevo hacer (neón, plano o los dos) y quién lo elige, pero no hubo respuesta. Al probar se vio que Adriana ya había cambiado el fondo de los menús y los mapas en la sesión 47, así que no se hizo nada para no taparle ese trabajo. Las dos tareas siguen abiertas en `TODO.md` hasta que Aleix y Adriana decidan si eso cuenta como el estilo nuevo.
+
+- **Fallo encontrado fuera de la petición (sin arreglar):** en «Rutas de monedas» (sesión 49), con una persona y un bot en la ruta 1, el bot cogió una moneda al principio y se quedó parado junto a la salida los 90 s. Se avisó al alumno; es del modo de Adriana.
+
+**Prueba:** `npm test` correcto con `main` al día. En el navegador: el logo se ve en la portada y en la sala; desde la sala y desde los resultados (partida de «Rutas de monedas» contra un bot) lleva al inicio con el foco en el título; en la partida no sale.
 **Pendiente de investigar por el alumno:** `aria-label` frente a texto oculto (`sr-only`) para dar nombre a un botón que solo tiene una imagen.
-**Siguiente paso:** fusionar `fix-traducciones-mapas` y después esta rama.
+**Siguiente paso:** fusionar esta rama; decidir con Adriana el estilo visual nuevo; la partida desde otro PC en Render y la prueba de `start.bat`.

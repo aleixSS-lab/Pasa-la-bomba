@@ -5,8 +5,9 @@
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
-const css = fs.readFileSync(path.join(__dirname, '../public/css/style.css'), 'utf8');
-const html = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
+// Sin \r: en Windows git puede dejar los archivos con CRLF y las búsquedas de abajo usan \n.
+const css = fs.readFileSync(path.join(__dirname, '../public/css/style.css'), 'utf8').replace(/\r\n/g, '\n');
+const html = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8').replace(/\r\n/g, '\n');
 const ok = (t) => console.log(`  ✓ ${t}`);
 console.log('H) Iconos animados de «Cómo se juega»');
 const start = css.indexOf('@media (prefers-reduced-motion: no-preference) {\n  .how .legend img');
@@ -23,7 +24,8 @@ ok('todos los iconos de las leyendas son decorativos (alt="")');
 // Cada lista de «Cómo se juega» enseña solo los gadgets de su modo (sesión 45: la de Pasa la bomba tenía el imán).
 const iconsOf = (id) => {
   const from = html.indexOf(`<ul id="${id}"`);
-  return (html.slice(from, html.indexOf('\n      </ul>', from)).match(/data-icon="([a-z]+)"/g) || []).map((m) => m.slice(11, -1));
+  const indent = html.slice(html.lastIndexOf('\n', from) + 1, from);   // la lista acaba en el </ul> con su misma sangría
+  return (html.slice(from, html.indexOf(`\n${indent}</ul>`, from)).match(/data-icon="([a-z]+)"/g) || []).map((m) => m.slice(11, -1));
 };
 const bombIcons = iconsOf('how-bomb');
 const coinIcons = iconsOf('how-coin');
