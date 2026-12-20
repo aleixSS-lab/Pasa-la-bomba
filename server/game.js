@@ -13,7 +13,11 @@ const MAP_THEMES = ['forest', 'desert', 'ruins', 'beach', 'jungle'];
 // En la playa, el mar ocupa las últimas columnas: desde el 65 % del ancho (columna 26 de 40 en el mapa Normal).
 const BEACH_SHORE_FRACTION = 26 / 40;
 const beachShoreCol = (cols) => Math.round(cols * BEACH_SHORE_FRACTION);
-const GAME_MODES = ['bomb', 'coinRush', 'hotBomb'];   // hotBomb: Pasa la bomba con −1 s en cada pase
+// hotBomb: Pasa la bomba con −1 s en cada pase; coinRoutes: rutas de plataformas con monedas (sin mapa de casillas)
+const GAME_MODES = ['bomb', 'coinRush', 'hotBomb', 'coinRoutes'];
+// Modos en los que se juega por monedas (gana quien más tenga al acabar) y no hay bomba.
+const isCoinMode = (mode) => mode === 'coinRush' || mode === 'coinRoutes';
+const COIN_ROUTE_THEMES = ['ruins', 'forest', 'crystal', 'desert', 'jungle', 'volcano', 'swamp', 'sky', 'temple', 'night'];
 const SHAPES = ['circle', 'square', 'triangle', 'diamond', 'star', 'hexagon', 'cross', 'pentagon'];
 const SKIN_COLORS = ['#ff6b6b', '#4dabf7', '#69db7c', '#f783ac', '#da77f2', '#ff922b', '#38d9a9', '#f1f3f5'];
 
@@ -56,6 +60,64 @@ const BASE_COLS = 40;
 const BASE_ROWS = 30;
 
 const rand = (n) => Math.floor(Math.random() * n);
+
+// Diez rutas laterales de plataformas. Todos los datos son del servidor para que quien juega no pueda
+// alterar las colisiones ni el lugar de las monedas desde el navegador.
+function createCoinRoute(level) {
+  const index = Math.max(1, Math.min(CONFIG.COIN_RUSH_LEVEL_COUNT, Math.floor(Number(level) || 1))) - 1;
+  const width = 4640;
+  const height = 620;
+  const floorY = 500;
+  const platforms = [];
+  const coins = [];
+  const decor = [];
+  let coinId = 0;
+  for (let section = 0; section < 16; section++) {
+    const x = section * 290;
+    const gap = section % 5 === 3 || (section + index) % 7 === 5 ? 82 : 34;
+    const groundWidth = 290 - gap;
+    platforms.push({ x, y: floorY, w: groundWidth, h: height - floorY, kind: 'ground' });
+
+    // Cajones, columnas y rocas que obligan a saltar en vez de caminar en línea recta.
+    if (section > 0 && section < 15 && (section + index) % 3 !== 1) {
+      const obstacleWidth = 36 + ((section + index) % 3) * 9;
+      const obstacleHeight = 32 + ((section * 2 + index) % 2) * 16;
+      const obstacleX = x + 158;
+      if (obstacleX + obstacleWidth < x + groundWidth - 8) {
+        platforms.push({ x: obstacleX, y: floorY - obstacleHeight, w: obstacleWidth, h: obstacleHeight, kind: 'block' });
+      }
+    }
+
+    // Escalones flotantes y arcos de monedas que invitan a variar la altura del salto.
+    const ledgeX = x + 68 + ((section + index) % 2) * 24;
+    const ledgeY = floorY - 62 - ((section + index) % 3) * 18;
+    platforms.push({ x: ledgeX, y: ledgeY, w: 96, h: 18, kind: 'ledge' });
+    for (let coin = 0; coin < 3; coin++) {
+      const coinX = ledgeX + 18 + coin * 30;
+      const arc = coin === 1 ? 18 : 0;
+      coins.push({ id: coinId++, x: coinX, y: ledgeY - 25 - arc, value: 1 });
+    }
+    if (section % 2 === 0 && x + 240 < x + groundWidth - 10) {
+      coins.push({ id: coinId++, x: x + 244, y: floorY - 31, value: 1 });
+    }
+
+    const type = index === 0
+      ? ['stalactite', 'pillar', 'crystal', 'torch', 'rubble'][(section * 3 + index) % 5]
+      : ['tree', 'crystal', 'fern', 'torch', 'arch', 'mushroom'][(section * 3 + index) % 6];
+    decor.push({ x: x + 42, y: 120 + ((section * 53 + index * 29) % 130), type, seed: section + index * 17 });
+    decor.push({ x: x + 222, y: 170 + ((section * 37 + index * 41) % 110), type: index === 0 ? 'stalactite' : type, seed: section * 5 + index });
+  }
+  return {
+    level: index + 1,
+    theme: COIN_ROUTE_THEMES[index],
+    width, height, floorY,
+    playerHeight: CONFIG.COIN_ROUTE_PLAYER_HEIGHT,
+    startX: 58,
+    goalX: width - 58,
+    checkpoints: Array.from({ length: 5 }, (_, i) => 58 + i * 900),
+    platforms, coins, decor,
+  };
+}
 
 // Genera muros aleatorios y devuelve también las casillas libres alcanzables.
 // Si el mapa queda demasiado partido, se descarta y se genera otro.
@@ -213,11 +275,28 @@ function newBomb() {
 // ¿Lleva alguna bomba este jugador? (Nadie lleva dos.)
 const holdsBomb = (game, id) => game.bombs.some((b) => b.holderId === id);
 
+function createRoutePlayer(info, pos) {
+  return {
+    id: info.id, name: info.name, index: info.index,
+    shape: SHAPES.includes(info.shape) ? info.shape : SHAPES[info.index % SHAPES.length],
+    color: /^#[0-9a-fA-F]{6}$/.test(info.color || '') ? info.color.toLowerCase() : SKIN_COLORS[info.index % SKIN_COLORS.length],
+    x: pos.x, y: pos.y, bot: !!info.bot,
+    alive: true, outOrder: 0, vx: 0, vy: 0, onGround: true, jumpWasDown: false,
+    routeFinished: false, checkpointX: pos.x, coinsTaken: new Set(), coins: 0,
+    wins: Number.isInteger(info.wins) ? info.wins : 0,
+    stats: { survivalTime: 0, boosts: 0, teleports: 0, traps: 0, bombsPassed: 0, bombsReceived: 0, distance: 0, coins: 0, eliminations: 0 },
+    input: { up: false, down: false, left: false, right: false, sprint: false, jump: false },
+  };
+}
+
 function createGame(playerList, theme = 'forest', mode = 'bomb', size = 'normal', options = {}) {
   if (!MAP_THEMES.includes(theme)) theme = 'forest';
   if (!GAME_MODES.includes(mode)) mode = 'bomb';
   if (!MAP_SIZES.includes(size)) size = 'normal';
-  const { walls, cols, rows, reachable, landmark, ponds } = generateMap(theme, size);
+  const route = mode === 'coinRoutes' ? createCoinRoute(options.coinLevel) : null;
+  const { walls, cols, rows, reachable, landmark, ponds } = route
+    ? { walls: [], cols: 40, rows: 30, reachable: [], landmark: null, ponds: [] }
+    : generateMap(theme, size);
 
   // Barajar las casillas alcanzables: las primeras son gadgets, el resto posibles apariciones.
   for (let i = reachable.length - 1; i > 0; i--) {
@@ -226,7 +305,7 @@ function createGame(playerList, theme = 'forest', mode = 'bomb', size = 'normal'
   }
 
   const game = {
-    walls, cols, rows, size, reachable, theme, landmark, ponds, mode,
+    walls, cols, rows, size, reachable, theme, landmark, ponds, mode, route,
     gadgets: new Map(), nextGadgetId: 0,
     coins: new Map(), nextCoinId: 0, pendingCoins: [],
     players: new Map(),
@@ -238,13 +317,19 @@ function createGame(playerList, theme = 'forest', mode = 'bomb', size = 'normal'
     bombs: Array.from({ length: playerList.length >= CONFIG.TWO_BOMBS_MIN_PLAYERS ? 2 : 1 }, newBomb),
   };
 
-  const gadgetTypes = gadgetList(mode, reachable.length, theme);
+  const gadgetTypes = route ? [] : gadgetList(mode, reachable.length, theme);
   reachable.slice(0, gadgetTypes.length).forEach((cell, i) => addGadget(game, gadgetTypes[i], center(cell)));
   const spawnCells = reachable.slice(gadgetTypes.length);
 
   // Cada jugador aparece lo más lejos posible de los que ya están colocados.
   const spawns = [];
   for (const info of playerList) {
+    if (route) {
+      const pos = { x: route.startX, y: route.floorY };
+      spawns.push(pos);
+      game.players.set(info.id, createRoutePlayer(info, pos));
+      continue;
+    }
     let best = null;
     let bestDist = -1;
     for (let i = 0; i < 30; i++) {
@@ -281,7 +366,9 @@ function createGame(playerList, theme = 'forest', mode = 'bomb', size = 'normal'
     });
   }
 
-  if (mode === 'coinRush') {
+  if (route) {
+    for (const coin of route.coins) game.coins.set(coin.id, { ...coin });
+  } else if (mode === 'coinRush') {
     const coinCells = [...spawnCells];
     const coinCount = itemCount(CONFIG.COINS_PER_100_FREE, reachable.length, theme);
     for (let i = 0; i < coinCount && coinCells.length; i++) {
@@ -311,7 +398,7 @@ function hitsWall(walls, x, y) {
 // un paso no muere: el servidor lo recoloca en la casilla libre más cercana de la zona.
 
 function newZone(mode, cols, rows) {
-  if (mode === 'coinRush' || !CONFIG.SHRINK_ENABLED) return null;
+  if (isCoinMode(mode) || !CONFIG.SHRINK_ENABLED) return null;
   return { step: 0, steps: CONFIG.SHRINK_STEPS, active: false, warned: false, nextAt: null, bounds: [0, 0, cols, rows] };
 }
 
@@ -987,8 +1074,109 @@ function runBot(game, p) {
   else p.input.left = p.input.right = p.input.up = p.input.down = false;
 }
 
+function moveRoutePlayer(game, p, dt, events) {
+  if (p.routeFinished) return;
+  const route = game.route;
+  if (p.bot) {
+    p.input.right = true;
+    p.input.left = false;
+    const nearObstacle = route.platforms.some((platform) => platform.kind === 'block'
+      && platform.x > p.x + 10 && platform.x < p.x + 116);
+    const ground = route.platforms.find((platform) => platform.kind === 'ground' && platform.x <= p.x && platform.x + platform.w > p.x);
+    const nextGround = route.platforms.find((platform) => platform.kind === 'ground' && platform.x > p.x);
+    const nearGap = ground && nextGround && nextGround.x - ground.x - ground.w > 36 && ground.x + ground.w - p.x < 105;
+    p.input.jump = p.onGround && (nearObstacle || nearGap);
+  }
+
+  const jumpHeld = !!(p.input.jump || p.input.up);
+  if (jumpHeld && !p.jumpWasDown && p.onGround) {
+    p.vy = -CONFIG.COIN_ROUTE_JUMP_SPEED;
+    p.onGround = false;
+  }
+  p.jumpWasDown = jumpHeld;
+
+  const direction = (p.input.right ? 1 : 0) - (p.input.left ? 1 : 0);
+  const oldX = p.x;
+  p.x = Math.max(CONFIG.COIN_ROUTE_PLAYER_RADIUS, Math.min(route.goalX, p.x + direction * CONFIG.COIN_ROUTE_SPEED * dt));
+  const radius = CONFIG.COIN_ROUTE_PLAYER_RADIUS;
+  const playerTop = p.y - route.playerHeight;
+  for (const platform of route.platforms) {
+    if (platform.kind === 'ground' || p.x + radius <= platform.x || p.x - radius >= platform.x + platform.w) continue;
+    if (playerTop < platform.y + platform.h && p.y > platform.y) {
+      p.x = direction > 0 ? platform.x - radius : platform.x + platform.w + radius;
+      break;
+    }
+  }
+  p.stats.distance += Math.abs(p.x - oldX);
+
+  const previousY = p.y;
+  p.vy = Math.min(1050, p.vy + CONFIG.COIN_ROUTE_GRAVITY * dt);
+  let nextY = p.y + p.vy * dt;
+  p.onGround = false;
+  if (p.vy >= 0) {
+    let landing = null;
+    for (const platform of route.platforms) {
+      if (p.x + radius <= platform.x || p.x - radius >= platform.x + platform.w) continue;
+      if (previousY <= platform.y + 2 && nextY >= platform.y && (!landing || platform.y < landing.y)) landing = platform;
+    }
+    if (landing) { nextY = landing.y; p.vy = 0; p.onGround = true; }
+  } else {
+    const previousTop = previousY - route.playerHeight;
+    const nextTop = nextY - route.playerHeight;
+    for (const platform of route.platforms) {
+      if (p.x + radius <= platform.x || p.x - radius >= platform.x + platform.w) continue;
+      const underside = platform.y + platform.h;
+      if (previousTop >= underside && nextTop <= underside) { nextY = underside + route.playerHeight; p.vy = 0; break; }
+    }
+  }
+  p.y = nextY;
+
+  if (p.onGround && p.x >= p.checkpointX + 820 && p.checkpointX < route.goalX - 600) {
+    p.checkpointX = Math.min(route.goalX - 260, p.checkpointX + 900);
+    events.push({ type: 'route_checkpoint', by: p.id });
+  }
+  if (p.y > route.height + 80) {
+    p.x = p.checkpointX;
+    p.y = route.floorY;
+    p.vx = p.vy = 0;
+    p.onGround = true;
+    p.input.right = p.bot;
+    events.push({ type: 'route_respawn', by: p.id });
+  }
+
+  const centerY = p.y - route.playerHeight * 0.55;
+  for (const coin of game.coins.values()) {
+    if (p.coinsTaken.has(coin.id) || Math.hypot(coin.x - p.x, coin.y - centerY) > 27) continue;
+    p.coinsTaken.add(coin.id);
+    p.coins += coin.value;
+    p.stats.coins += coin.value;
+    events.push({ type: 'coin', by: p.id, id: coin.id, x: coin.x, y: coin.y, value: coin.value });
+  }
+
+  if (p.x >= route.goalX) {
+    p.routeFinished = true;
+    p.input.right = p.input.left = false;
+    events.push({ type: 'route_finish', by: p.id, coins: p.coins });
+  }
+}
+
+function stepCoinRoute(game, dt) {
+  game.time += dt;
+  const events = [];
+  for (const p of alivePlayers(game)) {
+    p.stats.survivalTime += dt;
+    moveRoutePlayer(game, p, dt, events);
+  }
+  const players = alivePlayers(game);
+  const ended = players.length > 0 && (players.every((p) => p.routeFinished) || game.time >= CONFIG.COIN_RUSH_SECONDS);
+  const highest = players.length ? Math.max(...players.map((p) => p.coins)) : 0;
+  const winnerIds = ended ? players.filter((p) => p.coins === highest).map((p) => p.id) : [];
+  return { events, winnerId: winnerIds[0] || null, winnerIds };
+}
+
 // Avanza la partida dt segundos. Devuelve lo que ha pasado y, si la hay, el id del ganador.
 function step(game, dt) {
+  if (game.route) return stepCoinRoute(game, dt);
   game.time += dt;
   const events = [];
   for (const p of alivePlayers(game)) {
@@ -1034,5 +1222,5 @@ function sprintWait(game, p) {
 
 module.exports = {
   createGame, step, effectsOf, zoneInfo, zoneBounds, sprintWait, itemCount, TILE, RADIUS, GADGET_RADIUS, SPEED, TICK_MS,
-  MAP_THEMES, MAP_SIZES, GAME_MODES, SHAPES, SKIN_COLORS,
+  MAP_THEMES, MAP_SIZES, GAME_MODES, isCoinMode, SHAPES, SKIN_COLORS,
 };

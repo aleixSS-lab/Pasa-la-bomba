@@ -15,6 +15,9 @@ let sprintCooldown = 1;  // segundos totales de esprint + recarga (los envía el
 let sprintWasWaiting = false;
 let sprintKey = '';
 let spectating = false;  // estás mirando una partida sin jugar
+let routeMode = false;   // Rutas de monedas: ruta horizontal de plataformas, no el mapa cenital
+// Modos que se juegan por monedas (sin bomba): Coin Rush en el mapa y Rutas de monedas en plataformas.
+const isCoinMode = (mode) => mode === 'coinRush' || mode === 'coinRoutes';
 const urlParams = new URLSearchParams(location.search);
 const projector = urlParams.get('proyector') === '1';   // modo proyector (?sala=XXXX&proyector=1): espectador sin leyenda ni esprint
 let watchCode = urlParams.get('espectador') === '1' || projector
@@ -48,16 +51,28 @@ const setVisualTheme = (theme) => {
 };
 const homeTheme = () => document.querySelector('input[name="theme"]:checked')?.value || 'forest';
 setVisualTheme(homeTheme());
+const selectedCoinLevel = () => Number(document.querySelector('input[name="coin-level"]:checked')?.value || 1);
+try {
+  const savedLevel = Number(localStorage.getItem('coin-level') || 1);
+  const savedInput = document.querySelector(`input[name="coin-level"][value="${savedLevel}"]`);
+  if (savedInput) savedInput.checked = true;
+} catch (e) { /* selección predeterminada */ }
 
 function updateModeInstructions() {
   const mode = document.querySelector('input[name="mode"]:checked')?.value;
-  const coinRush = mode === 'coinRush';
-  $('how-bomb').hidden = coinRush;            // Pasa la bomba y Bomba caliente comparten instrucciones
-  $('how-hot').hidden = mode !== 'hotBomb';   // más la línea de lo que cambia en Bomba caliente
-  $('how-coin').hidden = !coinRush;
+  const routes = mode === 'coinRoutes';        // Rutas de monedas: plataformas, sin mapa de casillas
+  $('how-bomb').hidden = isCoinMode(mode);     // Pasa la bomba y Bomba caliente comparten instrucciones
+  $('how-hot').hidden = mode !== 'hotBomb';    // más la línea de lo que cambia en Bomba caliente
+  $('how-coin').hidden = mode !== 'coinRush';
+  $('how-route').hidden = !routes;
+  $('home-coin-level-picker').hidden = !routes;
+  document.querySelector('.map-picker').hidden = routes;
 }
 document.querySelectorAll('input[name="mode"]').forEach((input) => input.addEventListener('change', updateModeInstructions));
 document.querySelectorAll('input[name="theme"]').forEach((input) => input.addEventListener('change', () => setVisualTheme(input.value)));
+document.querySelectorAll('input[name="coin-level"]').forEach((input) => input.addEventListener('change', () => {
+  if (input.checked) { try { localStorage.setItem('coin-level', input.value); } catch (e) { /* sin almacenamiento */ } }
+}));
 updateModeInstructions();
 
 // Recuperar el apodo de la última vez y el código si se entra con un enlace de invitación.
@@ -218,7 +233,15 @@ function renderRoomStats() {
 function renderLobby() {
   setVisualTheme(room.theme);
   $('lobby-code').textContent = room.code;
-  $('lobby-theme').textContent = t(`map_${room.theme || 'forest'}`);
+  const coinMode = room.mode === 'coinRoutes';   // en las rutas se elige ruta en vez de mapa y tamaño
+  $('lobby-theme').textContent = coinMode ? t(`coin_level_${room.coinLevel || 1}`) : t(`map_${room.theme || 'forest'}`);
+  $('lobby-map-picker').hidden = coinMode;
+  $('lobby-size-picker').hidden = coinMode;
+  $('lobby-coin-level-picker').hidden = !coinMode;
+  document.querySelectorAll('#lobby-coin-level-picker input').forEach((input) => {
+    input.checked = Number(input.value) === (room.coinLevel || 1);
+    input.disabled = !isHost();
+  });
   document.querySelectorAll('#lobby-mode-picker input').forEach((input) => {
     input.checked = input.value === (room.mode || 'bomb');
     input.disabled = !isHost();
@@ -257,7 +280,7 @@ function renderLobby() {
   $('lobby-public').disabled = !isHost();
   $('public-note').hidden = isHost();
   $('public-note').textContent = t(room.isPublic ? 'public_room_guest_on' : 'public_room_guest_off');
-  const enough = room.players.length >= 2;
+  const enough = room.players.length >= (coinMode ? 1 : 2);
   $('bot-controls').hidden = !isHost();
   $('bot-note').hidden = !isHost();
   $('btn-add-bot').disabled = room.players.length >= 8;
@@ -272,7 +295,7 @@ function renderLobby() {
 // Marcador: en Coin Rush se ordena por monedas cada vez que llega una puntuación nueva.
 function renderHud(state) {
   const players = [...state.players];
-  const coinMode = state.mode === 'coinRush';
+  const coinMode = isCoinMode(state.mode);
   if (coinMode) players.sort((a, b) => (b.coins || 0) - (a.coins || 0)
     || (playerById(a.id).index || 0) - (playerById(b.id).index || 0));
   const highScore = coinMode ? Math.max(0, ...players.map((p) => p.coins || 0)) : 0;
@@ -290,7 +313,7 @@ function renderHud(state) {
     lastCoins = s.coins;
     const bomb = bombOf(s.id);
     const hasBomb = Boolean(bomb);
-    const extra = state.mode === 'coinRush'
+    const extra = isCoinMode(state.mode)
       ? `${place === 1 ? t('podium_first') : t('podium_place', { n: place })} · ${t('coin_score', { n: s.coins || 0 })}`
       : (hasBomb ? t(`bomb_type_${bomb.type || 'standard'}`) : (s.alive ? '' : t('tag_out')));
     const li = playerItem({ ...playerById(s.id), id: s.id }, extra, true);
@@ -307,13 +330,15 @@ function renderHud(state) {
     li.classList.toggle('out', !s.alive);
     return li;
   }));
-  $('hint').textContent = t(spectating ? 'spectator_watch_hint' : (Game.isSpectator() ? 'spectator_hint' : 'controls_hint'), Settings.keyVars());
+  $('hint').textContent = coinMode && routeMode
+    ? t('coin_route_controls')
+    : t(spectating ? 'spectator_watch_hint' : (Game.isSpectator() ? 'spectator_hint' : 'controls_hint'), Settings.keyVars());
 }
 
 // Cartel superior con la cuenta atrás de la bomba.
 function renderBanner(state) {
-  if (state.mode === 'coinRush') {
-    const text = t('coin_timer', { n: state.timeLeft || 0 });
+  if (isCoinMode(state.mode)) {
+    const text = t('coin_timer', { n: state.timeLeft || 0, mode: t(MODE_NAMES[state.mode]).toUpperCase() });
     $('banner').textContent = text;
     $('banner').classList.remove('danger');
     bannerText = text;
@@ -354,6 +379,7 @@ function renderBanner(state) {
 function renderSprint(state) {
   const me = state.players.find((p) => p.id === socket.id);
   const box = $('sprint');
+  if (routeMode) { box.hidden = true; return; }
   box.hidden = !me || !me.alive;
   if (box.hidden) return;
   const active = me.fx.includes('s');
@@ -408,7 +434,7 @@ function enterRoom(event, payload) {
 $('btn-create').addEventListener('click', () => {
   const theme = document.querySelector('input[name="theme"]:checked').value;
   const mode = document.querySelector('input[name="mode"]:checked').value;
-  enterRoom('create_room', { theme, mode, public: $('public-room').checked });
+  enterRoom('create_room', { theme, mode, coinLevel: selectedCoinLevel(), public: $('public-room').checked });
 });
 
 // «Aprender a jugar»: el servidor crea una sala privada con un bot en el mapa pequeño y empieza la partida al momento.
@@ -487,13 +513,13 @@ $('btn-quick').addEventListener('click', () => {
   const name = $('name').value.trim();
   if (!name) return showError('invalid_name');
   try { localStorage.setItem('bomba-name', name); } catch (e) { /* sin almacenamiento */ }
-  socket.emit('quick_match', { name, theme, mode }, (res) => {
+  socket.emit('quick_match', { name, theme, mode, coinLevel: selectedCoinLevel() }, (res) => {
     if (!res.ok) return showError(res.error);
     announce(t(res.created ? 'announce_quick_created' : 'announce_quick_joined', { code: res.code }));
   });
 });
 
-const MODE_NAMES = { bomb: 'mode_bomb', coinRush: 'mode_coin_rush', hotBomb: 'mode_hot_bomb' };
+const MODE_NAMES = { bomb: 'mode_bomb', coinRush: 'mode_coin_rush', hotBomb: 'mode_hot_bomb', coinRoutes: 'mode_coin_routes' };
 
 // Lista de salas abiertas (se actualiza sola mientras se está en la pantalla de inicio).
 let openRoomsTimer = null;
@@ -567,6 +593,16 @@ document.querySelectorAll('#lobby-mode-picker input').forEach((input) => {
     if (!input.checked) return;
     socket.emit('set_game_mode', { mode: input.value }, (res) => {
       showError(res && res.ok ? null : (res && res.error), 'lobby-error');
+    });
+  });
+});
+
+document.querySelectorAll('#lobby-coin-level-picker input').forEach((input) => {
+  input.addEventListener('change', () => {
+    if (!input.checked) return;
+    socket.emit('set_coin_level', { level: Number(input.value) }, (res) => {
+      showError(res && res.ok ? null : (res && res.error), 'lobby-error');
+      if (res && res.ok) announce(t('announce_coin_level', { name: t(`coin_level_${input.value}`) }));
     });
   });
 });
@@ -723,6 +759,7 @@ socket.on('game_start', (data) => {
   sprintKey = '';
   sprintWasWaiting = false;
   sprintCooldown = data.sprintCooldown || 1;
+  routeMode = Boolean(data.route);
   setVisualTheme(data.theme);
   $('toast').hidden = true;
   const inSeries = data.series > 1;
@@ -730,8 +767,10 @@ socket.on('game_start', (data) => {
   showError(null, 'results-error');
   // La leyenda solo muestra los objetos propios del modo que se juega.
   // Bomba caliente usa los mismos objetos que Pasa la bomba.
-  const legendMode = data.mode === 'coinRush' ? 'coinRush' : 'bomb';
+  const legendMode = isCoinMode(data.mode) ? 'coinRush' : 'bomb';
   document.querySelectorAll('#screen-game .legend [data-mode]').forEach((li) => { li.hidden = li.dataset.mode !== legendMode; });
+  const gameLegend = document.querySelector('#screen-game .legend');
+  if (gameLegend) gameLegend.hidden = routeMode;
   spectating = Boolean(data.spectating);
   document.body.classList.toggle('projector', spectating && projector);
   $('btn-fullscreen').hidden = !spectating || !document.fullscreenEnabled;
@@ -741,7 +780,7 @@ socket.on('game_start', (data) => {
   Game.start(data, socket.id, (input) => socket.emit('input', input));
   Sound.reset();
   renderHud({ mode: data.mode, players: data.players, bombs: [] });
-  const twoBombs = data.mode !== 'coinRush' && data.bombCount > 1;
+  const twoBombs = !isCoinMode(data.mode) && data.bombCount > 1;
   const startText = data.spectating ? t('announce_spectating') : data.resumed ? t('announce_resumed')
     : (inSeries ? t('announce_round', { n: data.round }) : t(twoBombs ? 'announce_start_two' : 'announce_start'));
   // En el tutorial se anuncia también el primer paso (en el mismo aviso: uno nuevo taparía el anterior).
@@ -891,12 +930,18 @@ socket.on('game_event', (event) => {
     notify(t('announce_teleport'));
   } else if (event.type === 'coin' && event.by === me) {
     notify(t(event.value > 1 ? 'coin_collected_2' : 'coin_collected'));
+  } else if (event.type === 'route_checkpoint' && event.by === me) {
+    announce(t('announce_coin_checkpoint'));
+  } else if (event.type === 'route_respawn' && event.by === me) {
+    notify(t('announce_coin_fall'));
+  } else if (event.type === 'route_finish' && event.by === me) {
+    notify(t('announce_coin_finish', { n: event.coins }));
   }
 });
 
 socket.on('game_over', (result) => {
   // En Pasa la bomba, antes de los resultados, la repetición a cámara lenta de la última explosión.
-  if (result.mode !== 'coinRush' && screen === 'game' && playReplay(() => showResults(result))) return;
+  if (!isCoinMode(result.mode) && screen === 'game' && playReplay(() => showResults(result))) return;
   replayLog = [];
   showResults(result);
 });
@@ -904,8 +949,8 @@ socket.on('game_over', (result) => {
 function showResults(result) {
   Game.stop();
   const winners = result.winners || [];
-  let title = result.mode === 'coinRush'
-    ? (winners.length > 1 ? t('coin_tie') : t('coin_win', { name: result.winner }))
+  let title = isCoinMode(result.mode)
+    ? (winners.length > 1 ? t('coin_tie', { mode: t(MODE_NAMES[result.mode]) }) : t('coin_win', { name: result.winner, mode: t(MODE_NAMES[result.mode]) }))
     : (winners.length > 1 ? t('bomb_tie') : (result.winnerId === socket.id ? t('win_you') : t('win_other', { name: result.winner })));
   series = result.series;
   const myName = room ? playerById(socket.id).name : '';
@@ -917,7 +962,7 @@ function showResults(result) {
   $('results-title').textContent = title;
   Sound.play(winners.includes(myName) ? 'win' : 'over');
   const byName = new Map((room ? room.players : []).map((p) => [p.name, p]));
-  const statFields = result.mode === 'coinRush'
+  const statFields = isCoinMode(result.mode)
     ? [
       ['coins', 'stat_short_coins', '🪙'], ['survivalTime', 'stat_short_survival', '⏱️'],
       ['teleports', 'stat_short_teleports', '🌀'], ['boosts', 'stat_short_boosts', '⚡'],

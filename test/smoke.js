@@ -1332,7 +1332,7 @@ async function testOpenRooms() {
   let data = await list();
   const entry = data.rooms.find((r) => r.code === priv.code);
   assert.ok(entry, 'una sala pública en espera sale en la lista');
-  assert.deepStrictEqual(Object.keys(entry).sort(), ['code', 'mapSize', 'mode', 'players', 'series', 'theme']);
+  assert.deepStrictEqual(Object.keys(entry).sort(), ['code', 'coinLevel', 'mapSize', 'mode', 'players', 'series', 'theme']);
   assert.strictEqual(entry.players, 1);
   assert.ok(!JSON.stringify(data).includes('Ana') && !JSON.stringify(data).includes(ana.id), 'sin apodos ni ids de socket');
   // Solo el máster cambia la visibilidad.
@@ -1863,6 +1863,29 @@ async function testEmotesNetwork() {
   await new Promise((r) => setTimeout(r, 300));
 }
 
+// Rutas de monedas (sesión 49): modo aparte con rutas de plataformas; Coin Rush sigue siendo el de mapa.
+function testCoinRoutes() {
+  const two = [{ id: 'A', name: 'A', index: 0 }, { id: 'B', name: 'B', index: 1, bot: true }];
+  const rush = game.createGame(two, 'forest', 'coinRush');
+  assert.strictEqual(rush.route, null, 'Coin Rush se juega en el mapa de casillas');
+  assert.ok(rush.walls.length > 0 && rush.coins.size > 0);
+  const g = game.createGame(two, 'forest', 'coinRoutes', 'normal', { coinLevel: 3 });
+  assert.ok(g.route, 'Rutas de monedas crea una ruta de plataformas');
+  assert.strictEqual(g.route.level, 3);
+  assert.strictEqual(g.zone, null, 'sin zona que se encoge');
+  assert.strictEqual(g.gadgets.size, 0, 'sin gadgets');
+  assert.ok(g.coins.size > 0, 'la ruta trae sus monedas');
+  assert.strictEqual(game.createGame(two, 'forest', 'coinRoutes', 'normal', { coinLevel: 99 }).route.level, CONFIG.COIN_RUSH_LEVEL_COUNT,
+    'una ruta fuera de rango se ajusta a la última');
+  assert.ok(game.isCoinMode('coinRoutes') && game.isCoinMode('coinRush') && !game.isCoinMode('bomb') && !game.isCoinMode('hotBomb'));
+  // El bot avanza solo por la ruta.
+  const bot = g.players.get('B');
+  const startX = bot.x;
+  for (let i = 0; i < 100; i++) game.step(g, 0.05);
+  assert.ok(bot.x > startX + 200, 'el bot avanza por la ruta');
+  ok('Rutas de monedas: modo aparte con rutas de plataformas, monedas y sin bomba; Coin Rush conserva el mapa');
+}
+
 async function main() {
   CONFIG.RECONNECT_GRACE_SECONDS = 0.2;   // las partes B a E dan por hecho que quien se desconecta sale casi al instante
   console.log('Prueba de Pasa la bomba\n\nA) Reglas del juego');
@@ -1871,6 +1894,7 @@ async function main() {
   testMapSizes();
   testZone();
   testTwoBombs();
+  testCoinRoutes();
   console.log('\nB) Partida completa por red');
   await testNetwork();
   console.log('\nC) Series al mejor de 3 y de 5');
