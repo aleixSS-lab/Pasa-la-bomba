@@ -15,7 +15,7 @@ Registro de cómo se ha construido el juego con agentes de IA. Tiene dos partes:
 - **Publicado:** https://pasa-la-bomba-0db0.onrender.com (Render, gratis). Se actualiza solo con cada fusión en `main`.
 - **Funciona:** salas con código, selector de mapa y modo, cinco estanques teletransportadores de varias formas y tamaños por mapa, ocho figuras geométricas con color personalizable, podio en directo para Coin Rush, cuatro tipos de bomba, gadgets, esprint y resultados detallados. Los mapas tienen fondos, suelo y elementos decorativos temáticos. Todo el trabajo de `game-modos-bombas-estadisticas` está integrado en `main` (`ae024f8`); Render ya sirve esa versión.
 - **Ya en `main`:** series al mejor de 3 y de 5, bots, interfaz que se aclara, minimapa oculto al portador, lupa e imán, gadgets nuevos (hielo, escudo y reloj), tamaño de mapa elegible y flecha hacia el portador de la bomba.
-- **Integrado el 20-12-2026:** los mapas de playa y jungla, el fondo por capas, las miniaturas de mapa, el fondo de portada y las instrucciones plegables de Adriana (`view-mapas-realistas`), y las 10 rutas de plataformas de Coin Rush (`game-coinrush-rutas`).
+- **Integrado el 20-12-2026:** los mapas de playa y jungla, el fondo por capas, las miniaturas de mapa, el fondo de portada y las instrucciones plegables de Adriana (`view-mapas-realistas`). Pendiente de decidir: las 10 rutas de plataformas de Coin Rush (`game-coinrush-rutas`), que sustituyen el Coin Rush de mapa.
 - **Para los agentes (sesión 27):** `npm run agente -- estado | probar | start | rama | subir | fusionar | diario`, atajos con palabras («ejecutar subir» = `/subir`) y, en Claude Code, comandos `/` y permisos preaprobados en `.claude/`; el «sí» del usuario sigue siendo obligatorio. Desde la ampliación 2 de la sesión 27, antes de subir una rama se comprueba que no choca con `main` (`FUSION.md`, sección 0). Desde la ampliación 3, todas las ramas salen de `main` actualizado.
 - **Pendientes:** lista completa en `TODO.md` (sesión 36).
 - **Arreglados:** el selector de mapas que a veces no aparecía al volver a la sala (sesión 21) y el endpoint `GET /api/lan`, que faltaba desde la sesión 3 (ver `TODO.md`).
@@ -83,7 +83,7 @@ Registro de cómo se ha construido el juego con agentes de IA. Tiene dos partes:
 | 45.7 | 11-12 | Salto guardado | El salto se guarda al pisarlo y se lanza con E (cambiable); indicador y avisos; los bots no lo recogen |
 | 46 | 20-12 | Subida y fusión del salto guardado | `game-salto-guardado` subida directamente desde Claude Code (la autosubida no respondía) y fusionada en `main` tras la prueba con dos jugadores |
 | 47 | 17-12 | Playa pixelada, jungla, fondo por capas e instrucciones plegables (Adriana) | Dos mapas nuevos, miniaturas SVG de mapa, fondo de portada y sala, resultados más anchos. Numerada 37 en su rama |
-| 48 | 20-12 | Integración de todas las ramas pendientes en `main` | `game-podios-miniskins`, `view-mapas-realistas` y `game-coinrush-rutas` puestas juntas sobre `main` y conflictos resueltos conservando las dos partes |
+| 48 | 20-12 | Integración de todas las ramas pendientes en `main` | `game-podios-miniskins` y `view-mapas-realistas` en `main` con los conflictos resueltos conservando las dos partes; `game-coinrush-rutas` queda fuera hasta decidir si sustituye al Coin Rush de mapa |
 
 ## 1. Herramientas de IA
 
@@ -2686,9 +2686,12 @@ Al poner la rama al día con `main` (que ya tenía la repetición final) chocaro
 **Qué se hizo:**
 
 - Se buscaron las ramas de GitHub con commits que no estaban en `main`: `game-podios-miniskins` (solo un commit de puesta al día), `view-mapas-realistas` (mapas de Adriana) y `game-coinrush-rutas` (10 rutas de plataformas para Coin Rush, que estaban sin guardar en una carpeta de Codex y se subieron en esta misma sesión).
-- Se creó la rama `fix-integrar-ramas` desde `main` y se fusionaron las tres, una detrás de otra.
+- Se creó la rama `fix-integrar-ramas` desde `main` y se fusionaron una detrás de otra.
 - `game-podios-miniskins`: choques solo en `CLAUDE.md` y el diario; `main` ya tenía todo lo nuevo. Se recuperó la entrada «Sesión 37 (Adriana) — Fusión de figuras geométricas», que solo estaba en esa rama.
 - `view-mapas-realistas`: salía de un `main` 69 commits más antiguo. `main` había cambiado cómo se dibuja el fondo (caché por bloques) y había añadido tres tamaños de mapa y el modo Bomba caliente. Se conservó todo lo de `main` y se le añadió lo de Adriana: temas playa y jungla en el servidor (con el mar escalado a cualquier tamaño de mapa: `beachShoreCol`), `drawAtmosphere` dentro de la caché por bloques en vez del lienzo prerenderizado a media resolución, y las instrucciones de `main` (con salto, niebla, Bomba caliente…) dentro del desplegable de Adriana.
-- `game-coinrush-rutas`: choque en `server/index.js` (ver más abajo en esta entrada).
+- Se calibró `THEME_DENSITY` para playa (1,7: un tercio es mar) y jungla (0,92), porque `npm test` exige que el mapa Normal de cada tema tenga de media 4 gadgets de cada tipo básico.
+- `game-coinrush-rutas` **no se fusionó**: convierte Coin Rush en un juego de plataformas lateral y deja sin mapa, imán, moneda doble ni bots de mapa a ese modo, y 17 pruebas de `test/smoke.js` dependen de ellos. El choque de código (`server/index.js`, la tecla de salto) sí se resolvió, pero falta decidir si las rutas sustituyen al Coin Rush de siempre o van como modo aparte.
 
-**Comprobaciones:** ver el final de la entrada.
+**Decisiones y por qué:** se conservó siempre lo de `main` y se le añadió lo de la rama, sin quitar nada de ninguno de los dos lados. Lo de las rutas lo decide la alumna, porque cambia cómo se juega.
+**Comprobaciones:** `npm test` termina con «Todo correcto»; en el navegador, partida en la playa contra un bot.
+**Siguiente paso:** decidir qué hacer con `game-coinrush-rutas`; avisar a Aleix de que haga `git pull`.
