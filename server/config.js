@@ -74,7 +74,8 @@ module.exports = {
   LENS_SECONDS: 4,        // lupa: segundos viendo a todos en el minimapa (aunque lleves la bomba) y con flechas hacia ellos
   // Corrector de la densidad según el tema: el desierto tiene muros más grandes y menos casillas libres que el bosque o las ruinas.
   // Con él, el mapa Normal de cada tema conserva la misma cantidad de gadgets y monedas que antes de existir los tamaños.
-  THEME_DENSITY: { forest: 0.96, desert: 1.19, ruins: 0.9 },
+  // La playa tiene un tercio de mar (menos casillas libres) y la jungla muros pequeños; calibradas el 20-12-2026.
+  THEME_DENSITY: { forest: 0.96, desert: 1.19, ruins: 0.9, beach: 1.7, jungle: 0.92 },
   POND_TELEPORT_COOLDOWN: 1.5, // estanques: pausa antes de poder teletransportarse otra vez
 
   SPRINT_FACTOR: 1.6,     // esprint (tecla Espacio): velocidad multiplicada por este valor

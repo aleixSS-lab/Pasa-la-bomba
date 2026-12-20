@@ -11,10 +11,14 @@ const Game = (() => {
   // i = hielo, h = escudo, d = moneda doble (el esprint, s, no tiene icono).
   const EFFECTS = { t: 'trap', g: 'gum', b: 'boost', l: 'lens', m: 'magnet', i: 'ice', h: 'shield', d: 'double', f: 'fog', j: 'jump' };   // j: lleva un salto guardado
   const THEMES = {
-    forest: { floor: '#75cf7a', detail: '#a4e584', shade: '#55ad6c', obstacle: '#207353' },
-    desert: { floor: '#75cf7a', detail: '#a4e584', shade: '#55ad6c', obstacle: '#8c573a' },
-    ruins: { floor: '#75cf7a', detail: '#a4e584', shade: '#55ad6c', obstacle: '#373552' },
+    forest: { floor: '#315b43', detail: '#a4e584', shade: '#204735', obstacle: '#174d3d' },
+    desert: { floor: '#d6ad68', detail: '#f6dfa2', shade: '#bd8750', obstacle: '#8c573a' },
+    ruins: { floor: '#39385d', detail: '#b5c8ff', shade: '#292849', obstacle: '#373552' },
+    beach: { floor: '#f0ce84', detail: '#ffe5a7', shade: '#d1a96a', obstacle: '#986443' },
+    jungle: { floor: '#315b43', detail: '#91b75c', shade: '#214735', obstacle: '#23543e' },
   };
+  // En la playa, el mar ocupa las últimas columnas: desde el 65 % del ancho (igual que en server/game.js).
+  const beachShoreCol = () => Math.round(map.cols * 26 / 40);
   const DARK = '#0d101a';
   // Color de peligro (bomba, flechas, mecha urgente) según la paleta elegida en los ajustes; ver setPalette.
   const PALETTE_DANGER = { normal: '#ff6b6b', contrast: '#d10025', colorblind: '#e6007e' };
@@ -908,6 +912,133 @@ const Game = (() => {
     drawIcon(c, type, x, y, map.gadgetRadius * (trap ? 1.3 : 1.2));
   }
 
+  // Luz, profundidad y bordes escalonados de cada mapa (Adriana, rama view-mapas-realistas).
+  function drawAtmosphere(c, theme, mapW, mapH, tile) {
+
+    const palettes = {
+
+      forest: ['#142c36', '#2b5841', '#a8eb79'],
+
+      desert: ['#985a42', '#d2a35e', '#ffe4a0'],
+
+      ruins: ['#171b3c', '#453b72', '#75ddf3'],
+
+      beach: ['#cf9e61', '#f4d68e', '#faffdc'],
+
+      jungle: ['#102d2c', '#315b43', '#b6df72'],
+
+    };
+
+    const [deep, mid, light] = palettes[theme] || palettes.forest;
+
+    const wash = c.createLinearGradient(0, 0, mapW * 0.85, mapH);
+
+    wash.addColorStop(0, `${deep}55`);
+
+    wash.addColorStop(0.52, `${mid}12`);
+
+    wash.addColorStop(1, `${deep}66`);
+
+    c.fillStyle = wash;
+
+    c.fillRect(0, 0, mapW, mapH);
+
+
+
+    // Grandes manchas de luz facetadas dan profundidad de escenario sin tapar las rutas.
+
+    for (let i = 0; i < 7; i++) {
+
+      const x = mapW * (0.08 + i * 0.145);
+
+      const y = mapH * (0.12 + noise(i, 2, 31) * 0.74);
+
+      const glow = c.createRadialGradient(x, y, tile, x, y, tile * (5.5 + noise(i, 4, 33) * 2));
+
+      glow.addColorStop(0, `${light}22`);
+
+      glow.addColorStop(1, `${light}00`);
+
+      c.fillStyle = glow;
+
+      c.fillRect(x - tile * 8, y - tile * 8, tile * 16, tile * 16);
+
+    }
+
+
+
+    // Bordes escalonados inspirados en las siluetas de los fondos pixel art enviados.
+
+    const bands = theme === 'ruins' ? ['#11152f', '#252448', '#514779']
+
+      : (theme === 'forest' || theme === 'jungle') ? ['#102b31', '#1d4437', '#315b43']
+
+        : theme === 'desert' ? ['#9e6045', '#bd8350', '#d7ad6e']
+
+          : ['#bd8e5e', '#d6ad71', '#edcc88'];
+
+    for (const [edge, direction] of [['top', 1], ['bottom', -1]]) {
+
+      for (let layer = 0; layer < bands.length; layer++) {
+
+        const depth = tile * (1.1 + layer * 0.8);
+
+        c.fillStyle = bands[layer];
+
+        c.beginPath();
+
+        c.moveTo(0, edge === 'top' ? 0 : mapH);
+
+        for (let x = 0; x <= mapW + tile; x += tile) {
+
+          const height = depth * (0.42 + noise(Math.floor(x / tile), layer, edge === 'top' ? 51 : 61) * 0.8);
+
+          c.lineTo(x, edge === 'top' ? height : mapH - height);
+
+        }
+
+        c.lineTo(mapW, edge === 'top' ? 0 : mapH);
+
+        c.closePath();
+
+        c.globalAlpha = 0.2 + layer * 0.08;
+
+        c.fill();
+
+      }
+
+    }
+
+    c.globalAlpha = 1;
+
+
+
+    // Motas de luz en la cueva y la espesura, como los destellos de las referencias.
+
+    if (theme === 'forest' || theme === 'ruins' || theme === 'jungle') {
+
+      c.fillStyle = theme === 'ruins' ? '#86eaff' : '#f7e99a';
+
+      for (let i = 0; i < 56; i++) {
+
+        const x = noise(i, 5, 71) * mapW;
+
+        const y = noise(i, 8, 73) * mapH;
+
+        const size = noise(i, 9, 79) > 0.82 ? 3 : 1.5;
+
+        c.globalAlpha = 0.25 + noise(i, 10, 83) * 0.55;
+
+        c.fillRect(Math.round(x / 4) * 4, Math.round(y / 4) * 4, size, size);
+
+      }
+
+      c.globalAlpha = 1;
+
+    }
+
+  }
+
   function drawCoin(c, x, y, r) {
     c.save();
     c.fillStyle = 'rgba(18, 25, 24, 0.42)';
@@ -957,6 +1088,7 @@ const Game = (() => {
     c.translate(-left, -top);
     c.fillStyle = (THEMES[map.theme] || THEMES.forest).floor;
     c.fillRect(left, top, bw, bh);
+    drawAtmosphere(c, map.theme, mapW, mapH, T);   // luz y bordes del mapa entero: lo que cae fuera del bloque se recorta solo
     // Se dibujan también las casillas vecinas cuyo dibujo se asoma al bloque (los detalles del suelo
     // sobresalen hasta 14 px de su casilla y los obstáculos unos 8); lo que cae fuera, se recorta solo.
     const tx0 = Math.floor(left / T);
@@ -967,7 +1099,7 @@ const Game = (() => {
     c.lineCap = 'round';   // los obstáculos y el resto del fondo se dibujaban con el extremo redondo que dejaba drawFloor: se pide aquí, a las claras, para que se vean igual
     for (let y = Math.max(0, ty0 - 1); y <= Math.min(map.rows - 1, ty1 + 1); y++) {
       for (let x = Math.max(0, tx0 - 1); x <= Math.min(map.cols - 1, tx1 + 1); x++) {
-        if (map.walls[y][x] === '1') drawObstacle(c, map.theme, x * T, y * T, T, x, y);
+        if (map.walls[y][x] === '1' && !(map.theme === 'beach' && x >= beachShoreCol())) drawObstacle(c, map.theme, x * T, y * T, T, x, y);
       }
     }
     const touches = (x, y, rx, ry) => x + rx > left && x - rx < left + bw && y + ry > top && y - ry < top + bh;
@@ -1036,11 +1168,21 @@ const Game = (() => {
   // Césped, baldosas o dunas de las casillas [x0..x1] × [y0..y1] (índices de casilla).
   function drawFloor(c, theme, x0, x1, y0, y1, tile) {
     const savedCap = c.lineCap;
+    const shoreCol = theme === 'beach' ? beachShoreCol() : Infinity;
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
       const n = noise(x, y, 3);
       const px = x * tile + 5 + noise(x, y, 4) * (tile - 14);
       const py = y * tile + 5 + noise(x, y, 5) * (tile - 14);
-      if (theme === 'forest' || theme === 'desert' || theme === 'ruins') {
+      if (theme === 'beach' && x >= shoreCol) {
+        const ocean = c.createLinearGradient(x * tile, y * tile, (x + 1) * tile, (y + 1) * tile);
+        ocean.addColorStop(0, '#2584b2'); ocean.addColorStop(1, '#17658f');
+        c.fillStyle = ocean; c.fillRect(x * tile, y * tile, tile, tile);
+        c.strokeStyle = n > 0.5 ? 'rgba(155, 229, 233, 0.62)' : 'rgba(81, 174, 202, 0.72)'; c.lineWidth = 1.5;
+        c.beginPath(); c.moveTo(x * tile + 5, y * tile + 11 + n * 12); c.quadraticCurveTo(x * tile + 18, y * tile + 6 + n * 12, x * tile + 34, y * tile + 11 + n * 12); c.stroke();
+        if (x === shoreCol) { c.strokeStyle = 'rgba(237, 250, 229, 0.92)'; c.lineWidth = 3; c.beginPath(); c.moveTo(x * tile + 3, y * tile); c.quadraticCurveTo(x * tile - 3, y * tile + 16, x * tile + 4, y * tile + 30); c.stroke(); }
+        continue;
+      }
+      if (theme === 'forest') {
         // Fondo de césped pixelado común a los tres mapas, con lluvia, flores y setas.
         c.strokeStyle = n > 0.55 ? '#4e9256' : '#b5d97b'; c.lineWidth = 1.8; c.lineCap = 'round';
         c.beginPath(); c.moveTo(px, py + 7); c.quadraticCurveTo(px + 2, py + 2, px + 4, py + 4); c.moveTo(px + 5, py + 8); c.quadraticCurveTo(px + 8, py + 1, px + 10, py + 5); c.stroke();
@@ -1066,12 +1208,33 @@ const Game = (() => {
           if (n > 0.96) { c.beginPath(); c.arc(px + 16, py + 16, 2.2, 0, Math.PI * 2); c.fill(); c.fillStyle = '#f4d782'; c.beginPath(); c.arc(px + 16, py + 16, 0.8, 0, Math.PI * 2); c.fill(); }
           else { c.lineWidth = 2; c.beginPath(); c.moveTo(px + 11, py + 16); c.lineTo(px + 18, py + 16); c.moveTo(px + 11, py + 14); c.lineTo(px + 11, py + 18); c.moveTo(px + 18, py + 14); c.lineTo(px + 18, py + 18); c.stroke(); }
         }
-      } else {
+      } else if (theme === 'ruins') {
         // Baldosas rotas, pequeñas runas y brotes entre las ruinas antiguas.
         c.strokeStyle = n > 0.5 ? '#727f7c' : '#c0b8a4'; c.lineWidth = 1.4;
         c.beginPath(); c.moveTo(px, py + 1); c.lineTo(px + 5, py + 4); c.lineTo(px + 3, py + 8); c.moveTo(px + 10, py + 2); c.lineTo(px + 14, py + 5); c.stroke();
         if (n > 0.85) { c.fillStyle = '#6f9b69'; c.beginPath(); c.ellipse(px + 17, py + 15, 3.5, 1.8, -0.6, 0, Math.PI * 2); c.fill(); c.beginPath(); c.ellipse(px + 19, py + 12, 2.8, 1.6, 0.5, 0, Math.PI * 2); c.fill(); }
         if (n < 0.08) { c.fillStyle = '#d9bf79'; c.beginPath(); c.arc(px + 16, py + 16, 1.6, 0, Math.PI * 2); c.fill(); }
+      } else if (theme === 'beach') {
+        // Arena pixelada con huellas, conchas y pequeños granos más oscuros.
+        c.fillStyle = n > 0.54 ? '#d9b66f' : '#ffe3a0'; c.fillRect(px + 2, py + 6, 8, 2); c.fillRect(px + 8, py + 10, 8, 2);
+        if (n > 0.78) { c.fillStyle = n > 0.92 ? '#ef987d' : '#fff3ce'; c.fillRect(px + 14, py + 4, 4, 3); c.fillRect(px + 15, py + 3, 2, 5); }
+        if (n < 0.12) { c.fillStyle = '#c99f61'; c.fillRect(px + 5, py + 15, 2, 2); c.fillRect(px + 11, py + 17, 3, 2); }
+      } else if (theme === 'jungle') {
+        // Suelo selvático con hojas húmedas, claros de luz y barro entre las raíces.
+        c.fillStyle = n > 0.5 ? '#668b4c' : '#42764b'; c.beginPath(); c.ellipse(px + 9, py + 8, 9 + n * 3, 3, -0.3, 0, Math.PI * 2); c.fill();
+        c.strokeStyle = 'rgba(205, 217, 132, 0.58)'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(px + 4, py + 8); c.quadraticCurveTo(px + 10, py + 3, px + 17, py + 8); c.stroke();
+        if (n > 0.8) { c.fillStyle = n > 0.94 ? '#e9b5a0' : '#e7d57a'; c.beginPath(); c.arc(px + 16, py + 15, 2.2, 0, Math.PI * 2); c.fill(); }
+        if (n < 0.09) { c.fillStyle = '#765842'; c.beginPath(); c.ellipse(px + 6, py + 16, 5, 2.5, -0.4, 0, Math.PI * 2); c.fill(); }
+      } else {
+        // Fragmentos violetas y reflejos cian: suelo de una cueva de cristales.
+        c.fillStyle = n > 0.5 ? '#504a78' : '#343656';
+        c.fillRect(px + 2, py + 7, 9, 3); c.fillRect(px + 9, py + 10, 7, 3);
+        if (n > 0.72) {
+          c.fillStyle = n > 0.91 ? '#8bdff1' : '#8d82c4';
+          c.fillRect(px + 14, py + 4, 3, 8); c.fillRect(px + 12, py + 8, 3, 4);
+          c.fillStyle = '#d2f8ff'; c.fillRect(px + 15, py + 5, 1.5, 4);
+        }
+        if (n < 0.1) { c.fillStyle = '#d47cdd'; c.fillRect(px + 5, py + 15, 3, 2); }
       }
     }
     c.lineCap = savedCap;   // no dejar el contexto cambiado a quien lo use después
@@ -1116,23 +1279,64 @@ const Game = (() => {
       c.beginPath(); c.moveTo(x + 4, y + 25); c.quadraticCurveTo(x + 7, y + 15, x + 13, y + 14); c.quadraticCurveTo(x + 18, y + 4, x + 26, y + 11); c.quadraticCurveTo(x + 36, y + 13, x + 37, y + 25); c.quadraticCurveTo(x + 30, y + 34, x + 19, y + 31); c.quadraticCurveTo(x + 8, y + 35, x + 4, y + 25); c.fill();
       c.fillStyle = '#d9a46c'; c.beginPath(); c.ellipse(x + 19, y + 17, 8, 4, -0.35, Math.PI, Math.PI * 2); c.fill();
       c.fillStyle = '#f0cb83'; c.beginPath(); c.ellipse(x + 29, y + 24, 3, 1.7, 0.2, 0, Math.PI * 2); c.fill();
-    } else {
-      // Columna antigua o montículo de sillares con cantos redondos, musgo y un mosaico.
-      c.fillStyle = 'rgba(31, 24, 58, 0.34)'; c.beginPath(); c.ellipse(x + 23, y + 34, 18, 5, 0, 0, Math.PI * 2); c.fill();
-      if (n > 0.52) {
-        c.fillStyle = '#393654'; c.beginPath(); c.ellipse(x + 20, y + 21, 12, 15, 0, 0, Math.PI * 2); c.fill();
-        c.fillStyle = '#66618f'; c.beginPath(); c.ellipse(x + 19, y + 17, 11, 11, 0, 0, Math.PI * 2); c.fill();
-        c.fillStyle = '#aaa0ca'; c.beginPath(); c.ellipse(x + 20, y + 10, 14, 5, 0, 0, Math.PI * 2); c.fill();
-        c.fillStyle = '#e0d6fa'; c.beginPath(); c.ellipse(x + 15, y + 8, 4, 2, -0.4, 0, Math.PI * 2); c.fill();
-        c.strokeStyle = '#48456e'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(x + 23, y + 13); c.lineTo(x + 18, y + 20); c.lineTo(x + 22, y + 24); c.stroke();
+    } else if (theme === 'beach') {
+      // Castillos de arena en píxeles: almenas, torres, ventanas y banderines.
+      const castle = n > 0.48;
+      c.fillStyle = 'rgba(116, 77, 42, 0.28)'; c.fillRect(x + 5, y + 32, 31, 5);
+      c.fillStyle = castle ? '#b97943' : '#c38a50'; c.fillRect(x + 7, y + 21, 27, 12); c.fillRect(x + 13, y + 14, 14, 9);
+      c.fillStyle = '#e6b96f'; c.fillRect(x + 9, y + 22, 23, 8); c.fillRect(x + 15, y + 15, 10, 7);
+      if (castle) {
+        c.fillStyle = '#dca65e'; c.fillRect(x + 4, y + 14, 8, 18); c.fillRect(x + 29, y + 14, 8, 18);
+        c.fillRect(x + 4, y + 11, 3, 3); c.fillRect(x + 9, y + 11, 3, 3); c.fillRect(x + 29, y + 11, 3, 3); c.fillRect(x + 34, y + 11, 3, 3);
+        c.fillStyle = '#f2cc84'; c.fillRect(x + 15, y + 10, 3, 4); c.fillRect(x + 21, y + 10, 3, 4);
+        c.fillStyle = '#7b5036'; c.fillRect(x + 18, y + 25, 5, 8); c.fillRect(x + 7, y + 18, 2, 4); c.fillRect(x + 32, y + 18, 2, 4);
+        c.fillStyle = '#d65d53'; c.fillRect(x + 20, y + 4, 2, 7); c.fillRect(x + 22, y + 4, 5, 3);
       } else {
-        for (const [dx, dy, rx, ry, color] of [[8, 19, 9, 7, '#736d9f'], [21, 15, 11, 8, '#9990bb'], [28, 24, 8, 7, '#555477'], [15, 28, 10, 5, '#64628c']]) {
-          c.fillStyle = color; c.beginPath(); c.ellipse(x + dx, y + dy, rx, ry, (dx - dy) * 0.03, 0, Math.PI * 2); c.fill();
-        }
-        c.fillStyle = '#d4c8ed'; c.beginPath(); c.ellipse(x + 13, y + 16, 4, 2, -0.3, 0, Math.PI * 2); c.fill();
+        c.fillStyle = '#dca65e'; c.fillRect(x + 16, y + 9, 8, 7); c.fillRect(x + 18, y + 5, 4, 5);
+        c.fillStyle = '#855537'; c.fillRect(x + 19, y + 23, 4, 9); c.fillStyle = '#fff0bd'; c.fillRect(x + 10, y + 25, 3, 3); c.fillRect(x + 28, y + 25, 3, 3);
       }
-      c.fillStyle = '#55c5b5'; c.beginPath(); c.ellipse(x + (n > 0.5 ? 10 : 30), y + 28, 5, 2.5, -0.5, 0, Math.PI * 2); c.fill();
-      if (n > 0.82) { c.fillStyle = '#e778df'; c.beginPath(); c.arc(x + 31, y + 13, 3.5, 0, Math.PI * 2); c.fill(); c.fillStyle = '#f8c6ff'; c.beginPath(); c.arc(x + 31, y + 13, 1.2, 0, Math.PI * 2); c.fill(); }
+      c.fillStyle = 'rgba(255, 242, 197, 0.55)'; c.fillRect(x + 10, y + 23, 6, 2); c.fillRect(x + 17, y + 17, 5, 2);
+    } else if (theme === 'jungle') {
+      // Vegetación tropical en capas: árboles de copa amplia, palmeras y lianas.
+      const cx = x + size * (0.46 + (n - 0.5) * 0.12);
+      const cy = y + size * 0.5;
+      c.fillStyle = 'rgba(20, 45, 34, 0.35)'; c.beginPath(); c.ellipse(cx + 4, y + size * 0.86, 18, 5, 0, 0, Math.PI * 2); c.fill();
+      if (n > 0.78) {
+        c.strokeStyle = '#79563b'; c.lineWidth = 5; c.lineCap = 'round'; c.beginPath(); c.moveTo(cx, y + size * 0.83); c.quadraticCurveTo(cx + 3, cy, cx - 1, y + size * 0.14); c.stroke();
+        c.strokeStyle = '#397447'; c.lineWidth = 3;
+        for (const angle of [-2.9, -2.35, -1.9, -1.35, -0.9, -0.35]) { c.beginPath(); c.moveTo(cx - 1, y + size * 0.14); c.quadraticCurveTo(cx + Math.cos(angle) * 10, y + size * 0.08 + Math.sin(angle) * 5, cx + Math.cos(angle) * 20, y + size * 0.1 + Math.sin(angle) * 8); c.stroke(); }
+        c.strokeStyle = '#548c4d'; c.lineWidth = 2; c.beginPath(); c.moveTo(cx - 12, y + 2); c.bezierCurveTo(cx - 8, y + 14, cx + 9, y + 20, cx + 5, y + 37); c.stroke();
+      } else {
+        c.fillStyle = '#73503a'; c.beginPath(); c.ellipse(cx + 2, cy + 10, 6, 12, -0.1, 0, Math.PI * 2); c.fill();
+        const leaf = c.createRadialGradient(cx - 6, cy - 9, 2, cx, cy, 25); leaf.addColorStop(0, n > 0.45 ? '#9cbd5d' : '#78ad54'); leaf.addColorStop(0.56, n > 0.45 ? '#4f8d4e' : '#39764a'); leaf.addColorStop(1, '#285940');
+        c.fillStyle = leaf; c.beginPath(); c.ellipse(cx, cy - 4, 20, 17, (n - 0.5) * 0.3, 0, Math.PI * 2); c.fill();
+        for (const [dx, dy, rx, ry] of [[-12, -4, 8, 5], [0, -11, 9, 6], [12, -4, 8, 5], [-5, 5, 8, 5], [8, 6, 8, 5]]) {
+          c.fillStyle = noise(gx + dx, gy + dy, 42) > 0.5 ? '#5d9d4f' : '#77aa56'; c.beginPath(); c.ellipse(cx + dx, cy + dy, rx, ry, dx * 0.035, 0, Math.PI * 2); c.fill();
+          c.strokeStyle = 'rgba(205, 221, 139, 0.48)'; c.lineWidth = 1; c.beginPath(); c.moveTo(cx + dx - rx * 0.65, cy + dy); c.quadraticCurveTo(cx + dx, cy + dy - 1, cx + dx + rx * 0.65, cy + dy + 1); c.stroke();
+        }
+        if (n > 0.5) { c.strokeStyle = '#578547'; c.lineWidth = 2; c.beginPath(); c.moveTo(cx + 8, cy - 14); c.bezierCurveTo(cx + 16, cy - 3, cx + 8, cy + 9, cx + 15, y + 39); c.stroke(); }
+      }
+    } else {
+      // Agujas de cristal facetadas y luminiscentes, como una cueva de fantasía.
+      c.fillStyle = 'rgba(12, 16, 39, 0.42)'; c.fillRect(x + 5, y + 31, 31, 6);
+      const shards = n > 0.54
+        ? [[12, 34, 10, 24, '#4d79bd', '#a8e8ff'], [23, 35, 13, 34, '#766ec1', '#e1d5ff'], [32, 34, 8, 19, '#326cb3', '#91e5ff']]
+        : [[11, 35, 11, 18, '#7365ad', '#d2baff'], [23, 35, 14, 25, '#7b77c8', '#cff1ff'], [33, 35, 8, 15, '#4a67aa', '#9de6ff']];
+      for (const [dx, base, width, height, color, shine] of shards) {
+        const cx = x + dx;
+        const top = y + base - height;
+        c.fillStyle = '#25294e';
+        c.beginPath(); c.moveTo(cx - width / 2, y + base); c.lineTo(cx - width * 0.32, top + height * 0.32);
+        c.lineTo(cx, top); c.lineTo(cx + width * 0.42, top + height * 0.35); c.lineTo(cx + width / 2, y + base); c.closePath(); c.fill();
+        c.fillStyle = color;
+        c.beginPath(); c.moveTo(cx - width * 0.4, y + base - 2); c.lineTo(cx - width * 0.27, top + height * 0.32);
+        c.lineTo(cx, top + 2); c.lineTo(cx + width * 0.36, top + height * 0.36); c.lineTo(cx + width * 0.34, y + base - 2); c.closePath(); c.fill();
+        c.fillStyle = shine;
+        c.beginPath(); c.moveTo(cx - width * 0.23, y + base - 4); c.lineTo(cx - width * 0.15, top + height * 0.34);
+        c.lineTo(cx, top + 3); c.lineTo(cx + width * 0.08, top + height * 0.52); c.closePath(); c.fill();
+      }
+      c.fillStyle = '#8eeaff'; c.fillRect(x + (n > 0.5 ? 19 : 9), y + 10, 3, 3);
+      c.fillStyle = '#e5aaff'; c.fillRect(x + (n > 0.5 ? 30 : 27), y + 6, 2, 2);
     }
     c.restore();
   }
@@ -1187,35 +1391,73 @@ const Game = (() => {
       c.strokeStyle = '#69482f'; c.lineWidth = 2; c.beginPath(); c.moveTo(x - 122, y + 48); c.lineTo(x - 102, y + 23); c.lineTo(x - 82, y + 48); c.stroke();
       c.fillStyle = '#704832'; c.beginPath(); c.ellipse(x + 99, y + 42, 8, 6, 0, 0, Math.PI * 2); c.fill();
       for (let i = 0; i < 4; i++) { c.fillStyle = i % 2 ? '#e3a743' : '#c77e35'; c.beginPath(); c.arc(x + 94 + i * 4, y + 37 - (i % 2) * 3, 3, 0, Math.PI * 2); c.fill(); }
+    } else if (theme === 'beach') {
+      // Castillo principal pixelado: torres, almenas, puente y fosos de agua poco profundos.
+      c.fillStyle = 'rgba(133, 87, 43, 0.25)'; c.fillRect(x - 67, y + 42, 136, 12);
+      c.fillStyle = '#d4a65c'; c.fillRect(x - 59, y - 15, 118, 57); c.fillRect(x - 42, y - 42, 84, 34);
+      c.fillStyle = '#f3d48f'; c.fillRect(x - 53, y - 12, 106, 49); c.fillRect(x - 36, y - 39, 72, 27);
+      c.fillStyle = '#d6a660'; c.fillRect(x - 72, y - 35, 25, 77); c.fillRect(x + 47, y - 35, 25, 77);
+      c.fillRect(x - 72, y - 43, 8, 9); c.fillRect(x - 57, y - 43, 10, 9); c.fillRect(x + 47, y - 43, 10, 9); c.fillRect(x + 64, y - 43, 8, 9);
+      c.fillStyle = '#f4d38b'; c.fillRect(x - 27, y - 54, 18, 18); c.fillRect(x + 9, y - 54, 18, 18);
+      c.fillStyle = '#bd8048'; c.fillRect(x - 27, y + 14, 54, 29); c.fillStyle = '#704832'; c.fillRect(x - 9, y + 15, 18, 28);
+      c.fillStyle = '#fff0bd'; c.fillRect(x - 52, y - 22, 8, 11); c.fillRect(x + 44, y - 22, 8, 11); c.fillRect(x - 18, y - 30, 8, 10); c.fillRect(x + 10, y - 30, 8, 10);
+      c.fillStyle = '#c94f50'; c.fillRect(x - 2, y - 69, 3, 18); c.fillRect(x + 1, y - 68, 15, 9);
+      c.fillStyle = '#4baac1'; c.fillRect(x - 82, y + 47, 28, 4); c.fillRect(x + 54, y + 47, 34, 4);
+      for (const [dx, dy] of [[-95, -14], [93, 10], [-81, 59], [82, 58]]) { c.fillStyle = '#c49b5c'; c.fillRect(x + dx, y + dy, 4, 3); c.fillRect(x + dx + 6, y + dy + 3, 3, 2); }
+    } else if (theme === 'jungle') {
+      // Claro central oculto en la selva: cabaña de madera, sendero, palmeras y lianas.
+      c.fillStyle = 'rgba(24, 55, 39, 0.32)'; c.beginPath(); c.ellipse(x, y + 30, 116, 72, -0.05, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#80633e'; c.beginPath(); c.ellipse(x, y + 47, 42, 11, 0, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#9c8053'; c.beginPath(); c.moveTo(x - 24, y + 58); c.quadraticCurveTo(x - 7, y + 32, x + 4, y + 17); c.quadraticCurveTo(x + 22, y + 43, x + 43, y + 59); c.closePath(); c.fill();
+      // Grandes copas de árboles que enmarcan la casa.
+      for (const [dx, dy, r, color] of [[-86, -49, 39, '#285d42'], [91, -39, 43, '#326a46'], [-112, 22, 31, '#46794a'], [116, 31, 35, '#3e7548']]) {
+        c.fillStyle = 'rgba(19, 47, 34, 0.22)'; c.beginPath(); c.ellipse(x + dx + 5, y + dy + 12, r, r * 0.58, 0, 0, Math.PI * 2); c.fill();
+        const canopy = c.createRadialGradient(x + dx - r * 0.3, y + dy - r * 0.35, 2, x + dx, y + dy, r); canopy.addColorStop(0, '#91b75b'); canopy.addColorStop(0.52, color); canopy.addColorStop(1, '#204d3b');
+        c.fillStyle = canopy; c.beginPath(); c.ellipse(x + dx, y + dy, r, r * 0.76, 0, 0, Math.PI * 2); c.fill();
+        for (let i = 0; i < 5; i++) { c.fillStyle = i % 2 ? 'rgba(168, 194, 94, 0.48)' : 'rgba(19, 73, 52, 0.34)'; c.beginPath(); c.ellipse(x + dx - r * 0.55 + i * r * 0.26, y + dy - 5 + (i % 2) * 10, r * 0.24, r * 0.17, -0.2, 0, Math.PI * 2); c.fill(); }
+      }
+      // Troncos y lianas colgantes a ambos lados del claro.
+      c.strokeStyle = '#735039'; c.lineWidth = 12; c.beginPath(); c.moveTo(x - 94, y - 44); c.quadraticCurveTo(x - 106, y + 3, x - 88, y + 39); c.moveTo(x + 98, y - 48); c.quadraticCurveTo(x + 105, y + 2, x + 93, y + 38); c.stroke();
+      for (const [sx, bend, ex] of [[-98, -68, -76], [-61, -91, -54], [72, 104, 61], [104, 82, 113]]) { c.strokeStyle = '#4b8050'; c.lineWidth = 3; c.beginPath(); c.moveTo(x + sx, y - 78); c.bezierCurveTo(x + bend, y - 31, x + ex, y - 8, x + ex - 4, y + 32); c.stroke(); c.fillStyle = '#77a951'; c.beginPath(); c.ellipse(x + ex - 4, y + 34, 4, 8, -0.2, 0, Math.PI * 2); c.fill(); }
+      // Cabaña elevada con tejado de hojas, ventana cálida y escalones.
+      c.fillStyle = 'rgba(20, 43, 32, 0.35)'; c.beginPath(); c.ellipse(x, y + 24, 50, 15, 0, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#704c33'; c.fillRect(x - 37, y - 22, 74, 47); c.fillStyle = '#b08450'; c.fillRect(x - 31, y - 17, 62, 40);
+      c.fillStyle = '#68482f'; c.beginPath(); c.moveTo(x - 48, y - 19); c.lineTo(x - 8, y - 58); c.quadraticCurveTo(x, y - 64, x + 9, y - 57); c.lineTo(x + 48, y - 18); c.quadraticCurveTo(x, y - 30, x - 48, y - 19); c.fill();
+      c.strokeStyle = '#76984c'; c.lineWidth = 7; c.lineCap = 'round'; c.beginPath(); c.moveTo(x - 41, y - 20); c.quadraticCurveTo(x - 9, y - 45, x + 2, y - 57); c.quadraticCurveTo(x + 30, y - 35, x + 43, y - 20); c.stroke();
+      c.fillStyle = '#563c2b'; c.beginPath(); c.moveTo(x - 9, y + 23); c.lineTo(x - 9, y - 2); c.quadraticCurveTo(x, y - 15, x + 9, y - 2); c.lineTo(x + 9, y + 23); c.fill();
+      c.fillStyle = '#f1ca72'; c.fillRect(x - 28, y - 5, 10, 11); c.fillStyle = '#6cb4a0'; c.fillRect(x - 26, y - 3, 6, 7);
+      c.fillStyle = '#93653f'; c.fillRect(x - 14, y + 25, 28, 7); c.fillRect(x - 8, y + 32, 16, 6);
+      // Helechos y hojas grandes en primer plano.
+      for (const [dx, dy, turn] of [[-57, 27, -1], [57, 30, 1], [-70, -5, -1], [72, -6, 1]]) {
+        c.strokeStyle = '#397449'; c.lineWidth = 3; c.beginPath(); c.moveTo(x + dx, y + dy + 22); c.quadraticCurveTo(x + dx + turn * 6, y + dy + 4, x + dx + turn * 18, y + dy - 7); c.stroke();
+        for (let i = 0; i < 4; i++) { c.fillStyle = i % 2 ? '#78a94e' : '#4c8548'; c.beginPath(); c.ellipse(x + dx + turn * (7 + i * 3), y + dy + 14 - i * 5, 8, 3, turn * -0.5, 0, Math.PI * 2); c.fill(); }
+      }
     } else {
-      // Fuente antigua con borde de piedra, agua y un pedestal central agrietado.
-      c.fillStyle = 'rgba(48, 51, 61, 0.25)'; c.beginPath(); c.ellipse(x, y + 9, 79, 57, 0, 0, Math.PI * 2); c.fill();
-      c.fillStyle = '#494568'; c.beginPath(); c.ellipse(x, y, 76, 54, 0, 0, Math.PI * 2); c.fill();
-      c.fillStyle = '#8982ad'; c.beginPath(); c.ellipse(x, y - 4, 68, 47, 0, 0, Math.PI * 2); c.fill();
-      c.fillStyle = '#49a9c2'; c.beginPath(); c.ellipse(x, y - 5, 57, 37, 0, 0, Math.PI * 2); c.fill();
-      c.strokeStyle = '#d3b8f1'; c.lineWidth = 3; c.beginPath(); c.ellipse(x, y - 5, 60, 40, 0, 0, Math.PI * 2); c.stroke();
-      c.fillStyle = '#696d7a'; c.fillRect(x - 11, y - 18, 22, 30);
-      c.fillStyle = '#aaa797'; c.fillRect(x - 16, y - 22, 32, 7);
-      c.fillStyle = '#d3c8b2'; c.fillRect(x - 7, y - 19, 5, 18);
-      c.fillStyle = '#a0f2ee'; c.fillRect(x - 38, y + 2, 18, 3); c.fillRect(x + 21, y - 13, 22, 3);
-      // Columnas caídas, mosaicos rotos y un par de antorchas distinguen el patio antiguo.
-      for (const [dx, dy, rot] of [[-94, -38, -0.35], [91, 43, 0.6], [73, -64, -0.2]]) {
-        c.save(); c.translate(x + dx, y + dy); c.rotate(rot);
-        c.fillStyle = 'rgba(38, 41, 50, 0.24)'; c.beginPath(); c.ellipse(3, 5, 20, 8, 0, 0, Math.PI * 2); c.fill();
-        c.fillStyle = '#56517e'; c.beginPath(); c.ellipse(0, 0, 18, 7, 0, 0, Math.PI * 2); c.fill();
-        c.fillStyle = '#a79aca'; c.beginPath(); c.ellipse(-2, -1, 11, 4, 0, 0, Math.PI * 2); c.fill();
-        c.strokeStyle = '#d9cafa'; c.lineWidth = 1; c.beginPath(); c.moveTo(-8, -2); c.lineTo(2, 1); c.stroke();
-        c.restore();
+      // Geoda central rodeada de fragmentos brillantes en una caverna violeta.
+      const aura = c.createRadialGradient(x, y, 8, x, y, 105);
+      aura.addColorStop(0, 'rgba(75, 181, 255, 0.38)'); aura.addColorStop(1, 'rgba(75, 181, 255, 0)');
+      c.fillStyle = aura; c.fillRect(x - 110, y - 100, 220, 200);
+      c.fillStyle = 'rgba(12, 16, 39, 0.55)'; c.beginPath(); c.ellipse(x, y + 31, 83, 30, 0, 0, Math.PI * 2); c.fill();
+      const shards = [
+        [-51, 26, 34, 77, '#43549c', '#9cbbff'], [-22, 30, 34, 103, '#7468bb', '#d2c8ff'],
+        [11, 31, 38, 127, '#4d79bd', '#b9f1ff'], [48, 28, 35, 91, '#655cb4', '#d6baff'],
+        [72, 32, 25, 62, '#336ca6', '#84e6ff'], [-76, 33, 22, 52, '#4d4e91', '#9eb6ff'],
+      ];
+      for (const [dx, base, width, height, color, shine] of shards) {
+        const cx = x + dx;
+        const top = y + base - height;
+        c.fillStyle = '#202448';
+        c.beginPath(); c.moveTo(cx - width / 2, y + base); c.lineTo(cx - width * 0.35, top + height * 0.3);
+        c.lineTo(cx, top); c.lineTo(cx + width * 0.45, top + height * 0.34); c.lineTo(cx + width / 2, y + base); c.closePath(); c.fill();
+        c.fillStyle = color;
+        c.beginPath(); c.moveTo(cx - width * 0.4, y + base - 2); c.lineTo(cx - width * 0.27, top + height * 0.32);
+        c.lineTo(cx, top + 2); c.lineTo(cx + width * 0.34, top + height * 0.4); c.lineTo(cx + width * 0.36, y + base - 2); c.closePath(); c.fill();
+        c.fillStyle = shine;
+        c.beginPath(); c.moveTo(cx - width * 0.2, y + base - 5); c.lineTo(cx - width * 0.13, top + height * 0.34);
+        c.lineTo(cx, top + 4); c.lineTo(cx + width * 0.08, top + height * 0.55); c.closePath(); c.fill();
       }
-      for (const [dx, dy] of [[-83, 55], [88, -24], [-67, -68], [62, 67]]) {
-        c.fillStyle = '#ad9d78'; c.beginPath(); c.arc(x + dx, y + dy, 3, 0, Math.PI * 2); c.fill();
-        c.fillStyle = '#6e9a69'; c.beginPath(); c.ellipse(x + dx + 5, y + dy + 2, 5, 2, -0.4, 0, Math.PI * 2); c.fill();
-      }
-      for (const dx of [-112, 112]) {
-        c.fillStyle = 'rgba(41, 34, 30, 0.25)'; c.beginPath(); c.ellipse(x + dx, y + 16, 8, 4, 0, 0, Math.PI * 2); c.fill();
-        c.fillStyle = '#66636b'; c.fillRect(x + dx - 5, y + 5, 10, 13);
-        c.fillStyle = '#b2a58d'; c.beginPath(); c.ellipse(x + dx, y + 5, 8, 3, 0, 0, Math.PI * 2); c.fill();
-        c.fillStyle = '#e6ad55'; c.beginPath(); c.arc(x + dx, y + 1, 3, 0, Math.PI * 2); c.fill();
+      for (const [dx, dy, color] of [[-86, -27, '#9deaff'], [-58, 52, '#fb9fea'], [77, -50, '#a7ecff'], [94, 20, '#f4a8f4'], [3, -77, '#e5faff']]) {
+        c.fillStyle = color; c.fillRect(x + dx, y + dy, 4, 4); c.fillRect(x + dx + 5, y + dy - 4, 2, 2);
       }
     }
     c.restore();
@@ -1253,8 +1495,8 @@ const Game = (() => {
   }
 
   function drawPonds(c, ponds, theme) {
-    const bank = theme === 'desert' ? '#bd9759' : (theme === 'ruins' ? '#655d8b' : '#55ad6c');
-    const water = theme === 'desert' ? '#43a99d' : (theme === 'ruins' ? '#55c7dd' : '#4bbfc2');
+    const bank = ({ desert: '#bd9759', ruins: '#655d8b', beach: '#d8b56f', jungle: '#496e46' })[theme] || '#55ad6c';
+    const water = ({ desert: '#43a99d', ruins: '#55c7dd', beach: '#4daec2', jungle: '#397f79' })[theme] || '#4bbfc2';
     for (const pond of ponds) {
       if (pond.landmark) continue;
       c.save();
@@ -1815,11 +2057,12 @@ const Game = (() => {
     const colors = THEMES[map.theme] || THEMES.forest;
     c.fillStyle = colors.floor;
     c.fillRect(0, 0, off.width, off.height);
+    if (map.theme === 'beach') { c.fillStyle = '#247caa'; c.fillRect(beachShoreCol() * MINI, 0, off.width - beachShoreCol() * MINI, off.height); }
     c.fillStyle = colors.obstacle;
     map.walls.forEach((row, y) => {
-      for (let x = 0; x < row.length; x++) if (row[x] === '1') c.fillRect(x * MINI, y * MINI, MINI, MINI);
+      for (let x = 0; x < row.length; x++) if (row[x] === '1' && !(map.theme === 'beach' && x >= beachShoreCol())) c.fillRect(x * MINI, y * MINI, MINI, MINI);
     });
-    c.fillStyle = '#4ba7a0';
+    c.fillStyle = map.theme === 'beach' ? '#4daec2' : (map.theme === 'jungle' ? '#397f79' : '#4ba7a0');
     for (const pond of map.ponds || []) {
       c.beginPath();
       c.ellipse(pond.x / map.tile * MINI, pond.y / map.tile * MINI,

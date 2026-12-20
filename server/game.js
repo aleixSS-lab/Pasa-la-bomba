@@ -9,7 +9,10 @@ const GADGET_RADIUS = 13;
 const SPEED = 220;        // píxeles por segundo
 const TICK_MS = 50;       // el servidor avanza 20 veces por segundo
 const GADGET_TYPES = ['trap', 'gum', 'boost'];
-const MAP_THEMES = ['forest', 'desert', 'ruins'];
+const MAP_THEMES = ['forest', 'desert', 'ruins', 'beach', 'jungle'];
+// En la playa, el mar ocupa las últimas columnas: desde el 65 % del ancho (columna 26 de 40 en el mapa Normal).
+const BEACH_SHORE_FRACTION = 26 / 40;
+const beachShoreCol = (cols) => Math.round(cols * BEACH_SHORE_FRACTION);
 const GAME_MODES = ['bomb', 'coinRush', 'hotBomb'];   // hotBomb: Pasa la bomba con −1 s en cada pase
 const SHAPES = ['circle', 'square', 'triangle', 'diamond', 'star', 'hexagon', 'cross', 'pentagon'];
 const SKIN_COLORS = ['#ff6b6b', '#4dabf7', '#69db7c', '#f783ac', '#da77f2', '#ff922b', '#38d9a9', '#f1f3f5'];
@@ -33,6 +36,18 @@ const POND_LAYOUTS = {
     { x: 8, y: 23, rx: 74, ry: 34, shape: 'oval' },
     { x: 32, y: 23, rx: 48, ry: 30, shape: 'bean' },
   ],
+  beach: [
+    { x: 6, y: 7, rx: 20, ry: 16, shape: 'round' },
+    { x: 17, y: 8, rx: 23, ry: 14, shape: 'oval' },
+    { x: 8, y: 22, rx: 17, ry: 20, shape: 'lobed' },
+    { x: 18, y: 21, rx: 22, ry: 15, shape: 'bean' },
+  ],
+  jungle: [
+    { x: 8, y: 7, rx: 25, ry: 18, shape: 'round' },
+    { x: 31, y: 7, rx: 29, ry: 17, shape: 'bean' },
+    { x: 8, y: 23, rx: 23, ry: 20, shape: 'lobed' },
+    { x: 31, y: 23, rx: 26, ry: 16, shape: 'oval' },
+  ],
 };
 
 const MAP_SIZES = Object.keys(CONFIG.MAP_SIZES);
@@ -52,6 +67,8 @@ function generateMap(theme, sizeName) {
     forest: { blocks: 45, minSize: 1, sizeRange: 3 },
     desert: { blocks: 52, minSize: 2, sizeRange: 3 },
     ruins: { blocks: 58, minSize: 1, sizeRange: 2 },
+    beach: { blocks: 35, minSize: 2, sizeRange: 2 },
+    jungle: { blocks: 58, minSize: 1, sizeRange: 3 },
   };
   const layout = layouts[theme] || layouts.forest;
   const blocks = Math.round(layout.blocks * (cols * rows) / (BASE_COLS * BASE_ROWS));   // muros en proporción al área
@@ -70,8 +87,8 @@ function generateMap(theme, sizeName) {
     id: 'pond-center',
     x: (landmarkCellX + 0.5) * TILE,
     y: (landmarkCellY + 0.5) * TILE,
-    rx: (theme === 'desert' ? 67 : (theme === 'ruins' ? 57 : 65)) * size.pondScale,
-    ry: (theme === 'desert' ? 38 : (theme === 'ruins' ? 37 : 42)) * size.pondScale,
+    rx: (({ desert: 67, ruins: 57, beach: 24, jungle: 48 })[theme] || 65) * size.pondScale,
+    ry: (({ desert: 38, ruins: 37, beach: 17, jungle: 35 })[theme] || 42) * size.pondScale,
     shape: 'oval',
     landmark: true,
   };
@@ -80,13 +97,16 @@ function generateMap(theme, sizeName) {
     Math.abs(x - pond.x / TILE + 0.5) <= Math.ceil(pond.rx / TILE) + 1
     && Math.abs(y - pond.y / TILE + 0.5) <= Math.ceil(pond.ry / TILE) + 1);
   for (;;) {
+    const shoreCol = beachShoreCol(cols);
     const walls = Array.from({ length: rows }, (_, y) =>
-      Array.from({ length: cols }, (_, x) => x === 0 || y === 0 || x === cols - 1 || y === rows - 1));
+      Array.from({ length: cols }, (_, x) => x === 0 || y === 0 || x === cols - 1 || y === rows - 1
+        || (theme === 'beach' && x >= shoreCol)));
 
     for (let i = 0; i < blocks; i++) {
       const w = layout.minSize + rand(layout.sizeRange);
       const h = layout.minSize + rand(layout.sizeRange);
-      const x0 = 1 + rand(cols - 1 - w);
+      const maxStart = theme === 'beach' ? shoreCol - w : cols - 1 - w;
+      const x0 = 1 + rand(maxStart);
       const y0 = 1 + rand(rows - 1 - h);
       for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) {
         const nearLandmark = Math.abs(x - landmarkCellX) <= clearance

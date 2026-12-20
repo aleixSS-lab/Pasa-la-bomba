@@ -35,6 +35,8 @@
           <label class="map-option forest-option"><input type="radio" name="theme" value="forest" checked><span data-i18n="map_forest"></span></label>
           <label class="map-option desert-option"><input type="radio" name="theme" value="desert"><span data-i18n="map_desert"></span></label>
           <label class="map-option ruins-option"><input type="radio" name="theme" value="ruins"><span data-i18n="map_ruins"></span></label>
+          <label class="map-option beach-option"><input type="radio" name="theme" value="beach"><span data-i18n="map_beach"></span></label>
+          <label class="map-option jungle-option"><input type="radio" name="theme" value="jungle"><span data-i18n="map_jungle"></span></label>
         </fieldset>
 
         <fieldset class="mode-picker">
@@ -95,49 +97,53 @@
         </fieldset>
       </details>
 
-      <h2 data-i18n="how_title"></h2>
-      <ul id="how-bomb" class="how">
-        <li data-i18n="how_1"></li>
-        <li data-i18n="how_2"></li>
-        <li id="how-hot" data-i18n="how_hot" hidden></li>
-        <li data-i18n="how_two_bombs"></li>
-        <li data-i18n="how_bomb_types"></li>
-        <li>
-          <span data-i18n="how_3"></span>
-          <ul class="legend">
-            <li><img data-icon="trap" alt=""><span data-i18n="gadget_desc_trap"></span></li>
-            <li><img data-icon="gum" alt=""><span data-i18n="gadget_desc_gum"></span></li>
-            <li><img data-icon="boost" alt=""><span data-i18n="gadget_desc_boost"></span></li>
-            <li><img data-icon="lens" alt=""><span data-i18n="gadget_desc_lens"></span></li>
-            <li><img data-icon="ice" alt=""><span data-i18n="gadget_desc_ice"></span></li>
-            <li><img data-icon="shield" alt=""><span data-i18n="gadget_desc_shield"></span></li>
-            <li><img data-icon="clock" alt=""><span data-i18n="gadget_desc_clock"></span></li>
-            <li><img data-icon="swap" alt=""><span data-i18n="gadget_desc_swap"></span></li>
-            <li><img data-icon="fog" alt=""><span data-i18n="gadget_desc_fog"></span></li>
-            <li><img data-icon="jump" alt=""><span data-i18n="gadget_desc_jump" data-keys></span></li>
+      <details class="instructions">
+        <summary data-i18n="how_title"></summary>
+        <div class="instructions-content">
+          <ul id="how-bomb" class="how">
+            <li data-i18n="how_1"></li>
+            <li data-i18n="how_2"></li>
+            <li id="how-hot" data-i18n="how_hot" hidden></li>
+            <li data-i18n="how_two_bombs"></li>
+            <li data-i18n="how_bomb_types"></li>
+            <li>
+              <span data-i18n="how_3"></span>
+              <ul class="legend">
+                <li><img data-icon="trap" alt=""><span data-i18n="gadget_desc_trap"></span></li>
+                <li><img data-icon="gum" alt=""><span data-i18n="gadget_desc_gum"></span></li>
+                <li><img data-icon="boost" alt=""><span data-i18n="gadget_desc_boost"></span></li>
+                <li><img data-icon="lens" alt=""><span data-i18n="gadget_desc_lens"></span></li>
+                <li><img data-icon="ice" alt=""><span data-i18n="gadget_desc_ice"></span></li>
+                <li><img data-icon="shield" alt=""><span data-i18n="gadget_desc_shield"></span></li>
+                <li><img data-icon="clock" alt=""><span data-i18n="gadget_desc_clock"></span></li>
+                <li><img data-icon="swap" alt=""><span data-i18n="gadget_desc_swap"></span></li>
+                <li><img data-icon="fog" alt=""><span data-i18n="gadget_desc_fog"></span></li>
+                <li><img data-icon="jump" alt=""><span data-i18n="gadget_desc_jump" data-keys></span></li>
+              </ul>
+            </li>
+            <li data-i18n="how_4" data-keys></li>
+            <li data-i18n="how_5"></li>
+            <li data-i18n="how_zone"></li>
           </ul>
-        </li>
-        <li data-i18n="how_4" data-keys></li>
-        <li data-i18n="how_5"></li>
-        <li data-i18n="how_zone"></li>
-      </ul>
-      <ul id="how-coin" class="how" hidden>
-        <li data-i18n="how_coin_1"></li>
-        <li data-i18n="how_coin_2" data-keys></li>
-        <li>
-          <span data-i18n="how_3"></span>
-          <ul class="legend">
-            <li><img data-icon="trap" alt=""><span data-i18n="gadget_desc_trap"></span></li>
-            <li><img data-icon="gum" alt=""><span data-i18n="gadget_desc_gum"></span></li>
-            <li><img data-icon="boost" alt=""><span data-i18n="gadget_desc_boost"></span></li>
-            <li><img data-icon="magnet" alt=""><span data-i18n="gadget_desc_magnet"></span></li>
-            <li><img data-icon="double" alt=""><span data-i18n="gadget_desc_double"></span></li>
-            <li><img data-icon="ice" alt=""><span data-i18n="gadget_desc_ice"></span></li>
-            <li><img data-icon="jump" alt=""><span data-i18n="gadget_desc_jump" data-keys></span></li>
+          <ul id="how-coin" class="how" hidden>
+            <li data-i18n="how_coin_1"></li>
+            <li data-i18n="how_coin_2" data-keys></li>
+            <li>
+              <span data-i18n="how_3"></span>
+              <ul class="legend">
+                <li><img data-icon="trap" alt=""><span data-i18n="gadget_desc_trap"></span></li>
+                <li><img data-icon="gum" alt=""><span data-i18n="gadget_desc_gum"></span></li>
+                <li><img data-icon="boost" alt=""><span data-i18n="gadget_desc_boost"></span></li>
+                <li><img data-icon="magnet" alt=""><span data-i18n="gadget_desc_magnet"></span></li>
+                <li><img data-icon="double" alt=""><span data-i18n="gadget_desc_double"></span></li>
+                <li><img data-icon="ice" alt=""><span data-i18n="gadget_desc_ice"></span></li>
+                <li><img data-icon="jump" alt=""><span data-i18n="gadget_desc_jump" data-keys></span></li>
+              </ul>
+            </li>
+            <li data-i18n="how_coin_3"></li>
           </ul>
-        </li>
-        <li data-i18n="how_coin_3"></li>
-      </ul>
+        </div>
+      </details>
     </section>
 
     <!-- Sala de espera -->
@@ -152,6 +158,8 @@
         <label class="map-option forest-option"><input type="radio" name="lobby-theme" value="forest"><span data-i18n="map_forest"></span></label>
         <label class="map-option desert-option"><input type="radio" name="lobby-theme" value="desert"><span data-i18n="map_desert"></span></label>
         <label class="map-option ruins-option"><input type="radio" name="lobby-theme" value="ruins"><span data-i18n="map_ruins"></span></label>
+        <label class="map-option beach-option"><input type="radio" name="lobby-theme" value="beach"><span data-i18n="map_beach"></span></label>
+        <label class="map-option jungle-option"><input type="radio" name="lobby-theme" value="jungle"><span data-i18n="map_jungle"></span></label>
       </fieldset>
 
       <fieldset id="lobby-size-picker" class="mode-picker series-picker" aria-describedby="size-note">
@@ -291,11 +299,9 @@
         <ul id="series-scores" class="players"></ul>
       </div>
       <h2 data-i18n="results_stats_title"></h2>
-      <ul id="result-stats" class="players results-stats"></ul>
+      <ol id="result-stats" class="players results-stats"></ol>
       <h2 data-i18n="awards_title"></h2>
       <ul id="result-awards" class="award-list"></ul>
-      <h2 data-i18n="ranking"></h2>
-      <ol id="ranking" class="players"></ol>
       <p><a id="api-link" target="_blank" rel="noopener" data-i18n="api_link"></a></p>
       <p id="results-status" class="status"></p>
       <p id="results-error" class="error" role="alert"></p>

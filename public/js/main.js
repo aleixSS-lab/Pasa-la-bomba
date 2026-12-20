@@ -44,7 +44,7 @@ Settings.init();   // ajustes de accesibilidad guardados (colores, marcador gran
 document.querySelectorAll('img[data-icon]').forEach((img) => { img.src = Game.iconURL(img.dataset.icon); });
 
 const setVisualTheme = (theme) => {
-  document.body.dataset.theme = ['forest', 'desert', 'ruins'].includes(theme) ? theme : 'forest';
+  document.body.dataset.theme = ['forest', 'desert', 'ruins', 'beach', 'jungle'].includes(theme) ? theme : 'forest';
 };
 const homeTheme = () => document.querySelector('input[name="theme"]:checked')?.value || 'forest';
 setVisualTheme(homeTheme());
@@ -917,20 +917,67 @@ function showResults(result) {
   $('results-title').textContent = title;
   Sound.play(winners.includes(myName) ? 'win' : 'over');
   const byName = new Map((room ? room.players : []).map((p) => [p.name, p]));
-  $('ranking').replaceChildren(...result.players.map((p) => {
-    const info = byName.get(p.name) || { index: 0 };
-    return playerItem({ ...info, name: p.name }, t(p.place === 1 ? 'tag_winner' : (p.eliminated ? 'tag_out' : 'tag_winner')));
-  }));
-  $('result-stats').replaceChildren(...result.players.map((p) => {
+  const statFields = result.mode === 'coinRush'
+    ? [
+      ['coins', 'stat_short_coins', '🪙'], ['survivalTime', 'stat_short_survival', '⏱️'],
+      ['teleports', 'stat_short_teleports', '🌀'], ['boosts', 'stat_short_boosts', '⚡'],
+      ['traps', 'stat_short_traps', '🪤'], ['distance', 'stat_short_distance', '👣'], ['wins', 'stat_short_wins', '🏆'],
+    ]
+    : [
+      ['survivalTime', 'stat_short_survival', '⏱️'], ['bombsPassed', 'stat_short_bombs_passed', '📤'],
+      ['eliminations', 'stat_short_eliminations', '💥'], ['teleports', 'stat_short_teleports', '🌀'],
+      ['boosts', 'stat_short_boosts', '⚡'], ['traps', 'stat_short_traps', '🪤'],
+      ['bombsReceived', 'stat_short_bombs_received', '💣'], ['distance', 'stat_short_distance', '👣'], ['wins', 'stat_short_wins', '🏆'],
+    ];
+  const primaryStats = statFields.slice(0, 4);
+  const extraStats = statFields.slice(4);
+  const addResultMetric = (container, [key, label, icon], stats) => {
+    const tile = document.createElement('div');
+    tile.className = 'result-metric';
+    tile.setAttribute('role', 'group');
+    const value = Number(stats[key]) || 0;
+    const displayValue = key === 'survivalTime'
+      ? `${Math.floor(value / 60)}:${String(Math.floor(value % 60)).padStart(2, '0')}`
+      : (key === 'distance' ? Math.round(value) : value);
+    tile.setAttribute('aria-label', `${t(label)}: ${displayValue}`);
+    const iconEl = document.createElement('span');
+    iconEl.className = 'result-metric-icon';
+    iconEl.setAttribute('aria-hidden', 'true');
+    iconEl.textContent = icon;
+    const valueEl = document.createElement('strong');
+    valueEl.className = 'result-metric-value';
+    valueEl.textContent = displayValue;
+    const labelEl = document.createElement('span');
+    labelEl.className = 'result-metric-label';
+    labelEl.textContent = t(label);
+    tile.append(iconEl, valueEl, labelEl);
+    container.append(tile);
+  };
+  $('result-stats').replaceChildren(...[...result.players].sort((a, b) => a.place - b.place).map((p) => {
     const row = playerItem({ ...(byName.get(p.name) || { index: 0 }), name: p.name }, '');
+    row.classList.add('result-card');
+    if (p.place === 1) row.classList.add('result-winner');
+    const place = document.createElement('span');
+    place.className = 'result-place';
+    place.setAttribute('aria-hidden', 'true');
+    place.textContent = p.place;
+    row.prepend(place);
     const stats = (result.statistics || []).find((item) => item.name === p.name) || {};
-    const metrics = document.createElement('span');
+    const metrics = document.createElement('div');
     metrics.className = 'result-metrics';
-    const fields = result.mode === 'coinRush'
-      ? [['coins', 'stat_coins'], ['survivalTime', 'stat_survival'], ['boosts', 'stat_boosts'], ['teleports', 'stat_teleports'], ['traps', 'stat_traps'], ['distance', 'stat_distance'], ['wins', 'stat_wins']]
-      : [['survivalTime', 'stat_survival'], ['boosts', 'stat_boosts'], ['teleports', 'stat_teleports'], ['traps', 'stat_traps'], ['eliminations', 'stat_eliminations'], ['bombsPassed', 'stat_bombs_passed'], ['bombsReceived', 'stat_bombs_received'], ['distance', 'stat_distance'], ['wins', 'stat_wins']];
-    metrics.textContent = fields.map(([key, label]) => t(label, { n: stats[key] || 0 })).join(' · ');
+    primaryStats.forEach((field) => addResultMetric(metrics, field, stats));
     row.append(metrics);
+    if (extraStats.length) {
+      const more = document.createElement('details');
+      more.className = 'result-more';
+      const summary = document.createElement('summary');
+      summary.textContent = t('results_more');
+      const extra = document.createElement('div');
+      extra.className = 'result-extra';
+      extraStats.forEach((field) => addResultMetric(extra, field, stats));
+      more.append(summary, extra);
+      row.append(more);
+    }
     return row;
   }));
   $('result-awards').replaceChildren(...(result.awards || []).map((award) => {
