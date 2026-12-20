@@ -84,6 +84,7 @@ Registro de cómo se ha construido el juego con agentes de IA. Tiene dos partes:
 | 46 | 20-12 | Subida y fusión del salto guardado | `game-salto-guardado` subida directamente desde Claude Code (la autosubida no respondía) y fusionada en `main` tras la prueba con dos jugadores |
 | 47 | 17-12 | Playa pixelada, jungla, fondo por capas e instrucciones plegables (Adriana) | Dos mapas nuevos, miniaturas SVG de mapa, fondo de portada y sala, resultados más anchos. Numerada 37 en su rama |
 | 48 | 20-12 | Integración de todas las ramas pendientes en `main` | `game-podios-miniskins` y `view-mapas-realistas` en `main` con los conflictos resueltos conservando las dos partes; `game-coinrush-rutas` queda fuera hasta decidir si sustituye al Coin Rush de mapa |
+| 49 | 20-12 | `npm test` otra vez en verde tras la integración | Traducciones al catalán y al inglés de los mapas nuevos y de los resultados; la prueba de «Cómo se juega» ya no depende de la sangría del HTML |
 
 ## 1. Herramientas de IA
 
@@ -2695,3 +2696,19 @@ Al poner la rama al día con `main` (que ya tenía la repetición final) chocaro
 **Decisiones y por qué:** se conservó siempre lo de `main` y se le añadió lo de la rama, sin quitar nada de ninguno de los dos lados. Lo de las rutas lo decide la alumna, porque cambia cómo se juega.
 **Comprobaciones:** `npm test` termina con «Todo correcto»; en el navegador, partida en la playa contra un bot.
 **Siguiente paso:** decidir qué hacer con `game-coinrush-rutas`; avisar a Aleix de que haga `git pull`.
+
+## Sesión 49 — 2026-12-20 — `npm test` otra vez en verde tras la integración
+
+**Autor:** Aleix.
+**Herramienta:** Claude Code en la aplicación de escritorio (Windows), modelo `claude-opus-5-5`.
+**Qué se pidió:** «haz el logo del menú que lleva al inicio y acaba con todo lo pendiente, da igual a que nombre este». Al crear la rama del logo, `npm test` fallaba ya en `main`, así que antes se arregló eso (rama `fix-traducciones-mapas`).
+**Qué se hizo:**
+
+- `public/js/i18n.js`: el castellano tenía 13 claves nuevas de la sesión 47 (`map_beach`, `map_jungle`, `results_more` y los `stat_short_*` de las tarjetas de resultados) que faltaban en catalán e inglés. Además, catalán e inglés conservaban 11 claves que el castellano ya había quitado (`stat_survival`… y `ranking`) y que no usa ningún archivo. Se añadieron las nuevas y se quitaron las viejas.
+- `test/iconos-animados.js`: la sesión 47 metió «Cómo se juega» dentro de un desplegable, así que las listas están más sangradas. La prueba buscaba el final de la lista con una sangría fija, se pasaba a la lista de Coin Rush y decía, sin ser verdad, que el imán salía en Pasa la bomba. Ahora busca el `</ul>` con la misma sangría que su `<ul>`.
+
+**Decisiones y por qué:** el fallo no era de lo pedido, pero bloqueaba cualquier rama nueva (todas salen de `main`) y el alumno había pedido acabar con todo lo pendiente (IA). Se arregló la prueba y no el HTML, porque el HTML estaba bien.
+**Qué falló y cómo se arregló:** la entrada de la sesión 48 dice que `npm test` terminaba con «Todo correcto», pero en `main` fallaban `test/idiomas.js` y `test/iconos-animados.js`. Probablemente se probó antes de la última fusión. Es justo lo que pide comprobar la sección 2 de `FUSION.md` justo antes de fusionar.
+**Prueba:** `npm test` correcto.
+**Pendiente de investigar por el alumno:** por qué una prueba que depende de la sangría del HTML es frágil.
+**Siguiente paso:** el logo que lleva al inicio (`view-logo-inicio`) y el estilo visual nuevo.
