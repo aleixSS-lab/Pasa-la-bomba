@@ -79,7 +79,7 @@ const Game = (() => {
   const emoteSprites = [];          // burbuja de cada emote, precreada una vez
   const emotes = new Map();         // id del jugador → { emote, until }
   let zone = null;                  // zona segura que se encoge: { b, n, t, step, steps } (límites en casillas) o null
-  const input = { up: false, down: false, left: false, right: false };
+  const input = { up: false, down: false, left: false, right: false, jump: false };
 
   function start(data, id, onInput) {
     canvas = document.getElementById('canvas');
@@ -100,7 +100,7 @@ const Game = (() => {
     // Un espectador (que no está en la partida) empieza mirando el centro del mapa.
     if (!players.has(id)) Object.assign(spectator, { x: map.cols * map.tile / 2, y: map.rows * map.tile / 2 });
     manualCamAt = -1e9;
-    minimapWalls = buildMinimap();
+    minimapWalls = data.route ? null : buildMinimap();
     releaseBackground();   // el mapa es nuevo: la caché del anterior ya no vale
     resetSprites();
     overlays = [...document.querySelectorAll(OVERLAYS)];
@@ -179,7 +179,7 @@ const Game = (() => {
       if (!effectsOff()) spawnBurst(event.x, event.y, event.radius || 90, event.effectType, now);
       if (event.id === myId) Object.assign(spectator, { x: event.x, y: event.y });
     } else if (event.type === 'coin') {
-      coins.delete(event.id);
+      if (!map.route || event.by === myId) coins.delete(event.id);
       if (event.magnet) pulled.push({ x: event.x, y: event.y, by: event.by, start: performance.now() });
     } else if (event.type === 'coin_spawn') {
       coins.set(event.coin.id, event.coin);
@@ -265,6 +265,11 @@ const Game = (() => {
     if (e.code === sprintCode) {
       if (e.ctrlKey || e.altKey || e.metaKey) return;
       e.preventDefault();
+      if (map && map.route) {
+        if (e.type === 'keyup') sendInput({ ...input, jump: false });
+        else if (!e.repeat && !isSpectator()) sendInput({ ...input, jump: true });
+        return;
+      }
       if (e.type === 'keydown' && !e.repeat && !isSpectator()) sendInput({ ...input, sprint: true });
       return;
     }
@@ -314,6 +319,238 @@ const Game = (() => {
     rafId = requestAnimationFrame(frame);
   }
 
+  const ROUTE_PALETTES = {
+    ruins: { sky: '#10151d', far: '#1b2931', mid: '#263b42', rock: '#405255', edge: '#a9c1b6', top: '#c4d2bc', shine: '#a9f3dd', trim: '#647a76' },
+    forest: { sky: '#102329', far: '#1a3b39', mid: '#285342', rock: '#345f43', edge: '#90c66c', top: '#b8dc76', shine: '#daf18c', trim: '#5d9155' },
+    crystal: { sky: '#171329', far: '#292347', mid: '#403365', rock: '#514576', edge: '#9fa9ff', top: '#c3c4ff', shine: '#a7f2ff', trim: '#7772ad' },
+    desert: { sky: '#382333', far: '#68424b', mid: '#98604a', rock: '#a66c49', edge: '#edb76b', top: '#f5d28a', shine: '#fff0aa', trim: '#c28a57' },
+    jungle: { sky: '#101e22', far: '#1c3530', mid: '#234b36', rock: '#32603b', edge: '#85ba55', top: '#b0d96b', shine: '#d8ef93', trim: '#4e8148' },
+    volcano: { sky: '#180f1a', far: '#351a24', mid: '#582522', rock: '#74332b', edge: '#cf5e35', top: '#f09942', shine: '#ffd36e', trim: '#a84a31' },
+    swamp: { sky: '#121b22', far: '#21352c', mid: '#314b32', rock: '#3e5b3a', edge: '#86a457', top: '#afc26e', shine: '#d8e896', trim: '#607a45' },
+    sky: { sky: '#192a47', far: '#365785', mid: '#5479a3', rock: '#597f9d', edge: '#a5dcdf', top: '#d1f4df', shine: '#fff2a1', trim: '#7faab6' },
+    temple: { sky: '#102124', far: '#193b3c', mid: '#245252', rock: '#38686a', edge: '#88c9bc', top: '#b5e3c9', shine: '#e9ffd4', trim: '#518a80' },
+    night: { sky: '#101421', far: '#202843', mid: '#303858', rock: '#3b465c', edge: '#7b9da7', top: '#afc3b9', shine: '#b7e8ff', trim: '#596b78' },
+  };
+
+  function drawCoinRoute(now, w, h) {
+    const route = map.route;
+    const me = players.get(myId);
+    const focus = (me && me.alive ? me : actionFocus()) || { drawX: route.startX, drawY: route.floorY };
+    const camX = clamp(focus.drawX - w * 0.34, 0, Math.max(0, route.width - w));
+    const camY = clamp(focus.drawY - h * 0.69, 0, Math.max(0, route.height - h));
+    const colors = ROUTE_PALETTES[route.theme] || ROUTE_PALETTES.ruins;
+    drawRouteBackdrop(route, colors, camX, w, h, now);
+    view.tx = -camX;
+    view.ty = -camY;
+    ctx.save();
+    ctx.translate(-camX, -camY);
+
+    for (const item of route.decor) {
+      if (item.x < camX - 80 || item.x > camX + w + 80) continue;
+      drawRouteDecoration(item, colors, route.theme, now);
+    }
+    for (const platform of route.platforms) {
+      if (platform.x + platform.w < camX - 12 || platform.x > camX + w + 12) continue;
+      drawRoutePlatform(platform, colors, platform.kind === 'ground' ? route.theme : 'block');
+    }
+
+    for (const coin of coins.values()) {
+      if (coin.x < camX - 30 || coin.x > camX + w + 30) continue;
+      drawPixelCoin(coin.x, coin.y, now);
+    }
+    drawRouteGoal(route, colors, now);
+    for (const p of players.values()) {
+      if (!p.alive || p.drawX < camX - 80 || p.drawX > camX + w + 80) continue;
+      ctx.fillStyle = 'rgba(0,0,0,0.44)';
+      ctx.fillRect(Math.round(p.drawX - 15), Math.round(p.drawY - 3), 30, 5);
+      const bodyY = p.drawY - route.playerHeight / 2;
+      blit(playerSprite(p), p.drawX, bodyY);
+      const tag = labelSprite(p);
+      blit(tag, p.drawX, bodyY - map.radius - tag.hh / view.dpr - 5);
+    }
+    ctx.restore();
+
+    const progress = me ? clamp(me.drawX / route.goalX, 0, 1) : 0;
+    ctx.fillStyle = 'rgba(7, 13, 18, 0.82)';
+    ctx.fillRect(Math.max(18, w * 0.28), 16, Math.min(350, w * 0.42), 16);
+    ctx.fillStyle = colors.trim;
+    ctx.fillRect(Math.max(22, w * 0.28 + 4), 20, Math.min(342, w * 0.42 - 8), 8);
+    ctx.fillStyle = colors.shine;
+    ctx.fillRect(Math.max(22, w * 0.28 + 4), 20, Math.max(0, (Math.min(342, w * 0.42 - 8)) * progress), 8);
+    ctx.fillStyle = '#f4f1d8';
+    ctx.font = 'bold 12px ui-monospace, monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(`${t(`coin_level_${route.level}`)}  ·  ${me ? me.coins || 0 : 0} ◈`, w / 2, 52);
+    view.tx = 0;
+    view.ty = 0;
+  }
+
+  function drawRouteBackdrop(route, colors, camX, w, h, now) {
+    const gradient = ctx.createLinearGradient(0, 0, 0, h);
+    gradient.addColorStop(0, colors.sky);
+    gradient.addColorStop(0.58, colors.far);
+    gradient.addColorStop(1, colors.mid);
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, w, h);
+    const start = Math.floor(camX / 150) - 2;
+    const end = Math.ceil((camX + w) / 150) + 2;
+    for (let i = start; i < end; i++) {
+      const x = i * 150 - camX * 0.26;
+      const seed = Math.abs((i * 73 + route.level * 131) % 97);
+      ctx.fillStyle = i % 2 ? colors.far : colors.mid;
+      ctx.beginPath();
+      ctx.moveTo(x - 70, h * 0.57);
+      ctx.lineTo(x + 3, h * (0.23 + seed / 520));
+      ctx.lineTo(x + 75, h * 0.57);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = 'rgba(5, 10, 16, 0.3)';
+      ctx.fillRect(x - 10, h * 0.28, 20, h * 0.34);
+      if (route.theme === 'ruins') {
+        ctx.fillStyle = i % 3 ? '#1b252c' : '#23383b';
+        ctx.fillRect(Math.round(x + 22), Math.round(h * 0.37), 9, Math.round(h * 0.2));
+        ctx.fillRect(Math.round(x + 13), Math.round(h * 0.35), 26, 7);
+        ctx.fillStyle = 'rgba(177, 235, 213, 0.44)';
+        ctx.fillRect(Math.round(x - 27), Math.round(h * (0.32 + (seed % 4) * 0.025)), 3, 24 + seed % 36);
+      }
+      if (seed % 3 === 0) {
+        ctx.fillStyle = colors.shine;
+        ctx.globalAlpha = 0.36 + Math.sin(now / 600 + seed) * 0.14;
+        ctx.fillRect(Math.round(x - 39), Math.round(h * 0.42), 3, 3);
+        ctx.globalAlpha = 1;
+      }
+    }
+    if (route.theme === 'ruins') {
+      // Techo de caverna a bloques, siluetas de estalactitas y una neblina fría como en la referencia.
+      ctx.fillStyle = '#090d13';
+      ctx.fillRect(0, 0, w, 34);
+      for (let i = Math.floor(camX / 64) - 1; i < Math.ceil((camX + w) / 64) + 1; i++) {
+        const x = i * 64 - camX;
+        const drop = 34 + Math.abs((i * 37 + 89) % 74);
+        ctx.fillStyle = i % 2 ? '#10171e' : '#141c23';
+        ctx.fillRect(Math.round(x), 27, 24, drop);
+        ctx.fillRect(Math.round(x + 9), 27, 24, Math.max(14, drop - 18));
+        ctx.fillStyle = '#26363a';
+        ctx.fillRect(Math.round(x + 10), 30 + drop, 8, 12);
+      }
+      const mist = ctx.createLinearGradient(0, h * 0.36, 0, h * 0.73);
+      mist.addColorStop(0, 'rgba(151, 196, 184, 0)');
+      mist.addColorStop(1, 'rgba(151, 196, 184, 0.17)');
+      ctx.fillStyle = mist;
+      ctx.fillRect(0, h * 0.35, w, h * 0.38);
+    }
+  }
+
+  function drawRoutePlatform(p, colors, kind) {
+    ctx.fillStyle = '#11171d';
+    ctx.fillRect(Math.floor(p.x), Math.floor(p.y), Math.ceil(p.w), Math.ceil(p.h));
+    ctx.fillStyle = colors.rock;
+    ctx.fillRect(Math.floor(p.x + 3), Math.floor(p.y + 3), Math.max(0, Math.ceil(p.w - 6)), Math.max(0, Math.ceil(p.h - 3)));
+    ctx.fillStyle = colors.edge;
+    ctx.fillRect(Math.floor(p.x), Math.floor(p.y), Math.ceil(p.w), 8);
+    ctx.fillStyle = colors.top;
+    ctx.fillRect(Math.floor(p.x + 3), Math.floor(p.y + 2), Math.max(0, Math.ceil(p.w - 6)), 3);
+    if (kind === 'block') {
+      for (let y = p.y + 9, row = 0; y < p.y + p.h; y += 14, row++) {
+        ctx.fillStyle = row % 2 ? colors.trim : colors.rock;
+        for (let x = p.x + (row % 2 ? 0 : 12); x < p.x + p.w; x += 24) ctx.fillRect(Math.floor(x), Math.floor(y), 19, 3);
+      }
+      ctx.fillStyle = colors.shine;
+      ctx.fillRect(Math.floor(p.x + 8), Math.floor(p.y + 12), 3, 3);
+      ctx.fillRect(Math.floor(p.x + p.w - 12), Math.floor(p.y + p.h - 9), 3, 3);
+    } else {
+      for (let x = p.x + 14; x < p.x + p.w - 8; x += 43) {
+        ctx.fillStyle = colors.trim;
+        ctx.fillRect(Math.floor(x), Math.floor(p.y + 17), 3, Math.min(15, p.h - 18));
+        ctx.fillStyle = colors.edge;
+        ctx.fillRect(Math.floor(x + 8), Math.floor(p.y + 26), 5, 3);
+      }
+    }
+    if (p.kind === 'ground' || kind === 'ruins') {
+      ctx.fillStyle = 'rgba(10, 14, 18, 0.5)';
+      for (let x = p.x + 22; x < p.x + p.w - 12; x += 67) ctx.fillRect(Math.floor(x), Math.floor(p.y + p.h - 10), 13, 4);
+    }
+  }
+
+  function drawRouteDecoration(item, colors, theme, now) {
+    const x = Math.floor(item.x);
+    const y = Math.floor(item.y);
+    if (item.type === 'stalactite') {
+      const length = 84 + item.seed % 90;
+      ctx.fillStyle = '#152026'; ctx.fillRect(x - 14, y, 28, 12);
+      ctx.fillRect(x - 10, y + 10, 20, Math.floor(length * 0.56));
+      ctx.fillRect(x - 6, y + Math.floor(length * 0.45), 12, Math.floor(length * 0.34));
+      ctx.fillRect(x - 3, y + Math.floor(length * 0.72), 6, Math.floor(length * 0.22));
+      ctx.fillStyle = '#405355'; ctx.fillRect(x - 8, y + 10, 4, Math.floor(length * 0.45));
+      ctx.fillStyle = '#99b5a9'; ctx.fillRect(x - 6, y + 18, 2, Math.floor(length * 0.24));
+      return;
+    }
+    if (item.type === 'crystal') {
+      ctx.fillStyle = 'rgba(104, 243, 224, 0.14)'; ctx.fillRect(x - 29, y - 54, 58, 70);
+      ctx.fillStyle = '#273a4a'; ctx.fillRect(x - 15, y - 47, 31, 56);
+      ctx.fillStyle = colors.shine;
+      ctx.fillRect(x - 8, y - 43, 16, 48); ctx.fillRect(x - 14, y - 24, 28, 25);
+      ctx.fillStyle = '#d8fff1'; ctx.fillRect(x - 5, y - 39, 4, 27); ctx.fillRect(x + 7, y - 18, 3, 14);
+      return;
+    }
+    if (item.type === 'pillar') {
+      ctx.fillStyle = '#11191d'; ctx.fillRect(x - 22, y - 108, 44, 112);
+      ctx.fillStyle = colors.rock; ctx.fillRect(x - 17, y - 104, 34, 104);
+      ctx.fillStyle = colors.edge; ctx.fillRect(x - 23, y - 112, 46, 11);
+      ctx.fillStyle = colors.trim; ctx.fillRect(x - 11, y - 83, 6, 79); ctx.fillRect(x + 4, y - 51, 5, 46);
+      ctx.fillStyle = colors.shine; ctx.fillRect(x - 2, y - 93, 3, 18);
+      return;
+    }
+    if (item.type === 'torch') {
+      ctx.fillStyle = '#181a20'; ctx.fillRect(x - 4, y - 48, 9, 48);
+      ctx.fillStyle = '#c17143'; ctx.fillRect(x - 6, y - 49, 13, 7);
+      ctx.fillStyle = '#f2b34e'; ctx.fillRect(x - 4, y - 67, 9, 17);
+      ctx.fillStyle = '#fff0a0'; ctx.fillRect(x - 2, y - 62, 4, 9);
+      ctx.fillStyle = 'rgba(255, 187, 83, 0.16)'; ctx.fillRect(x - 22, y - 78, 42, 18);
+      return;
+    }
+    if (theme === 'ruins') {
+      ctx.fillStyle = '#172328'; ctx.fillRect(x - 14, y - 10, 28, 14);
+      ctx.fillStyle = colors.trim; ctx.fillRect(x - 9, y - 20, 17, 12);
+      ctx.fillStyle = colors.edge; ctx.fillRect(x - 5, y - 23, 8, 3);
+      ctx.fillStyle = '#9bdbc3'; ctx.fillRect(x + 12, y - 3, 3, 3);
+    } else {
+      ctx.fillStyle = colors.trim; ctx.fillRect(x - 18, y - 25, 36, 19);
+      ctx.fillStyle = colors.edge; ctx.fillRect(x - 13, y - 34, 26, 15);
+      ctx.fillStyle = colors.shine; ctx.fillRect(x - 4, y - 38, 9, 7);
+      ctx.fillStyle = 'rgba(220, 244, 154, 0.4)'; ctx.fillRect(x + 19, y - 4, 4, 4);
+    }
+    if (item.seed % 4 === 0) { ctx.fillStyle = colors.shine; ctx.globalAlpha = 0.45 + Math.sin(now / 300 + item.seed) * 0.25; ctx.fillRect(x + 20, y - 42, 4, 4); ctx.globalAlpha = 1; }
+  }
+
+  function drawPixelCoin(x, y, now) {
+    const bob = Math.sin(now / 220 + x) * 2;
+    const cy = Math.round(y + bob);
+    ctx.fillStyle = 'rgba(255, 212, 59, 0.16)'; ctx.fillRect(x - 15, cy - 18, 30, 36);
+    ctx.fillStyle = '#58391f'; ctx.fillRect(x - 7, cy - 13, 16, 26);
+    ctx.fillStyle = '#df9d2c'; ctx.fillRect(x - 9, cy - 11, 18, 22);
+    ctx.fillStyle = '#ffe478'; ctx.fillRect(x - 6, cy - 11, 12, 18);
+    ctx.fillStyle = '#fff4bd'; ctx.fillRect(x - 4, cy - 8, 3, 12); ctx.fillRect(x + 2, cy - 5, 3, 9);
+    ctx.fillStyle = '#c78625'; ctx.fillRect(x - 1, cy - 8, 2, 14);
+  }
+
+  function drawRouteGoal(route, colors, now) {
+    const x = route.goalX;
+    const base = route.floorY;
+    ctx.fillStyle = 'rgba(126, 255, 213, 0.12)'; ctx.fillRect(x - 45, base - 190, 90, 205);
+    ctx.fillStyle = '#142024'; ctx.fillRect(x - 31, base - 153, 62, 166);
+    ctx.fillStyle = colors.trim; ctx.fillRect(x - 25, base - 151, 50, 162);
+    ctx.fillStyle = colors.shine; ctx.fillRect(x - 16, base - 132, 32, 130);
+    ctx.fillStyle = '#e9fff4'; ctx.fillRect(x - 5, base - 121, 10, 107);
+    ctx.fillStyle = colors.edge; ctx.fillRect(x - 39, base - 163, 78, 13);
+    ctx.fillStyle = '#24323a'; ctx.fillRect(x - 45, base + 3, 90, 18);
+    ctx.fillStyle = colors.top; ctx.fillRect(x - 41, base + 4, 82, 4);
+    const shine = Math.floor(now / 180) % 2 ? '#fff1a8' : colors.shine;
+    ctx.fillStyle = shine;
+    ctx.fillRect(x - 57, base - 70, 5, 5); ctx.fillRect(x + 51, base - 106, 4, 4);
+    ctx.fillRect(x - 40, base - 185, 4, 4); ctx.fillRect(x + 36, base - 31, 5, 5);
+  }
+
   function draw(now) {
     const dpr = window.devicePixelRatio || 1;
     if (dpr !== view.dpr) { view.dpr = dpr; resetSprites(); }   // las imágenes precreadas están hechas para una densidad
@@ -324,6 +561,8 @@ const Game = (() => {
       canvas.height = Math.round(h * dpr);
     }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    if (map.route) { drawCoinRoute(now, w, h); return; }
 
     const mapW = map.cols * map.tile;
     const mapH = map.rows * map.tile;

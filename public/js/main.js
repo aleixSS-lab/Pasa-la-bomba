@@ -15,6 +15,7 @@ let sprintCooldown = 1;  // segundos totales de esprint + recarga (los envía el
 let sprintWasWaiting = false;
 let sprintKey = '';
 let spectating = false;  // estás mirando una partida sin jugar
+let routeMode = false;   // Coin Rush usa una ruta horizontal, no el mapa cenital
 const urlParams = new URLSearchParams(location.search);
 const projector = urlParams.get('proyector') === '1';   // modo proyector (?sala=XXXX&proyector=1): espectador sin leyenda ni esprint
 let watchCode = urlParams.get('espectador') === '1' || projector
@@ -48,6 +49,12 @@ const setVisualTheme = (theme) => {
 };
 const homeTheme = () => document.querySelector('input[name="theme"]:checked')?.value || 'forest';
 setVisualTheme(homeTheme());
+const selectedCoinLevel = () => Number(document.querySelector('input[name="coin-level"]:checked')?.value || 1);
+try {
+  const savedLevel = Number(localStorage.getItem('coin-level') || 1);
+  const savedInput = document.querySelector(`input[name="coin-level"][value="${savedLevel}"]`);
+  if (savedInput) savedInput.checked = true;
+} catch (e) { /* selección predeterminada */ }
 
 function updateModeInstructions() {
   const mode = document.querySelector('input[name="mode"]:checked')?.value;
@@ -55,9 +62,14 @@ function updateModeInstructions() {
   $('how-bomb').hidden = coinRush;            // Pasa la bomba y Bomba caliente comparten instrucciones
   $('how-hot').hidden = mode !== 'hotBomb';   // más la línea de lo que cambia en Bomba caliente
   $('how-coin').hidden = !coinRush;
+  $('home-coin-level-picker').hidden = !coinRush;
+  document.querySelector('.map-picker').hidden = coinRush;
 }
 document.querySelectorAll('input[name="mode"]').forEach((input) => input.addEventListener('change', updateModeInstructions));
 document.querySelectorAll('input[name="theme"]').forEach((input) => input.addEventListener('change', () => setVisualTheme(input.value)));
+document.querySelectorAll('input[name="coin-level"]').forEach((input) => input.addEventListener('change', () => {
+  if (input.checked) { try { localStorage.setItem('coin-level', input.value); } catch (e) { /* sin almacenamiento */ } }
+}));
 updateModeInstructions();
 
 // Recuperar el apodo de la última vez y el código si se entra con un enlace de invitación.
@@ -218,7 +230,15 @@ function renderRoomStats() {
 function renderLobby() {
   setVisualTheme(room.theme);
   $('lobby-code').textContent = room.code;
-  $('lobby-theme').textContent = t(`map_${room.theme || 'forest'}`);
+  const coinMode = room.mode === 'coinRush';
+  $('lobby-theme').textContent = coinMode ? t(`coin_level_${room.coinLevel || 1}`) : t(`map_${room.theme || 'forest'}`);
+  $('lobby-map-picker').hidden = coinMode;
+  $('lobby-size-picker').hidden = coinMode;
+  $('lobby-coin-level-picker').hidden = !coinMode;
+  document.querySelectorAll('#lobby-coin-level-picker input').forEach((input) => {
+    input.checked = Number(input.value) === (room.coinLevel || 1);
+    input.disabled = !isHost();
+  });
   document.querySelectorAll('#lobby-mode-picker input').forEach((input) => {
     input.checked = input.value === (room.mode || 'bomb');
     input.disabled = !isHost();
@@ -257,7 +277,7 @@ function renderLobby() {
   $('lobby-public').disabled = !isHost();
   $('public-note').hidden = isHost();
   $('public-note').textContent = t(room.isPublic ? 'public_room_guest_on' : 'public_room_guest_off');
-  const enough = room.players.length >= 2;
+  const enough = room.players.length >= (coinMode ? 1 : 2);
   $('bot-controls').hidden = !isHost();
   $('bot-note').hidden = !isHost();
   $('btn-add-bot').disabled = room.players.length >= 8;
@@ -307,7 +327,9 @@ function renderHud(state) {
     li.classList.toggle('out', !s.alive);
     return li;
   }));
-  $('hint').textContent = t(spectating ? 'spectator_watch_hint' : (Game.isSpectator() ? 'spectator_hint' : 'controls_hint'), Settings.keyVars());
+  $('hint').textContent = coinMode && routeMode
+    ? t('coin_route_controls')
+    : t(spectating ? 'spectator_watch_hint' : (Game.isSpectator() ? 'spectator_hint' : 'controls_hint'), Settings.keyVars());
 }
 
 // Cartel superior con la cuenta atrás de la bomba.
@@ -354,6 +376,7 @@ function renderBanner(state) {
 function renderSprint(state) {
   const me = state.players.find((p) => p.id === socket.id);
   const box = $('sprint');
+  if (routeMode) { box.hidden = true; return; }
   box.hidden = !me || !me.alive;
   if (box.hidden) return;
   const active = me.fx.includes('s');
@@ -405,7 +428,7 @@ function enterRoom(event, payload) {
 $('btn-create').addEventListener('click', () => {
   const theme = document.querySelector('input[name="theme"]:checked').value;
   const mode = document.querySelector('input[name="mode"]:checked').value;
-  enterRoom('create_room', { theme, mode, public: $('public-room').checked });
+  enterRoom('create_room', { theme, mode, coinLevel: selectedCoinLevel(), public: $('public-room').checked });
 });
 
 // «Aprender a jugar»: el servidor crea una sala privada con un bot en el mapa pequeño y empieza la partida al momento.
@@ -484,7 +507,7 @@ $('btn-quick').addEventListener('click', () => {
   const name = $('name').value.trim();
   if (!name) return showError('invalid_name');
   try { localStorage.setItem('bomba-name', name); } catch (e) { /* sin almacenamiento */ }
-  socket.emit('quick_match', { name, theme, mode }, (res) => {
+  socket.emit('quick_match', { name, theme, mode, coinLevel: selectedCoinLevel() }, (res) => {
     if (!res.ok) return showError(res.error);
     announce(t(res.created ? 'announce_quick_created' : 'announce_quick_joined', { code: res.code }));
   });
@@ -564,6 +587,16 @@ document.querySelectorAll('#lobby-mode-picker input').forEach((input) => {
     if (!input.checked) return;
     socket.emit('set_game_mode', { mode: input.value }, (res) => {
       showError(res && res.ok ? null : (res && res.error), 'lobby-error');
+    });
+  });
+});
+
+document.querySelectorAll('#lobby-coin-level-picker input').forEach((input) => {
+  input.addEventListener('change', () => {
+    if (!input.checked) return;
+    socket.emit('set_coin_level', { level: Number(input.value) }, (res) => {
+      showError(res && res.ok ? null : (res && res.error), 'lobby-error');
+      if (res && res.ok) announce(t('announce_coin_level', { name: t(`coin_level_${input.value}`) }));
     });
   });
 });
@@ -720,6 +753,7 @@ socket.on('game_start', (data) => {
   sprintKey = '';
   sprintWasWaiting = false;
   sprintCooldown = data.sprintCooldown || 1;
+  routeMode = Boolean(data.route);
   setVisualTheme(data.theme);
   $('toast').hidden = true;
   const inSeries = data.series > 1;
@@ -729,6 +763,8 @@ socket.on('game_start', (data) => {
   // Bomba caliente usa los mismos objetos que Pasa la bomba.
   const legendMode = data.mode === 'coinRush' ? 'coinRush' : 'bomb';
   document.querySelectorAll('#screen-game .legend [data-mode]').forEach((li) => { li.hidden = li.dataset.mode !== legendMode; });
+  const gameLegend = document.querySelector('#screen-game .legend');
+  if (gameLegend) gameLegend.hidden = routeMode;
   spectating = Boolean(data.spectating);
   document.body.classList.toggle('projector', spectating && projector);
   $('btn-fullscreen').hidden = !spectating || !document.fullscreenEnabled;
@@ -886,6 +922,12 @@ socket.on('game_event', (event) => {
     notify(t('announce_teleport'));
   } else if (event.type === 'coin' && event.by === me) {
     notify(t(event.value > 1 ? 'coin_collected_2' : 'coin_collected'));
+  } else if (event.type === 'route_checkpoint' && event.by === me) {
+    announce(t('announce_coin_checkpoint'));
+  } else if (event.type === 'route_respawn' && event.by === me) {
+    notify(t('announce_coin_fall'));
+  } else if (event.type === 'route_finish' && event.by === me) {
+    notify(t('announce_coin_finish', { n: event.coins }));
   }
 });
 

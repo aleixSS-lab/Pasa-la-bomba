@@ -97,7 +97,7 @@ function openRooms() {
 }
 
 function openRoomInfo(room) {
-  return { code: room.code, mode: room.mode, theme: room.theme, mapSize: room.mapSize, series: room.series, players: room.players.size };
+  return { code: room.code, mode: room.mode, theme: room.theme, coinLevel: room.coinLevel, mapSize: room.mapSize, series: room.series, players: room.players.size };
 }
 
 function cleanName(value) {
@@ -112,6 +112,7 @@ function publicRoom(room) {
     code: room.code,
     theme: room.theme,
     mapSize: room.mapSize,
+    coinLevel: room.coinLevel,
     mode: room.mode || 'bomb',
     series: room.series,
     hostId: room.hostId,
@@ -349,10 +350,12 @@ function gameStartData(room) {
     cols: room.game.cols,
     rows: room.game.rows,
     mapSize: room.mapSize,
-    radius: game.RADIUS,
+    radius: room.game.route ? CONFIG.COIN_ROUTE_PLAYER_RADIUS + 4 : game.RADIUS,
     gadgetRadius: game.GADGET_RADIUS,
     theme: room.theme,
     mode: room.mode,
+    coinLevel: room.coinLevel,
+    route: room.game.route,
     series: room.series,
     round: room.round,
     modeSeconds: CONFIG.COIN_RUSH_SECONDS,
@@ -375,7 +378,7 @@ function gameStartData(room) {
 }
 
 function startGame(room) {
-  room.game = game.createGame([...room.players.values()], room.theme, room.mode, room.mapSize, { tutorial: room.tutorial });
+  room.game = game.createGame([...room.players.values()], room.theme, room.mode, room.mapSize, { tutorial: room.tutorial, coinLevel: room.coinLevel });
   room.status = 'playing';
   room.winner = null;
   room.winners = [];
@@ -398,6 +401,7 @@ function tick(room) {
       id: p.id, x: Math.round(p.x), y: Math.round(p.y), alive: p.alive, fx: game.effectsOf(g, p),
       sw: game.sprintWait(g, p),   // segundos para poder esprintar otra vez
       coins: p.coins,
+      finished: !!p.routeFinished,
     })),
     // Una o dos bombas en juego, cada una con su portador y su tiempo.
     bombs: g.bombs.map((b) => ({
@@ -441,9 +445,10 @@ io.on('connection', (socket) => {
   const myRoom = () => rooms.get(socket.data.code);
 
   // Crea una sala nueva con el socket como máster (la usan create_room y quick_match).
-  const openNewRoom = (name, theme, mode, isPublic) => {
+  const openNewRoom = (name, theme, mode, isPublic, coinLevel = 1) => {
+    const level = Math.max(1, Math.min(CONFIG.COIN_RUSH_LEVEL_COUNT, Math.floor(Number(coinLevel) || 1)));
     const room = {
-      code: newCode(), theme, mode, mapSize: CONFIG.DEFAULT_MAP_SIZE, hostId: socket.id, status: 'lobby', isPublic,
+      code: newCode(), theme, mode, coinLevel: level, mapSize: CONFIG.DEFAULT_MAP_SIZE, hostId: socket.id, status: 'lobby', isPublic,
       players: new Map(), game: null, timer: null, winner: null, winners: [],
       series: 1, round: 0, seriesWins: new Map(), seriesWinners: [], seriesOver: false, nextBotId: 1,
       winnerId: null, tokens: new Map(), graceTimers: new Map(), spectators: new Map(),
@@ -460,7 +465,7 @@ io.on('connection', (socket) => {
     if (!name) return reply(ack, { ok: false, error: 'invalid_name' });
     removePlayer(socket);
     // Por defecto la sala es privada: solo se entra con el código.
-    const { room, token } = openNewRoom(name, themeOf(data), modeOf(data), !!data && data.public === true);
+    const { room, token } = openNewRoom(name, themeOf(data), modeOf(data), !!data && data.public === true, data && data.coinLevel);
     reply(ack, { ok: true, code: room.code, token });
   });
 
@@ -491,7 +496,7 @@ io.on('connection', (socket) => {
       const token = addPlayer(free, socket, name);
       return reply(ack, { ok: true, code: free.code, created: false, token });
     }
-    const { room, token } = openNewRoom(name, themeOf(data), modeOf(data), true);
+      const { room, token } = openNewRoom(name, themeOf(data), modeOf(data), true, data && data.coinLevel);
     reply(ack, { ok: true, code: room.code, created: true, token });
   });
 
@@ -566,7 +571,7 @@ io.on('connection', (socket) => {
     if (!room) return reply(ack, { ok: false, error: 'room_not_found' });
     if (room.hostId !== socket.id) return reply(ack, { ok: false, error: 'not_host' });
     if (room.status !== 'lobby') return reply(ack, { ok: false, error: 'game_in_progress' });
-    if (room.players.size < MIN_PLAYERS) return reply(ack, { ok: false, error: 'need_players' });
+    if (room.players.size < (room.mode === 'coinRush' ? 1 : MIN_PLAYERS)) return reply(ack, { ok: false, error: 'need_players' });
     resetSeries(room);
     room.round = 1;
     startGame(room);
@@ -623,7 +628,7 @@ io.on('connection', (socket) => {
     if (room.status !== 'finished' || room.series === 1 || room.seriesOver) {
       return reply(ack, { ok: false, error: 'no_next_round' });
     }
-    if (room.players.size < MIN_PLAYERS) return reply(ack, { ok: false, error: 'need_players' });
+    if (room.players.size < (room.mode === 'coinRush' ? 1 : MIN_PLAYERS)) return reply(ack, { ok: false, error: 'need_players' });
     room.round++;
     startGame(room);
     reply(ack, { ok: true });
@@ -661,6 +666,20 @@ io.on('connection', (socket) => {
     if (room.status !== 'lobby') return reply(ack, { ok: false, error: 'game_in_progress' });
     if (!game.GAME_MODES.includes(data && data.mode)) return reply(ack, { ok: false, error: 'invalid_mode' });
     room.mode = data.mode;
+    io.to(room.code).emit('room_update', publicRoom(room));
+    reply(ack, { ok: true });
+  });
+
+  socket.on('set_coin_level', (data, ack) => {
+    const room = myRoom();
+    if (!room) return reply(ack, { ok: false, error: 'room_not_found' });
+    if (room.hostId !== socket.id) return reply(ack, { ok: false, error: 'not_host' });
+    if (room.status !== 'lobby') return reply(ack, { ok: false, error: 'game_in_progress' });
+    const level = data && data.level;
+    if (!Number.isInteger(level) || level < 1 || level > CONFIG.COIN_RUSH_LEVEL_COUNT) {
+      return reply(ack, { ok: false, error: 'invalid_coin_level' });
+    }
+    room.coinLevel = level;
     io.to(room.code).emit('room_update', publicRoom(room));
     reply(ack, { ok: true });
   });
@@ -722,7 +741,7 @@ io.on('connection', (socket) => {
     if (!player || !data || typeof data !== 'object') return;
     // El esprint es una petición: se guarda hasta que el bucle la atiende, aunque llegue otro mensaje antes.
     const sprint = !!data.sprint || player.input.sprint;
-    player.input = { up: !!data.up, down: !!data.down, left: !!data.left, right: !!data.right, sprint };
+    player.input = { up: !!data.up, down: !!data.down, left: !!data.left, right: !!data.right, sprint, jump: !!data.jump };
   });
 
   // Emotes rápidos (teclas 1 a 4): un menú fijo de cuatro caras, nunca texto libre (no es un chat). Solo jugadores

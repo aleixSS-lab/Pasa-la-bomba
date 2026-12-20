@@ -31,6 +31,12 @@ module.exports = {
   FROZEN_SECONDS: 3,      // duración de la ralentización de la bomba congelada
   EXPLOSIVE_RADIUS: 150,  // radio de eliminación de la bomba explosiva
   COIN_RUSH_SECONDS: 90,  // duración del modo Coin Rush
+  COIN_RUSH_LEVEL_COUNT: 10, // rutas de plataformas disponibles en Coin Rush
+  COIN_ROUTE_SPEED: 250,   // velocidad horizontal del personaje en las rutas
+  COIN_ROUTE_JUMP_SPEED: 590, // impulso vertical al saltar
+  COIN_ROUTE_GRAVITY: 1550, // gravedad de las rutas, en píxeles por segundo al cuadrado
+  COIN_ROUTE_PLAYER_HEIGHT: 40, // altura de la figura para colisiones y aterrizajes
+  COIN_ROUTE_PLAYER_RADIUS: 13, // ancho del personaje para colisiones laterales
   COINS_PER_100_FREE: 6.68, // monedas visibles al mismo tiempo, por cada 100 casillas libres del mapa (en Normal, unas 44)
   COIN_RESPAWN_SECONDS: 2.5, // segundos para que reaparezca una moneda recogida
   RECONNECT_GRACE_SECONDS: 15, // segundos que el servidor guarda a un jugador desconectado (por ejemplo, al refrescar la página) antes de sacarlo de la sala
