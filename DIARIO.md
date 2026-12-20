@@ -2620,3 +2620,24 @@ Al poner la rama al día con `main` (que ya tenía la repetición final) chocaro
 **Prueba (FUSION.md, sección 2):** `npm test` correcto; en el navegador, Ana y Bea en la misma sala, partida hasta la explosión, repetición y resultados en las dos pestañas, sin errores de consola; documentación al día (`CLAUDE.md`, `README.md`, `TODO.md` y el diario ya explicaban el salto).
 **Pendiente de investigar por el alumno:** qué condiciones de una tarea programada de Windows (batería, suspensión, «solo si el usuario ha iniciado sesión») pueden impedir que se ejecute.
 **Siguiente paso:** revisar la tarea de autosubida; poner al día `view-mapas-realistas` con Adriana; decidir el estilo visual nuevo.
+
+---
+
+## Sesión 37 (Adriana) — 2026-12-02 — Fusión de figuras geométricas y mejoras del juego
+
+*(Entrada que se había quedado solo en la rama `game-podios-miniskins`; recuperada al integrar las ramas pendientes el 20-12-2026. El trabajo que describe ya estaba en `main`.)*
+
+**Autor:** Adriana.
+**Herramienta:** Codex (OpenAI), agente GPT-6.
+
+**Qué se pidió:** fusionar en `main` el trabajo subido en la rama `game-podios-miniskins` (PR #26).
+
+**Qué se hizo:**
+
+- Se puso la rama al día con `main` (`ebf9c53`) conservando ambos conjuntos de cambios: los gadgets (hielo, escudo y reloj) de Aleix y las figuras geométricas con color, el podio en directo de Coin Rush, los fondos y los mapas de Adriana.
+- Se resolvieron los conflictos de `CLAUDE.md` y `DIARIO.md`. Las sesiones de Adriana se renumeraron del 32–35 al 33–36 para dejar intacta la sesión 32 de Aleix.
+- Se dejó la rama preparada para avanzar `main` mediante `git push origin game-podios-miniskins:main`, sin forzar ni crear un commit directo en `main`.
+
+**Comprobaciones:** `npm test` terminó con «Todo correcto». En el navegador se creó una sala con dos jugadores, se inició la partida y se observó la bomba y la eliminación; la pantalla final mostró la victoria y las estadísticas.
+
+**Pendiente tras la fusión:** verificar el commit de `main` en GitHub, revisar la publicación de Render y avisar a Aleix de que actualice su copia con `git pull`.
