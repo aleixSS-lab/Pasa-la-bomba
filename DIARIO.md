@@ -80,6 +80,7 @@ Registro de cómo se ha construido el juego con agentes de IA. Tiene dos partes:
 | 45.5 | 11-12 | Estadísticas de la sala | Tabla en la sala de espera: partidas, victorias, veces eliminado y monedas por jugador, en memoria |
 | 45.6 | 11-12 | Fusión de emotes, Bomba caliente y estadísticas; descripción de Pasa la bomba | Las tres ramas en `main`; la lista de Pasa la bomba ya no enseña el imán (solo es de Coin Rush) y Bomba caliente tiene su línea |
 | 45.7 | 11-12 | Salto guardado | El salto se guarda al pisarlo y se lanza con E (cambiable); indicador y avisos; los bots no lo recogen |
+| 46 | 20-12 | Subida y fusión del salto guardado | `game-salto-guardado` subida directamente desde Claude Code (la autosubida no respondía) y fusionada en `main` tras la prueba con dos jugadores |
 
 ## 1. Herramientas de IA
 
@@ -2602,3 +2603,20 @@ Al poner la rama al día con `main` (que ya tenía la repetición final) chocaro
 **Pendiente de investigar por el alumno:** por qué el servidor guarda la petición de salto hasta el siguiente paso del bucle en vez de saltar al recibir el mensaje.
 
 **Siguiente paso:** probarlo con personas reales y ajustar `JUMP_TILES` si se queda corto.
+
+## Sesión 46 — 2026-12-20 — Subida y fusión del salto guardado
+
+**Autor:** Aleix.
+**Herramienta:** Claude Code en la aplicación de escritorio (Windows), modelo `claude-opus-5-5`, con el navegador integrado.
+**Qué se pidió:** «sube todo lo que falta y acaba con todo lo restante»; después, «Sí, fusiónala» (fusionar `game-salto-guardado` en `main`).
+**Qué se hizo:**
+
+- Se subió `game-salto-guardado` a GitHub. Antes: `npm test` correcto y `npm run agente -- conflictos` sin choques con `main`.
+- Se fusiona en `main` (avance sin forzar, `FUSION.md`) solo `game-salto-guardado`: el salto guardado de la sesión 45, ampliación 7, y esta entrada del diario.
+- No se tocó lo demás pendiente: `view-mapas-realistas` es de Adriana (subida el 20-12) y sale de un `main` del 30-11, así que habrá que ponerla al día con ella; las tareas de estilo nuevo de `TODO.md` necesitan antes decidir el estilo; y las pruebas con otro PC y con `start.bat` las tienen que hacer personas.
+
+**Decisiones y por qué:** subir directamente desde Claude Code (IA): en el portátil sí llega a GitHub, y la autosubida estaba parada.
+**Qué falló y cómo se arregló:** había un `.subir-ahora` de hacía 10 minutos sin procesar. La tarea programada `PasaLaBomba-autosubida` aparece «Lista», pero no se ejecuta desde el 11-12. Se subió a mano y se borró el archivo. No se ha averiguado aún por qué no se ejecuta. Además, el seguro `scripts/no-commit-en-main.js` bloqueó dos comandos que solo *contenían* el texto de esta entrada (un script con «push» y «main» dentro): el diario se editó con el editor en vez de con un script.
+**Prueba (FUSION.md, sección 2):** `npm test` correcto; en el navegador, Ana y Bea en la misma sala, partida hasta la explosión, repetición y resultados en las dos pestañas, sin errores de consola; documentación al día (`CLAUDE.md`, `README.md`, `TODO.md` y el diario ya explicaban el salto).
+**Pendiente de investigar por el alumno:** qué condiciones de una tarea programada de Windows (batería, suspensión, «solo si el usuario ha iniciado sesión») pueden impedir que se ejecute.
+**Siguiente paso:** revisar la tarea de autosubida; poner al día `view-mapas-realistas` con Adriana; decidir el estilo visual nuevo.
