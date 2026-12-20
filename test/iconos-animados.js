@@ -22,8 +22,10 @@ assert.ok(imgs.length >= 13 && imgs.every((i) => i.includes('alt=""')));
 ok('todos los iconos de las leyendas son decorativos (alt="")');
 // Cada lista de «Cómo se juega» enseña solo los gadgets de su modo (sesión 45: la de Pasa la bomba tenía el imán).
 const iconsOf = (id) => {
+  // La lista acaba en el </ul> con la misma sangría que su <ul> (así no depende de cuánto esté anidada).
   const from = html.indexOf(`<ul id="${id}"`);
-  return (html.slice(from, html.indexOf('\n      </ul>', from)).match(/data-icon="([a-z]+)"/g) || []).map((m) => m.slice(11, -1));
+  const indent = html.slice(html.lastIndexOf('\n', from), from);
+  return (html.slice(from, html.indexOf(`${indent}</ul>`, from)).match(/data-icon="([a-z]+)"/g) || []).map((m) => m.slice(11, -1));
 };
 const bombIcons = iconsOf('how-bomb');
 const coinIcons = iconsOf('how-coin');
