@@ -11,7 +11,8 @@ const GADGET_RADIUS = 13;
 const SPEED = 220;        // píxeles por segundo
 const TICK_MS = 50;       // el servidor avanza 20 veces por segundo
 const GADGET_TYPES = ['trap', 'gum', 'boost'];
-const MAP_THEMES = ['forest', 'desert', 'ruins'];
+const MAP_THEMES = ['forest', 'desert', 'ruins', 'beach', 'jungle'];
+const BEACH_SHORE_COL = 26;
 const GAME_MODES = ['bomb', 'coinRush'];
 const LANDMARK_CLEARANCE = 4;
 const SHAPES = ['circle', 'square', 'triangle', 'diamond', 'star', 'hexagon', 'cross', 'pentagon'];
@@ -36,6 +37,18 @@ const POND_LAYOUTS = {
     { x: 8, y: 23, rx: 74, ry: 34, shape: 'oval' },
     { x: 32, y: 23, rx: 48, ry: 30, shape: 'bean' },
   ],
+  beach: [
+    { x: 6, y: 7, rx: 20, ry: 16, shape: 'round' },
+    { x: 17, y: 8, rx: 23, ry: 14, shape: 'oval' },
+    { x: 8, y: 22, rx: 17, ry: 20, shape: 'lobed' },
+    { x: 18, y: 21, rx: 22, ry: 15, shape: 'bean' },
+  ],
+  jungle: [
+    { x: 8, y: 7, rx: 25, ry: 18, shape: 'round' },
+    { x: 31, y: 7, rx: 29, ry: 17, shape: 'bean' },
+    { x: 8, y: 23, rx: 23, ry: 20, shape: 'lobed' },
+    { x: 31, y: 23, rx: 26, ry: 16, shape: 'oval' },
+  ],
 };
 
 const rand = (n) => Math.floor(Math.random() * n);
@@ -47,6 +60,8 @@ function generateMap(theme) {
     forest: { blocks: 45, minSize: 1, sizeRange: 3 },
     desert: { blocks: 52, minSize: 2, sizeRange: 3 },
     ruins: { blocks: 58, minSize: 1, sizeRange: 2 },
+    beach: { blocks: 35, minSize: 2, sizeRange: 2 },
+    jungle: { blocks: 58, minSize: 1, sizeRange: 3 },
   };
   const layout = layouts[theme] || layouts.forest;
   const landmarkCellX = Math.floor(COLS / 2);
@@ -63,8 +78,8 @@ function generateMap(theme) {
     id: 'pond-center',
     x: (landmarkCellX + 0.5) * TILE,
     y: (landmarkCellY + 0.5) * TILE,
-    rx: theme === 'desert' ? 67 : (theme === 'ruins' ? 57 : 65),
-    ry: theme === 'desert' ? 38 : (theme === 'ruins' ? 37 : 42),
+    rx: ({ desert: 67, ruins: 57, beach: 24, jungle: 48 })[theme] || 65,
+    ry: ({ desert: 38, ruins: 37, beach: 17, jungle: 35 })[theme] || 42,
     shape: 'oval',
     landmark: true,
   };
@@ -74,12 +89,14 @@ function generateMap(theme) {
     && Math.abs(y - pond.y / TILE + 0.5) <= Math.ceil(pond.ry / TILE) + 1);
   for (;;) {
     const walls = Array.from({ length: ROWS }, (_, y) =>
-      Array.from({ length: COLS }, (_, x) => x === 0 || y === 0 || x === COLS - 1 || y === ROWS - 1));
+      Array.from({ length: COLS }, (_, x) => x === 0 || y === 0 || x === COLS - 1 || y === ROWS - 1
+        || (theme === 'beach' && x >= BEACH_SHORE_COL)));
 
     for (let i = 0; i < layout.blocks; i++) {
       const w = layout.minSize + rand(layout.sizeRange);
       const h = layout.minSize + rand(layout.sizeRange);
-      const x0 = 1 + rand(COLS - 1 - w);
+      const maxStart = theme === 'beach' ? BEACH_SHORE_COL - w : COLS - 1 - w;
+      const x0 = 1 + rand(maxStart);
       const y0 = 1 + rand(ROWS - 1 - h);
       for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) {
         const nearLandmark = Math.abs(x - landmarkCellX) <= LANDMARK_CLEARANCE

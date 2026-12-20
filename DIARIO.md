@@ -8,12 +8,14 @@ Registro de cómo se ha construido el juego con agentes de IA. Tiene dos partes:
 
 # Resumen para la presentación
 
-*Última actualización: sesión 36, 30-11-2026.*
+*Última actualización: sesión 37, 17-12-2026.*
 
 ## Estado actual
 
 - **Publicado:** https://pasa-la-bomba-0db0.onrender.com (Render, gratis). Se actualiza solo con cada fusión en `main`.
 - **Funciona:** salas con código, selector de mapa y modo, cinco estanques teletransportadores de varias formas y tamaños por mapa, ocho figuras geométricas con color personalizable, podio en directo para Coin Rush, cuatro tipos de bomba, gadgets, esprint y resultados detallados. Los mapas tienen fondos, suelo y elementos decorativos temáticos. Todo el trabajo de `game-modos-bombas-estadisticas` está integrado en `main` (`ae024f8`); Render ya sirve esa versión.
+- **Nuevo, en la rama `view-mapas-realistas`:** los cinco mapas del juego reinterpretan las referencias de Adriana con píxeles definidos, fondos por capas, luz ambiental y acentos luminosos. La playa conserva el mar intransitable a la derecha, castillos y pozas pequeñas; la jungla, su cabaña, árboles grandes, lianas y palmeras; las ruinas ahora tienen suelo violeta y una geoda de cristales. El desierto vuelve a tener arena propia. Las tarjetas cuadradas muestran mini paisajes pixel art. La pantalla de resultados tiene el mismo ancho que inicio y sala, con estadísticas visuales resumidas. La portada y la sala usan la imagen abstracta enviada por Adriana.
+- **Ajuste visual en curso:** las instrucciones de la portada se guardan en un botón desplegable cerrado por defecto, para mantener limpia la pantalla inicial.
 - **Nuevo, en la rama `game-mejor-de-3` (sin fusionar):** el máster elige en la sala de espera partida única, al mejor de 3 o al mejor de 5, tanto antes de empezar como al volver a la sala tras jugar; vale para los dos modos.
 - **Nuevo, en la rama `game-bots` (sin fusionar):** el máster añade y quita bots en la sala de espera; juegan solos con las mismas reglas, en los dos modos y en series, y cuentan como jugadores (basta una persona y un bot para jugar).
 - **Para los agentes (sesión 27):** `npm run agente -- estado | probar | start | rama | subir | fusionar | diario`, atajos con palabras («ejecutar subir» = `/subir`) y, en Claude Code, comandos `/` y permisos preaprobados en `.claude/`; el «sí» del usuario sigue siendo obligatorio. Desde la ampliación 2 de la sesión 27, antes de subir una rama se comprueba que no choca con `main` (`FUSION.md`, sección 0). Desde la ampliación 3, todas las ramas salen de `main` actualizado.
@@ -68,6 +70,7 @@ Registro de cómo se ha construido el juego con agentes de IA. Tiene dos partes:
 | 34 | 30-11 | Fondo de bosque pixelado en todos los mapas | El mismo paisaje y césped de bosque queda en los tres mapas; se conservan sus obstáculos temáticos |
 | 35 | 30-11 | Volver a figuras geométricas y colores | Ocho figuras y selector de color restaurados para cada jugador |
 | 36 | 30-11 | Lista de pendientes `TODO.md` | Recoge lo pendiente de las sesiones 4, 5, 12, 14 y 28 y el ajuste nuevo de la descripción por modo; los agentes la marcan al terminar |
+| 37 | 02-12 | Mapas, fondo, instrucciones, tarjetas y resultados | Paisajes pixel art por capas, guía plegable y resultados anchos con estadísticas visuales |
 
 ## 1. Herramientas de IA
 
@@ -1608,4 +1611,29 @@ La IA eligió y explicó las tecnologías, pero el alumno tiene que poder defend
 **Pendiente de investigar por el alumno:** qué es una lista de tareas en Markdown (`- [ ]` y `- [x]`) y cómo la muestra GitHub.
 
 **Siguiente paso:** seguir apuntando ajustes en esta conversación; Adriana empieza por la descripción según el modo.
+
+## Sesión 37 — 2026-12-02 — Playa pixelada, jungla ilustrada y fondo abstracto
+
+**Autor:** Adriana.
+**Herramienta:** Codex (OpenAI), agente GPT-6.
+
+**Qué se pidió:** añadir dos mapas de aspecto más realista y usar la imagen abstracta adjunta como fondo en la creación de sala y la sala de espera. Después, Adriana pidió guardar todas las instrucciones en un botón para que no queden fuera y ensucien la pantalla. A continuación pidió hacer más bonitas las tarjetas del selector de mapas, con estilo de cuadraditos; tras ver el resultado, indicó que eran horribles y compartió referencias pixel art con más profundidad y ambiente. Por último, pidió igualar el ancho de la pantalla de estadísticas al de inicio y sala de espera, reducir el texto y hacerla más visual. En esta continuación pidió cambiar también los mapas de partida al estilo de las referencias.
+
+**Qué se hizo:**
+
+- Tras revisar el primer resultado y recibir la observación de Adriana de que los mapas nuevos parecían iguales, se sustituyeron por dos propuestas más diferenciadas: **Playa pixelada**, con el mar ocupando el tercio derecho e intransitable, castillos de arena pixelados y cinco pozas pequeñas en la arena; y **Jungla realista**, dibujada en Canvas con una cabaña central, copas grandes, palmeras, helechos y lianas.
+- Los dos mapas están disponibles al crear la sala y en el selector de la sala de espera; el servidor reconoce ambos temas y respeta el borde de mar como zona cerrada.
+- En la primera comprobación, `localhost:3000` seguía ejecutando un proceso Node anterior: aceptaba la web nueva, pero transformaba los temas desconocidos en bosque. Se cerró ese proceso y se arrancó el servidor desde esta rama; al crear e iniciar una sala, playa ya llega como tema y se dibuja correctamente. También se abrió una partida de jungla.
+- La imagen exacta enviada por Adriana se guardó en `public/images/lobby-abstract.png` y se aplica como fondo común de inicio y sala de espera.
+- A petición posterior, se sustituyó ese fondo por la nueva imagen azul oscura con ondas claras, conservando el mismo uso en las dos pantallas.
+- Se conservaron los tres mapas pixelados y se actualizaron `README.md` y `CLAUDE.md`.
+- Las instrucciones de juego de la portada ahora están dentro de un desplegable accesible por teclado, cerrado inicialmente; dentro se mantiene la explicación específica del modo elegido y la lista de gadgets.
+- Se rediseñaron las cinco tarjetas de mapa como miniaturas pixeladas casi cuadradas, con bordes suaves, nombre legible sobre una banda oscura, detalle brillante, relieve y resaltado visible de selección.
+- Como las tarjetas anteriores seguían sin gustar, se reemplazaron los degradados por cinco ilustraciones SVG originales en pixel art: bosque con ruinas y rayos de luz, desierto con cactus y dunas, ruinas/caverna de cristales, playa con mar a la derecha y jungla con cabaña, lianas y capas de vegetación. Las referencias aportadas se usaron para orientar profundidad, contraste y luces.
+- La caja de resultados pasa a 580 px, igual que inicio y sala. Las estadísticas se presentan en tarjetas en dos columnas con iconos y cifras grandes; se ven cuatro datos principales y el resto queda plegado en «Más datos». Se integró la clasificación en esas mismas tarjetas para no repetir la lista de jugadores y se acortaron los títulos y premios.
+- A petición de Adriana, se aplicó a los mapas de partida un tratamiento pixel art por capas con luces ambientales y paletas propias. Se corrigió que desierto y ruinas usaran el mismo suelo verde que el bosque; desierto vuelve a arena cálida y ruinas pasa a una cueva violeta con cristales y geoda central. El paisaje está prerenderizado a media resolución y ampliado sin suavizado para mantener los píxeles definidos sin volver a dibujarlo en cada fotograma.
+
+**Comprobaciones:** `npm test` terminó con «Todo correcto». En el navegador se probaron playa y jungla con una persona y un bot; además, en `localhost:3000` se confirmó que la sala conserva «Playa pixelada» y la partida muestra el mar y los castillos. Se confirmó que las instrucciones se abren y cierran con el botón y se revisaron las cinco tarjetas nuevas en la portada local. Para la pantalla de estadísticas se comprobó el ancho de 580 px, las tarjetas visuales, los cuatro datos principales, la apertura de «Más datos» y que toda la información adicional seguía disponible. En esta última revisión, `node --check public/js/game.js` y `git diff --check` pasaron; no se pudo abrir la partida para validar el arte actualizado porque `localhost:3000` estaba apagado.
+
+**Siguiente paso:** revisar visualmente los mapas y la portada desplegable y decidir si se sube la rama.
 
