@@ -632,6 +632,12 @@ function leave() {
 }
 $('btn-leave').addEventListener('click', leave);
 $('btn-leave2').addEventListener('click', leave);
+// Logo de arriba a la izquierda: desde la portada solo lleva el foco al título; desde la sala o los resultados es «Salir».
+function goHome() {
+  if (screen === 'home') { $('home-title').focus(); return; }
+  leave();
+}
+$('btn-home').addEventListener('click', goHome);
 $('btn-again').addEventListener('click', () => socket.emit('back_to_lobby'));
 $('btn-next').addEventListener('click', () => {
   socket.emit('next_round', (res) => showError(res && res.ok ? null : (res && res.error), 'results-error'));

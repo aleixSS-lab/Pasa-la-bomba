@@ -17,7 +17,7 @@ Lista de lo que queda por hacer en **Pasa la bomba**. Se amplía desde una conve
   - **Quién lo elige:** cada jugador para sí o el máster para toda la sala, como el mapa.
   - Comprobar el contraste de jugadores, gadgets y bomba sobre el fondo nuevo (3:1, sección 6.4).
 - [ ] **Estilo visual nuevo: menú.** Rediseñar con el mismo estilo las pantallas de menú: inicio, sala de espera y resultados (paneles, botones, letra). *(Pedido el 2-12.)*
-- [ ] **Logo en el menú que lleva al inicio.** En las pantallas de menú (inicio, sala de espera y resultados), el logo de la aplicación, la bomba del icono de la pestaña (`favicon.svg`), arriba a la izquierda. Es también un botón que lleva a la pantalla de inicio. *(Pedido el 2-12.)* A tener en cuenta:
+- [x] **Logo en el menú que lleva al inicio.** *(Hecho en la sesión 49: `#btn-home`.)* En las pantallas de menú (inicio, sala de espera y resultados), el logo de la aplicación, la bomba del icono de la pestaña (`favicon.svg`), arriba a la izquierda. Es también un botón que lleva a la pantalla de inicio. *(Pedido el 2-12.)* A tener en cuenta:
   - Desde la sala de espera o los resultados, ir al inicio es salir de la sala: lo mismo que el botón «Salir».
   - Accesible: un `<button>` con nombre para el lector de pantalla («Ir al inicio») y foco visible.
   - No sale durante la partida.

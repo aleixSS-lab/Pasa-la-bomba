@@ -2695,3 +2695,20 @@ Al poner la rama al día con `main` (que ya tenía la repetición final) chocaro
 **Decisiones y por qué:** se conservó siempre lo de `main` y se le añadió lo de la rama, sin quitar nada de ninguno de los dos lados. Lo de las rutas lo decide la alumna, porque cambia cómo se juega.
 **Comprobaciones:** `npm test` termina con «Todo correcto»; en el navegador, partida en la playa contra un bot.
 **Siguiente paso:** decidir qué hacer con `game-coinrush-rutas`; avisar a Aleix de que haga `git pull`.
+
+## Sesión 49, ampliación 1 — 2026-12-20 — Logo que lleva al inicio
+
+**Autor:** Aleix.
+**Herramienta:** Claude Code en la aplicación de escritorio (Windows), modelo `claude-opus-5-5`, con el navegador integrado.
+**Qué se pidió:** del mismo mensaje que la sesión 49: «haz el logo del menú que lleva al inicio» (tarea de `TODO.md` del 2-12).
+**Qué se hizo (rama `view-logo-inicio`):**
+
+- Botón `#btn-home` fijo arriba a la izquierda, con la bomba de `favicon.svg`, en inicio, sala de espera y resultados. No sale durante la partida.
+- Desde la sala o los resultados hace lo mismo que «Salir». Desde la portada solo lleva el foco al título.
+- Accesibilidad: es un `<button>` con nombre «Ir al inicio» para el lector de pantalla (clave `go_home` en los tres idiomas), la imagen es decorativa y el foco se ve con un contorno amarillo.
+
+**Decisiones y por qué:** un solo botón fuera de las pantallas, como el del sonido, en vez de uno en cada pantalla (IA): menos HTML repetido y el mismo sitio en todas.
+**Qué falló y cómo se arregló:** nada a la primera. Esta rama sale de `main`, que aún no tiene el arreglo de la sesión 49, así que `test/idiomas.js` y `test/iconos-animados.js` fallan aquí igual que en `main` hasta fusionar `fix-traducciones-mapas`. La clave nueva `go_home` está en los tres idiomas.
+**Prueba:** en el navegador, el logo se ve en la portada y en la sala; desde la sala lleva al inicio con el foco en el título; en el tutorial (partida) no sale. Sin errores de consola nuevos.
+**Pendiente de investigar por el alumno:** `aria-label` frente a texto oculto (`sr-only`) para dar nombre a un botón que solo tiene una imagen.
+**Siguiente paso:** fusionar `fix-traducciones-mapas` y después esta rama.

@@ -563,6 +563,23 @@ html[data-palette="colorblind"] body:not(.playing) {
   padding: 6px 14px;
   font-size: 0.9rem;
 }
+/* Logo que lleva al inicio (index.html, #btn-home): arriba a la izquierda en los menús; en la partida no sale */
+body:not(.playing) .home-logo {
+  position: fixed;
+  top: 12px;
+  left: 12px;
+  z-index: 30;
+  min-height: 0;
+  width: 56px;
+  height: 56px;
+  padding: 6px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+}
+.home-logo img { display: block; width: 40px; height: 40px; }
+.home-logo:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+body.playing .home-logo { display: none; }
 .sound-toggle[aria-pressed="true"] { border-color: var(--gold); box-shadow: 0 0 0 2px var(--gold); }
 
 /* Repetición de la explosión final (main.js, playReplay): cartel abajo y botón para saltarla; durante la
