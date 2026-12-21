@@ -16,6 +16,7 @@ Registro de cómo se ha construido el juego con agentes de IA. Tiene dos partes:
 - **Funciona:** salas con código, selector de mapa y modo, cinco estanques teletransportadores de varias formas y tamaños por mapa, ocho figuras geométricas con color personalizable, podio en directo para Coin Rush, cuatro tipos de bomba, gadgets, esprint y resultados detallados. Los mapas tienen fondos, suelo y elementos decorativos temáticos. Todo el trabajo de `game-modos-bombas-estadisticas` está integrado en `main` (`ae024f8`); Render ya sirve esa versión.
 - **Ya en `main`:** series al mejor de 3 y de 5, bots, interfaz que se aclara, minimapa oculto al portador, lupa e imán, gadgets nuevos (hielo, escudo y reloj), tamaño de mapa elegible y flecha hacia el portador de la bomba.
 - **Integrado el 20-12-2026:** los mapas de playa y jungla, el fondo por capas, las miniaturas de mapa, el fondo de portada y las instrucciones plegables de Adriana (`view-mapas-realistas`). También, como modo aparte «Rutas de monedas», las 10 rutas de plataformas de `game-coinrush-rutas` (sesión 49); Coin Rush sigue siendo el de mapa.
+- **Mapas (sesión 51, ampliación 1; sin subir todavía):** bosque, desierto y ruinas vuelven al dibujo pixelado anterior a la sesión 47. Playa, jungla, tarjetas de mapa y menús siguen siendo los de la sesión 47.
 - **Para los agentes (sesión 27):** `npm run agente -- estado | probar | start | rama | subir | fusionar | diario`, atajos con palabras («ejecutar subir» = `/subir`) y, en Claude Code, comandos `/` y permisos preaprobados en `.claude/`; el «sí» del usuario sigue siendo obligatorio. Desde la ampliación 2 de la sesión 27, antes de subir una rama se comprueba que no choca con `main` (`FUSION.md`, sección 0). Desde la ampliación 3, todas las ramas salen de `main` actualizado.
 - **Pendientes:** lista completa en `TODO.md` (sesión 36).
 - **Arreglados:** el selector de mapas que a veces no aparecía al volver a la sala (sesión 21) y el endpoint `GET /api/lan`, que faltaba desde la sesión 3 (ver `TODO.md`).
@@ -87,6 +88,7 @@ Registro de cómo se ha construido el juego con agentes de IA. Tiene dos partes:
 | 49 | 20-12 | «Rutas de monedas», modo aparte | Las rutas de plataformas de `game-coinrush-rutas` como cuarto modo, sin tocar Coin Rush; arreglados textos sin traducir y una prueba que fallaba desde la sesión 48 |
 | 50 | 20-12 | Logo que lleva al inicio | La bomba arriba a la izquierda en los menús; desde la sala o los resultados es «Salir». El arreglo de `npm test` lo hizo Adriana a la vez (sesión 49) |
 | 51 | 21-12 | El bot termina las «Rutas de monedas» | Se caía siempre en el primer hueco (34 px); ahora llega a la meta en las 10 rutas, y hay una prueba que lo comprueba |
+| 51.1 | 21-12 | Vuelven los mapas pixelados de antes | Bosque, desierto y ruinas se dibujan como antes de la sesión 47; playa, jungla, tarjetas y menús se quedan como están |
 
 ## 1. Herramientas de IA
 
@@ -2774,3 +2776,27 @@ Al poner la rama al día con `main` (que ya tenía la repetición final) chocaro
 **Prueba:** simulación de las 10 rutas: el bot llega en 22 a 24 s sin caídas. `npm test` correcto.
 **Pendiente de investigar por el alumno:** por qué simular la partida sin navegador ayuda a encontrar fallos.
 **Siguiente paso:** mirar jugando si el bot es ahora demasiado bueno: termina la ruta en unos 23 s.
+
+## Sesión 51, ampliación 1 — 2026-12-21 — Vuelven los mapas pixelados de antes
+
+**Autor:** Aleix.
+**Herramienta:** Claude Code en la aplicación de escritorio (Windows), modelo `claude-opus-5-5`, con el navegador integrado.
+**Qué se pidió:** «LOS MAPAS PIXELADOS HAZ QUE VUELVAN LOS ANTIGUOS, ES DECIR, QUE LOS MAPAS SEAN LOS DE ANTES PERO LOS PIXELADOS ANTIGUOS, LAS CARCASAS QUE SEAN LAS DE AHORA, LOS MAPAS EN SI LOS DE ANTES».
+**Qué se hizo (rama `view-mapas-antiguos`, sale de `fix-bot-rutas`):**
+
+- Bosque, desierto y ruinas se dibujan otra vez como antes de la sesión 47: mismos colores, suelo, obstáculos y centro del mapa, y sin la capa de luz.
+- El código recuperado es el de antes, copiado tal cual del historial de git (`drawFloorClassic`, `drawObstacleClassic` y `drawLandmarkClassic`). `isClassic(theme)` decide qué dibujo usa cada mapa.
+- No cambian las tarjetas del selector, los menús, los resultados ni los mapas de playa y jungla.
+- `TODO.md`: las dos tareas de estilo visual nuevo quedan cerradas con esta decisión.
+
+**Decisiones y por qué:**
+
+- **Mapas de antes con la presentación de ahora** (alumno).
+- **«Carcasas» se entendió como las tarjetas de los mapas y los menús** (IA, sin preguntar). Las tarjetas de desierto y ruinas enseñan por eso un ambiente distinto del mapa que se juega.
+- **Playa y jungla se quedan** (IA): son de la sesión 47 y no tienen una versión anterior.
+- Es un cambio sobre trabajo de Adriana (sesión 47): hay que contárselo antes de fusionar.
+
+**Qué falló y cómo se arregló:** nada a la primera.
+**Prueba:** las tres funciones recuperadas son idénticas a las del historial (comparadas con `diff`). En el navegador: capturas de los cinco mapas; partida completa de Ana y Bea en el bosque, con el resultado en las dos pestañas; y «Rutas de monedas», donde el bot acaba con 26 monedas. Sin errores de consola. `npm test` correcto.
+**Pendiente de investigar por el alumno:** cómo recuperar con git una versión antigua de una parte de un archivo (`git show <commit>:<archivo>`).
+**Siguiente paso:** enseñárselo a Adriana.
