@@ -89,6 +89,7 @@ Registro de cómo se ha construido el juego con agentes de IA. Tiene dos partes:
 | 50 | 20-12 | Logo que lleva al inicio | La bomba arriba a la izquierda en los menús; desde la sala o los resultados es «Salir». El arreglo de `npm test` lo hizo Adriana a la vez (sesión 49) |
 | 51 | 21-12 | El bot termina las «Rutas de monedas» | Se caía siempre en el primer hueco (34 px); ahora llega a la meta en las 10 rutas, y hay una prueba que lo comprueba |
 | 51.1 | 21-12 | Vuelven los mapas pixelados de antes | Bosque, desierto y ruinas se dibujan como antes de la sesión 47; playa, jungla, tarjetas y menús se quedan como están |
+| 51.2 | 21-12 | Documentación al día | Datos que ya no eran ciertos en `CLAUDE.md` y por qué se paraba la autosubida (portátil en batería) |
 
 ## 1. Herramientas de IA
 
@@ -2800,3 +2801,20 @@ Al poner la rama al día con `main` (que ya tenía la repetición final) chocaro
 **Prueba:** las tres funciones recuperadas son idénticas a las del historial (comparadas con `diff`). En el navegador: capturas de los cinco mapas; partida completa de Ana y Bea en el bosque, con el resultado en las dos pestañas; y «Rutas de monedas», donde el bot acaba con 26 monedas. Sin errores de consola. `npm test` correcto.
 **Pendiente de investigar por el alumno:** cómo recuperar con git una versión antigua de una parte de un archivo (`git show <commit>:<archivo>`).
 **Siguiente paso:** enseñárselo a Adriana.
+
+## Sesión 51, ampliación 2 — 2026-12-21 — Documentación al día
+
+**Autor:** Aleix.
+**Herramienta:** Claude Code en la aplicación de escritorio (Windows), modelo `claude-opus-5-5`.
+**Qué se pidió:** lo mismo que la sesión 51 («sigue y acaba todo sin subir nada, cuando acabes crea otra rama de la nueva rama…»).
+**Qué se hizo (rama `docs-datos-al-dia`, sale de `view-mapas-antiguos`):**
+
+- `CLAUDE.md`: decía que `/api/lan` no existía en el servidor (existe), que faltaba distinguir mejor a los jugadores (hecho en la sesión 27) y que `npm test` tarda 10 segundos (tarda alrededor de un minuto).
+- `CLAUDE.md`, sección 10: Claude Code en el portátil sí llega a GitHub, y la autosubida no arranca en batería.
+- `README.md`: faltaba una coma en la lista de modos.
+
+**Decisiones y por qué:** la IA eligió qué corregir; son solo datos comprobados en el código, sin cambiar ninguna norma.
+**Qué falló y cómo se arregló:** corrige la sesión 46, que no sabía por qué no se ejecutaba la autosubida: la tarea tiene puesto «No iniciar en batería».
+**Prueba:** `npm test` correcto (solo cambia documentación).
+**Pendiente de investigar por el alumno:** las condiciones de energía de las tareas programadas de Windows.
+**Siguiente paso:** subir y fusionar las tres ramas en orden cuando el alumno lo diga: `fix-bot-rutas`, `view-mapas-antiguos` y `docs-datos-al-dia`. Quedan las dos pruebas con personas de `TODO.md`.
