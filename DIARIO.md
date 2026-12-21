@@ -86,6 +86,7 @@ Registro de cómo se ha construido el juego con agentes de IA. Tiene dos partes:
 | 48 | 20-12 | Integración de todas las ramas pendientes en `main` | `game-podios-miniskins` y `view-mapas-realistas` en `main` con los conflictos resueltos conservando las dos partes; `game-coinrush-rutas` queda fuera hasta decidir si sustituye al Coin Rush de mapa |
 | 49 | 20-12 | «Rutas de monedas», modo aparte | Las rutas de plataformas de `game-coinrush-rutas` como cuarto modo, sin tocar Coin Rush; arreglados textos sin traducir y una prueba que fallaba desde la sesión 48 |
 | 50 | 20-12 | Logo que lleva al inicio | La bomba arriba a la izquierda en los menús; desde la sala o los resultados es «Salir». El arreglo de `npm test` lo hizo Adriana a la vez (sesión 49) |
+| 51 | 21-12 | El bot termina las «Rutas de monedas» | Se caía siempre en el primer hueco (34 px); ahora llega a la meta en las 10 rutas, y hay una prueba que lo comprueba |
 
 ## 1. Herramientas de IA
 
@@ -2745,3 +2746,31 @@ Al poner la rama al día con `main` (que ya tenía la repetición final) chocaro
 **Prueba:** `npm test` correcto con `main` al día. En el navegador: el logo se ve en la portada y en la sala; desde la sala y desde los resultados (partida de «Rutas de monedas» contra un bot) lleva al inicio con el foco en el título; en la partida no sale.
 **Pendiente de investigar por el alumno:** `aria-label` frente a texto oculto (`sr-only`) para dar nombre a un botón que solo tiene una imagen.
 **Siguiente paso:** fusionar esta rama; decidir con Adriana el estilo visual nuevo; la partida desde otro PC en Render y la prueba de `start.bat`.
+
+## Sesión 51 — 2026-12-21 — El bot termina las «Rutas de monedas»
+
+**Autor:** Aleix.
+**Herramienta:** Claude Code en la aplicación de escritorio (Windows), modelo `claude-opus-5-5`.
+**Qué se pidió:** «ARREGÑLA TODO Y LOS MAPAS PIXELADOS HAZ QUE VUELVAN LOS ANTIGUOS…» y, a mitad del trabajo, «sigue y acaba todo sin subir nada, cuando acabes crea otra rama de la nueva rama y asi consicutivamente». Esta entrada es la parte de arreglar: el fallo del bot apuntado en la sesión 50. Los mapas van en la ampliación 1.
+**Qué se hizo (rama `fix-bot-rutas`):**
+
+- El bot salta cualquier hueco por el que cabe su figura.
+- Si tiene una repisa encima, no salta contra ella: ante un bloque retrocede, coge carrerilla y salta; ante un hueco espera a salir de debajo.
+- Desde lo alto de una repisa ya no salta los bloques que le quedan por debajo.
+- Prueba nueva en `test/smoke.js`: en las 10 rutas el bot llega a la meta, recoge monedas y se cae como mucho 2 veces.
+
+**Decisiones y por qué:**
+
+- **Cada rama nueva sale de la anterior y no se sube nada** (alumno). Cambia, para este trabajo, la norma de `CLAUDE.md` 6.3 de que las ramas salen siempre de `main`. Consecuencia: hay que fusionarlas en orden, empezando por `fix-bot-rutas`.
+- **Arreglar la conducta del bot y no las rutas ni la física** (IA): así las personas juegan igual que antes.
+
+**Qué falló y cómo se arregló:**
+
+- La sesión 50 decía que el bot «se quedó parado junto a la salida». No era eso: se caía en el primer hueco y volvía al principio una y otra vez. El código solo saltaba huecos de más de 36 px y los de las rutas miden 34. Se vio simulando la ruta y apuntando la posición en cada paso.
+- Saltar los huecos no bastó: aparecieron tres fallos más, uno detrás de otro (choque con las repisas, caída hacia atrás al retroceder y salto innecesario desde las repisas). Cada uno se encontró repitiendo la simulación en las 10 rutas.
+- La prueba anterior solo pedía que el bot avanzara 200 px, así que no detectaba el fallo.
+- La aplicación se cerró a medias. Los cambios estaban en el disco y se siguió desde ahí.
+
+**Prueba:** simulación de las 10 rutas: el bot llega en 22 a 24 s sin caídas. `npm test` correcto.
+**Pendiente de investigar por el alumno:** por qué simular la partida sin navegador ayuda a encontrar fallos.
+**Siguiente paso:** mirar jugando si el bot es ahora demasiado bueno: termina la ruta en unos 23 s.

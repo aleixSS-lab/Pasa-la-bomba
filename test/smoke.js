@@ -1884,6 +1884,19 @@ function testCoinRoutes() {
   for (let i = 0; i < 100; i++) game.step(g, 0.05);
   assert.ok(bot.x > startX + 200, 'el bot avanza por la ruta');
   ok('Rutas de monedas: modo aparte con rutas de plataformas, monedas y sin bomba; Coin Rush conserva el mapa');
+  // Sesión 51: el bot se caía en los huecos de 34 px y se atascaba bajo las repisas. Ahora llega a la meta en todas las rutas.
+  for (let level = 1; level <= CONFIG.COIN_RUSH_LEVEL_COUNT; level++) {
+    const route = game.createGame(two, 'forest', 'coinRoutes', 'normal', { coinLevel: level });
+    const b = route.players.get('B');
+    let falls = 0;
+    for (let t = 0; t < CONFIG.COIN_RUSH_SECONDS && !b.routeFinished; t += 0.05) {
+      falls += game.step(route, 0.05).events.filter((e) => e.type === 'route_respawn' && e.by === 'B').length;
+    }
+    assert.ok(b.routeFinished, `el bot llega a la meta de la ruta ${level}`);
+    assert.ok(falls <= 2, `el bot casi no se cae en la ruta ${level} (${falls} caídas)`);
+    assert.ok(b.coins > 0, `el bot recoge monedas en la ruta ${level}`);
+  }
+  ok('Rutas de monedas: el bot llega a la meta en todas las rutas sin caerse ni atascarse bajo las repisas');
 }
 
 async function main() {

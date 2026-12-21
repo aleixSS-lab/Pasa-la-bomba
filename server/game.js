@@ -1077,17 +1077,61 @@ function runBot(game, p) {
 function moveRoutePlayer(game, p, dt, events) {
   if (p.routeFinished) return;
   const route = game.route;
-  if (p.bot) {
-    p.input.right = true;
-    p.input.left = false;
-    const nearObstacle = route.platforms.some((platform) => platform.kind === 'block'
-      && platform.x > p.x + 10 && platform.x < p.x + 116);
-    const ground = route.platforms.find((platform) => platform.kind === 'ground' && platform.x <= p.x && platform.x + platform.w > p.x);
-    const nextGround = route.platforms.find((platform) => platform.kind === 'ground' && platform.x > p.x);
-    const nearGap = ground && nextGround && nextGround.x - ground.x - ground.w > 36 && ground.x + ground.w - p.x < 105;
-    p.input.jump = p.onGround && (nearObstacle || nearGap);
-  }
+  if (p.bot) steerRouteBot(route, p);
+  movePlayerOnRoute(game, p, dt, events);
+}
 
+// ¿Hay una repisa justo encima de la cabeza? Con una, el salto se frena contra ella.
+function ceilingAbove(route, p, ahead = 0) {
+  const r = CONFIG.COIN_ROUTE_PLAYER_RADIUS;
+  const head = p.y - route.playerHeight;
+  return route.platforms.some((platform) => platform.kind !== 'ground'
+    && p.x + ahead + r > platform.x && p.x - r < platform.x + platform.w
+    && platform.y + platform.h <= head && platform.y + platform.h > head - 60);
+}
+
+// Teclas del bot en las rutas: va a la derecha y salta ante un bloque o un hueco por el que cabe.
+// Si para saltar un bloque tiene una repisa encima, retrocede hasta salir de debajo (sin caerse por el
+// borde de su suelo) y salta desde ahí.
+function steerRouteBot(route, p) {
+  const r = CONFIG.COIN_ROUTE_PLAYER_RADIUS;
+  const ground = route.platforms.find((platform) => platform.kind === 'ground' && platform.x <= p.x && platform.x + platform.w > p.x);
+  const nextGround = route.platforms.find((platform) => platform.kind === 'ground' && platform.x > p.x);
+  const nearObstacle = route.platforms.some((platform) => platform.kind === 'block'
+    && platform.x > p.x + 10 && platform.x < p.x + 116 && platform.y < p.y - 4);   // solo si le corta el paso (desde una repisa, no)
+  // Antes solo saltaba los huecos de más de 36 px y se caía en los de 34; ahora, cualquiera por el que quepa.
+  const nearGap = ground && nextGround && nextGround.x - ground.x - ground.w > r * 2 - 4
+    && ground.x + ground.w - p.x < 105;
+  // Deja de retroceder con carrerilla suficiente (la repisa a 30 px o más) o al llegar al borde de su suelo, y salta ya.
+  if (p.botBack && p.onGround && (!ceilingAbove(route, p, 30) || !ground || p.x - r - 6 <= ground.x)) {
+    p.botBack = false;
+    p.botJumpNow = true;
+  }
+  if (p.botBack) {
+    p.input.right = false;
+    p.input.left = true;
+    p.input.jump = false;
+    return;
+  }
+  p.input.right = true;
+  p.input.left = false;
+  if (p.botJumpNow && p.onGround) {
+    p.botJumpNow = false;
+    p.input.jump = true;
+    return;
+  }
+  // Ante un hueco con una repisa encima, espera a salir de debajo; como mucho, hasta el mismo borde.
+  const gapNow = nearGap && (!ceilingAbove(route, p) || ground.x + ground.w - p.x <= r + 4);
+  p.input.jump = p.onGround && (nearObstacle || gapNow);
+  if (p.input.jump && nearObstacle && ceilingAbove(route, p)) {
+    p.input.jump = false;
+    p.botBack = true;
+  }
+}
+
+// Mueve a un jugador por la ruta lateral: paso horizontal, salto, gravedad, monedas y meta.
+function movePlayerOnRoute(game, p, dt, events) {
+  const route = game.route;
   const jumpHeld = !!(p.input.jump || p.input.up);
   if (jumpHeld && !p.jumpWasDown && p.onGround) {
     p.vy = -CONFIG.COIN_ROUTE_JUMP_SPEED;
